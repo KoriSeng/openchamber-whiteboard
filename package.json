@@ -44,7 +44,7 @@
     "elkjs": "^0.9.3",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
-    "web-tree-sitter": "^0.25.10"
+    "web-tree-sitter": "^0.27.2"
   },
   "devDependencies": {
     "@types/node": "^22.0.0",
