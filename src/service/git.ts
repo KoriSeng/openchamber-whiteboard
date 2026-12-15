@@ -2,7 +2,7 @@ import { execFile } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { promisify } from 'node:util';
-import type { FileSnippetResponse } from '../shared/schema.ts';
+import type { FileSnippetResponse, ReviewFreshness } from '../shared/schema.ts';
 import type { ParsedGitFileDiff } from './classifier.ts';
 
 const execFileAsync = promisify(execFile);
@@ -231,6 +231,57 @@ export async function getReviewDiff(
   }
 
   return files;
+}
+
+/** Checks whether headRef has moved since recordedHeadSha and counts commits behind. */
+export async function getReviewFreshness(
+  projectDir: string,
+  headRef: string,
+  recordedHeadSha?: string,
+): Promise<ReviewFreshness | undefined> {
+  if (!recordedHeadSha || !/^[0-9a-f]{7,40}$/i.test(recordedHeadSha) || !isValidGitRef(headRef)) {
+    return undefined;
+  }
+
+  let currentHeadSha: string;
+  try {
+    currentHeadSha = (await execGit(projectDir, ['rev-parse', '--verify', `${headRef}^{commit}`])).trim();
+  } catch {
+    return undefined;
+  }
+
+  if (!/^[0-9a-f]{7,40}$/i.test(currentHeadSha)) {
+    return undefined;
+  }
+
+  if (currentHeadSha.toLowerCase() === recordedHeadSha.toLowerCase()) {
+    return {
+      recordedHeadSha,
+      currentHeadSha,
+      isStale: false,
+      commitsBehind: 0,
+    };
+  }
+
+  let commitsBehind = 1;
+  try {
+    const countRaw = (
+      await execGit(projectDir, ['rev-list', '--count', `${recordedHeadSha}..${currentHeadSha}`])
+    ).trim();
+    const parsed = Number.parseInt(countRaw, 10);
+    if (Number.isFinite(parsed) && parsed >= 0) {
+      commitsBehind = parsed;
+    }
+  } catch {
+    commitsBehind = 1;
+  }
+
+  return {
+    recordedHeadSha,
+    currentHeadSha,
+    isStale: true,
+    commitsBehind,
+  };
 }
 
 /** Safely opens and reads a regular file inside projectDir using a single file descriptor (no TOCTOU). */

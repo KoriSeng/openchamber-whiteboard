@@ -1,12 +1,18 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  computeVerificationProgress,
+  matchesLensPath,
+  normalizeRelPath,
+} from '../shared/coverage.ts';
 import type {
   ClassifiedFileDiff,
   CodeAnchor,
+  DiffLens,
   HunkCategory,
   SemanticHunkOverride,
 } from '../shared/schema.ts';
 
-type DiffFilter = 'all' | 'logic' | 'test' | 'docs' | 'other';
+type DiffFilter = 'all' | 'logic' | 'unexplained' | 'test' | 'docs' | 'other';
 
 interface DiffDrawerProps {
   files: ClassifiedFileDiff[];
@@ -14,6 +20,13 @@ interface DiffDrawerProps {
   diffError: string | null;
   selectedAnchor: CodeAnchor | null;
   onInspectAnchor: (anchor: CodeAnchor, label: string) => void;
+  lenses?: DiffLens[];
+  unexplainedPaths?: string[];
+  verifiedPaths?: Set<string>;
+  onToggleVerified?: (filePath: string) => void;
+  onMarkAllVerified?: () => void;
+  onClearVerified?: () => void;
+  onAskAboutFile?: (filePath: string) => void;
 }
 
 const CATEGORY_COLORS: Record<HunkCategory, string> = {
@@ -64,12 +77,62 @@ export function DiffDrawer({
   diffError,
   selectedAnchor,
   onInspectAnchor,
+  lenses = [],
+  unexplainedPaths = [],
+  verifiedPaths = new Set<string>(),
+  onToggleVerified,
+  onMarkAllVerified,
+  onClearVerified,
+  onAskAboutFile,
 }: DiffDrawerProps) {
   const [filter, setFilter] = useState<DiffFilter>('all');
+  const [activeLensId, setActiveLensId] = useState<string>('all');
   const [collapsedMap, setCollapsedMap] = useState<Record<string, boolean>>({});
   const [rawDiffShownMap, setRawDiffShownMap] = useState<Record<string, boolean>>({});
   const [pseudoCollapsedMap, setPseudoCollapsedMap] = useState<Record<string, boolean>>({});
   const fileRefs = useRef<Record<string, HTMLDivElement | null>>({});
+
+  useEffect(() => {
+    if (activeLensId !== 'all' && !lenses.some((l) => l.id === activeLensId)) {
+      setActiveLensId('all');
+    }
+  }, [lenses, activeLensId]);
+
+  const unexplainedSet = useMemo(
+    () => new Set(unexplainedPaths.map((p) => normalizeRelPath(p))),
+    [unexplainedPaths],
+  );
+
+  const activeLens = useMemo(
+    () => (activeLensId === 'all' ? null : lenses.find((l) => l.id === activeLensId) ?? null),
+    [lenses, activeLensId],
+  );
+
+  const lensCounts = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const lens of lenses) {
+      let count = 0;
+      for (const file of files) {
+        if (lens.filePaths.some((pat) => matchesLensPath(file.filePath, pat))) {
+          count += 1;
+        }
+      }
+      map.set(lens.id, count);
+    }
+    return map;
+  }, [lenses, files]);
+
+  const lensFilteredFiles = useMemo(() => {
+    if (!activeLens) return files;
+    return files.filter((file) =>
+      activeLens.filePaths.some((pat) => matchesLensPath(file.filePath, pat)),
+    );
+  }, [files, activeLens]);
+
+  const progress = useMemo(
+    () => computeVerificationProgress(files, verifiedPaths),
+    [files, verifiedPaths],
+  );
 
   useEffect(() => {
     const defaults: Record<string, boolean> = {};
@@ -89,10 +152,22 @@ export function DiffDrawer({
 
   useEffect(() => {
     if (!selectedAnchor) return;
-    const targetPath = selectedAnchor.filePath.replace(/\\/g, '/').replace(/^\.\//, '');
+    const targetPath = normalizeRelPath(selectedAnchor.filePath);
     const targetFile = files.find((f) => f.filePath === targetPath);
-    if (targetFile && !matchesFilter(targetFile, filter)) {
-      setFilter('all');
+    if (targetFile) {
+      if (
+        activeLens &&
+        !activeLens.filePaths.some((pat) => matchesLensPath(targetFile.filePath, pat))
+      ) {
+        setActiveLensId('all');
+      }
+      const hiddenByFilter =
+        filter === 'unexplained'
+          ? !unexplainedSet.has(normalizeRelPath(targetFile.filePath))
+          : !matchesFilter(targetFile, filter);
+      if (hiddenByFilter) {
+        setFilter('all');
+      }
     }
     setCollapsedMap((prev) => ({ ...prev, [targetPath]: false }));
     requestAnimationFrame(() => {
@@ -101,30 +176,41 @@ export function DiffDrawer({
         el.scrollIntoView({ behavior: 'smooth', block: 'start' });
       }
     });
-  }, [selectedAnchor, files, filter]);
+  }, [selectedAnchor, files, filter, activeLens, unexplainedSet]);
 
   const counts = useMemo(() => {
     let logic = 0;
+    let unexplained = 0;
     let test = 0;
     let docs = 0;
     let other = 0;
-    for (const file of files) {
+    for (const file of lensFilteredFiles) {
+      if (unexplainedSet.has(normalizeRelPath(file.filePath))) {
+        unexplained += 1;
+      }
       if (file.category === 'logic') logic += 1;
       else if (file.category === 'test') test += 1;
       else if (file.category === 'docs') docs += 1;
       else other += 1;
     }
-    return { all: files.length, logic, test, docs, other };
-  }, [files]);
+    return { all: lensFilteredFiles.length, logic, unexplained, test, docs, other };
+  }, [lensFilteredFiles, unexplainedSet]);
 
-  const visibleFiles = useMemo(
-    () => files.filter((file) => matchesFilter(file, filter)),
-    [files, filter],
-  );
+  const visibleFiles = useMemo(() => {
+    if (filter === 'unexplained') {
+      return lensFilteredFiles.filter((file) =>
+        unexplainedSet.has(normalizeRelPath(file.filePath)),
+      );
+    }
+    return lensFilteredFiles.filter((file) => matchesFilter(file, filter));
+  }, [lensFilteredFiles, filter, unexplainedSet]);
 
-  const filterPills: Array<{ id: DiffFilter; label: string; count: number }> = [
+  const filterPills: Array<{ id: DiffFilter; label: string; count: number; warn?: boolean }> = [
     { id: 'all', label: 'All', count: counts.all },
     { id: 'logic', label: 'Logic Only', count: counts.logic },
+    ...(counts.unexplained > 0
+      ? [{ id: 'unexplained' as const, label: 'Unexplained', count: counts.unexplained, warn: true }]
+      : []),
     { id: 'test', label: 'Tests', count: counts.test },
     { id: 'docs', label: 'Docs', count: counts.docs },
     ...(counts.other > 0 ? [{ id: 'other' as const, label: 'Other', count: counts.other }] : []),
@@ -154,6 +240,148 @@ export function DiffDrawer({
         gap: '10px',
       }}
     >
+      {!diffLoading && files.length > 0 && (
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: '8px',
+            padding: '7px 10px',
+            borderRadius: 'var(--oc-radius, 6px)',
+            border: '1px solid var(--oc-border, #2b303a)',
+            background: 'var(--oc-elevated, #1a1d24)',
+            fontSize: '11px',
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+            <span style={{ fontWeight: 600, color: 'var(--oc-fg, #e6e8ec)' }}>
+              Verified {progress.verifiedLogic}/{progress.totalLogic} logic
+            </span>
+            {progress.foldedNonLogic > 0 && (
+              <span style={{ color: 'var(--oc-muted, #8e96a4)' }}>
+                • {progress.foldedNonLogic} non-logic folded
+              </span>
+            )}
+            {unexplainedPaths.length > 0 && (
+              <span style={{ color: 'var(--oc-warning-text, #fbbf24)', fontWeight: 500 }}>
+                • {unexplainedPaths.length} unexplained
+              </span>
+            )}
+          </div>
+          {onToggleVerified && (
+            <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexShrink: 0 }}>
+              {onMarkAllVerified && progress.verifiedLogic < progress.totalLogic && (
+                <button
+                  type="button"
+                  onClick={onMarkAllVerified}
+                  style={{
+                    padding: '2px 7px',
+                    borderRadius: '4px',
+                    border: '1px solid var(--oc-border, #2b303a)',
+                    background: 'var(--oc-bg, #111317)',
+                    color: 'var(--oc-fg, #e6e8ec)',
+                    cursor: 'pointer',
+                    fontSize: '10.5px',
+                  }}
+                >
+                  Verify Logic
+                </button>
+              )}
+              {onClearVerified && progress.verifiedAll > 0 && (
+                <button
+                  type="button"
+                  onClick={onClearVerified}
+                  style={{
+                    padding: '2px 7px',
+                    borderRadius: '4px',
+                    border: '1px solid var(--oc-border, #2b303a)',
+                    background: 'transparent',
+                    color: 'var(--oc-muted, #9aa3b2)',
+                    cursor: 'pointer',
+                    fontSize: '10.5px',
+                  }}
+                >
+                  Reset
+                </button>
+              )}
+            </div>
+          )}
+        </div>
+      )}
+
+      {lenses.length > 0 && (
+        <div
+          style={{
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '5px',
+            padding: '7px 10px',
+            borderRadius: 'var(--oc-radius, 6px)',
+            border: '1px solid var(--oc-border, #2b303a)',
+            background: 'var(--oc-elevated, #1a1d24)',
+          }}
+        >
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '5px', alignItems: 'center' }}>
+            <span style={{ fontSize: '10px', fontWeight: 700, color: 'var(--oc-muted, #8e96a4)', marginRight: '2px' }}>
+              LENSES
+            </span>
+            <button
+              type="button"
+              onClick={() => setActiveLensId('all')}
+              style={{
+                padding: '3px 8px',
+                borderRadius: '999px',
+                border:
+                  activeLensId === 'all'
+                    ? '1px solid var(--oc-primary, #3b82f6)'
+                    : '1px solid var(--oc-border, #2b303a)',
+                background:
+                  activeLensId === 'all' ? 'var(--oc-selection, rgba(59,130,246,0.18))' : 'transparent',
+                color:
+                  activeLensId === 'all'
+                    ? 'var(--oc-primary-text, #60a5fa)'
+                    : 'var(--oc-muted, #9aa3b2)',
+                cursor: 'pointer',
+                fontSize: '10.5px',
+                fontWeight: activeLensId === 'all' ? 600 : 500,
+              }}
+            >
+              All ({files.length})
+            </button>
+            {lenses.map((lens) => {
+              const active = activeLensId === lens.id;
+              return (
+                <button
+                  key={lens.id}
+                  type="button"
+                  onClick={() => setActiveLensId(lens.id)}
+                  style={{
+                    padding: '3px 8px',
+                    borderRadius: '999px',
+                    border: active
+                      ? '1px solid var(--oc-primary, #3b82f6)'
+                      : '1px solid var(--oc-border, #2b303a)',
+                    background: active ? 'var(--oc-selection, rgba(59,130,246,0.18))' : 'transparent',
+                    color: active ? 'var(--oc-primary-text, #60a5fa)' : 'var(--oc-fg, #e6e8ec)',
+                    cursor: 'pointer',
+                    fontSize: '10.5px',
+                    fontWeight: active ? 600 : 500,
+                  }}
+                >
+                  {lens.title} ({lensCounts.get(lens.id) ?? 0})
+                </button>
+              );
+            })}
+          </div>
+          {activeLens?.description && (
+            <div style={{ fontSize: '11px', color: 'var(--oc-muted, #9aa3b2)', lineHeight: 1.4 }}>
+              {activeLens.description}
+            </div>
+          )}
+        </div>
+      )}
+
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', alignItems: 'center' }}>
         {filterPills.map((pill) => {
           const active = filter === pill.id;
@@ -166,10 +394,22 @@ export function DiffDrawer({
                 padding: '4px 9px',
                 borderRadius: '999px',
                 border: active
-                  ? '1px solid var(--oc-primary, #3b82f6)'
-                  : '1px solid var(--oc-border, #2b303a)',
-                background: active ? 'var(--oc-selection, rgba(59,130,246,0.18))' : 'transparent',
-                color: active ? 'var(--oc-primary-text, #60a5fa)' : 'var(--oc-muted, #9aa3b2)',
+                  ? pill.warn
+                    ? '1px solid var(--oc-warning, #f59e0b)'
+                    : '1px solid var(--oc-primary, #3b82f6)'
+                  : pill.warn
+                    ? '1px solid rgba(245, 158, 11, 0.45)'
+                    : '1px solid var(--oc-border, #2b303a)',
+                background: active
+                  ? pill.warn
+                    ? 'rgba(245, 158, 11, 0.16)'
+                    : 'var(--oc-selection, rgba(59,130,246,0.18))'
+                  : 'transparent',
+                color: pill.warn
+                  ? 'var(--oc-warning-text, #fbbf24)'
+                  : active
+                    ? 'var(--oc-primary-text, #60a5fa)'
+                    : 'var(--oc-muted, #9aa3b2)',
                 cursor: 'pointer',
                 fontSize: '11px',
                 fontWeight: active ? 600 : 500,
@@ -209,8 +449,11 @@ export function DiffDrawer({
 
       {visibleFiles.map((file) => {
         const isCollapsed = collapsedMap[file.filePath] ?? file.collapsedByDefault;
+        const normPath = normalizeRelPath(file.filePath);
         const isFocused =
-          selectedAnchor?.filePath.replace(/\\/g, '/').replace(/^\.\//, '') === file.filePath;
+          selectedAnchor ? normalizeRelPath(selectedAnchor.filePath) === normPath : false;
+        const isVerified = verifiedPaths.has(normPath);
+        const isUnexplained = unexplainedSet.has(normPath);
         const hasOverrides = file.overrides.length > 0;
         const showRawDiff = rawDiffShownMap[file.filePath] ?? !hasOverrides;
         const symbols = file.hunkSymbols ?? [];
@@ -225,67 +468,105 @@ export function DiffDrawer({
               borderRadius: 'var(--oc-radius, 6px)',
               border: isFocused
                 ? '1px solid var(--oc-primary, #3b82f6)'
-                : '1px solid var(--oc-border, #2b303a)',
+                : isVerified
+                  ? '1px solid rgba(34, 197, 94, 0.35)'
+                  : '1px solid var(--oc-border, #2b303a)',
               background: 'var(--oc-elevated, #1a1d24)',
               overflow: 'hidden',
               flexShrink: 0,
             }}
           >
-            <button
-              type="button"
-              onClick={() => toggleFile(file.filePath)}
+            <div
               style={{
-                width: '100%',
                 display: 'flex',
                 alignItems: 'center',
-                justifyContent: 'space-between',
-                gap: '8px',
+                gap: '6px',
                 padding: '8px 10px',
-                border: 'none',
-                background: 'transparent',
-                color: 'var(--oc-fg, #e6e8ec)',
-                cursor: 'pointer',
-                textAlign: 'left',
+                opacity: isVerified ? 0.78 : 1,
               }}
             >
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0 }}>
-                <span style={{ fontSize: '11px', color: 'var(--oc-muted, #8e96a4)' }}>
-                  {isCollapsed ? '▸' : '▾'}
-                </span>
-                <span
-                  style={{
-                    fontFamily: 'var(--oc-mono, monospace)',
-                    fontSize: '12px',
-                    overflow: 'hidden',
-                    textOverflow: 'ellipsis',
-                    whiteSpace: 'nowrap',
-                  }}
-                  title={file.filePath}
-                >
-                  {file.filePath}
-                </span>
-              </div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexShrink: 0, fontSize: '11px' }}>
-                {hasOverrides && (
+              {onToggleVerified && (
+                <input
+                  type="checkbox"
+                  checked={isVerified}
+                  onChange={() => onToggleVerified(file.filePath)}
+                  title={isVerified ? 'Marked as verified (click to unmark)' : 'Mark file as verified'}
+                  style={{ margin: 0, cursor: 'pointer', flexShrink: 0 }}
+                />
+              )}
+              <button
+                type="button"
+                onClick={() => toggleFile(file.filePath)}
+                style={{
+                  flex: 1,
+                  minWidth: 0,
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: '8px',
+                  padding: 0,
+                  border: 'none',
+                  background: 'transparent',
+                  color: 'var(--oc-fg, #e6e8ec)',
+                  cursor: 'pointer',
+                  textAlign: 'left',
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0 }}>
+                  <span style={{ fontSize: '11px', color: 'var(--oc-muted, #8e96a4)' }}>
+                    {isCollapsed ? '▸' : '▾'}
+                  </span>
                   <span
                     style={{
-                      padding: '1px 5px',
-                      borderRadius: '4px',
-                      background: 'var(--oc-muted-surface, #242933)',
-                      color: 'var(--oc-primary-text, #60a5fa)',
-                      fontSize: '10px',
+                      fontFamily: 'var(--oc-mono, monospace)',
+                      fontSize: '12px',
+                      overflow: 'hidden',
+                      textOverflow: 'ellipsis',
+                      whiteSpace: 'nowrap',
+                      textDecoration: isVerified ? 'line-through' : 'none',
                     }}
+                    title={file.filePath}
                   >
-                    {file.overrides.length} {file.overrides.length === 1 ? 'summary' : 'summaries'}
+                    {file.filePath}
                   </span>
-                )}
-                <span style={{ color: CATEGORY_COLORS[file.category], fontWeight: 600 }}>
-                  {file.category}
-                </span>
-                <span style={{ color: 'var(--oc-success-text, #4ade80)' }}>+{file.additions}</span>
-                <span style={{ color: 'var(--oc-error-text, #fca5a5)' }}>-{file.deletions}</span>
-              </div>
-            </button>
+                </div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '7px', flexShrink: 0, fontSize: '11px' }}>
+                  {isUnexplained && (
+                    <span
+                      style={{
+                        padding: '1px 5px',
+                        borderRadius: '4px',
+                        background: 'rgba(245, 158, 11, 0.16)',
+                        color: 'var(--oc-warning-text, #fbbf24)',
+                        fontSize: '10px',
+                        fontWeight: 600,
+                      }}
+                      title="Modified logic file has no anchor in diagrams, decisions, or pseudocode summaries"
+                    >
+                      unexplained
+                    </span>
+                  )}
+                  {hasOverrides && (
+                    <span
+                      style={{
+                        padding: '1px 5px',
+                        borderRadius: '4px',
+                        background: 'var(--oc-muted-surface, #242933)',
+                        color: 'var(--oc-primary-text, #60a5fa)',
+                        fontSize: '10px',
+                      }}
+                    >
+                      {file.overrides.length} {file.overrides.length === 1 ? 'summary' : 'summaries'}
+                    </span>
+                  )}
+                  <span style={{ color: CATEGORY_COLORS[file.category], fontWeight: 600 }}>
+                    {file.category}
+                  </span>
+                  <span style={{ color: 'var(--oc-success-text, #4ade80)' }}>+{file.additions}</span>
+                  <span style={{ color: 'var(--oc-error-text, #fca5a5)' }}>-{file.deletions}</span>
+                </div>
+              </button>
+            </div>
 
             {!isCollapsed && (
               <div
@@ -295,6 +576,41 @@ export function DiffDrawer({
                   flexDirection: 'column',
                 }}
               >
+                {isUnexplained && onAskAboutFile && (
+                  <div
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      gap: '8px',
+                      padding: '6px 10px',
+                      borderBottom: '1px solid var(--oc-border, #2b303a)',
+                      background: 'rgba(245, 158, 11, 0.08)',
+                      fontSize: '11px',
+                    }}
+                  >
+                    <span style={{ color: 'var(--oc-warning-text, #fbbf24)' }}>
+                      Not referenced in any diagram node, edge, or decision.
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => onAskAboutFile(file.filePath)}
+                      style={{
+                        flexShrink: 0,
+                        padding: '2px 8px',
+                        borderRadius: '4px',
+                        border: '1px solid var(--oc-warning, #f59e0b)',
+                        background: 'transparent',
+                        color: 'var(--oc-warning-text, #fbbf24)',
+                        cursor: 'pointer',
+                        fontSize: '10.5px',
+                        fontWeight: 600,
+                      }}
+                    >
+                      Ask Agent
+                    </button>
+                  </div>
+                )}
                 {symbols.length > 0 && (
                   <div
                     style={{

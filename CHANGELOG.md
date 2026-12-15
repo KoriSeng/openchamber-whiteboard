@@ -5,6 +5,17 @@ All notable changes to `openchamber-whiteboard` are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.5.0] - 2026-12-15
+
+### Added
+- **Verification Progress Tracking:** Per-file checkmarks and `Verify Logic` / `Reset` controls in `DiffDrawer` persisted across sessions via `host.storage`.
+- **Unexplained Changes Detection:** Automatically cross-references modified logic files against every diagram node, edge, decision, and pseudocode override, flagging unreferenced logic files with an `Unexplained` filter pill and one-click `Ask Agent` follow-up.
+- **Stale-Review Detection:** Records `headSha` during `whiteboard_create_review` and displays an outdated commit counter (`Stale (+N commits) • Refresh`) with a one-click refresh prompt when the branch advances.
+- **Diff Lenses:** Added `whiteboard_set_lenses` plugin tool and lens chapter pills in `DiffDrawer` using linear-time path/glob matching.
+
+### Fixed
+- Prevented parallel edge label overlap while dragging nodes by using canonical pair-normal directions and angle-aware, measured label clearance in `buildCurvedParallelPath`.
+
 ## [0.4.2] - 2026-12-15
 
 ### Added

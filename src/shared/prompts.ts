@@ -25,6 +25,7 @@ export function buildWhiteboardReviewPrompt(
     '2. Call `whiteboard_add_diagram` for the architecture and/or sequence flow changes, ensuring every modified node and edge includes a valid `anchor` (`filePath`, `startLine`, optional `endLine`, `symbol`).',
     '3. Call `whiteboard_annotate_diff` with readable `pseudocode` summaries for any large or complex modified functions.',
     '4. Call `whiteboard_add_decision` for key implementation choices (`agent-autonomous` vs `user-directed`), alternatives considered, and code `anchors`.',
+    '5. Optionally call `whiteboard_set_lenses` to group changed files into logical review chapters.',
   ].join('\n');
 }
 
@@ -79,4 +80,24 @@ export function buildDecisionChallengePrompt(
     'Let us review this decision: why was this approach chosen over the alternatives, and should we adjust it?',
   );
   return lines.join('\n');
+}
+
+/** Builds a prompt asking OpenCode to refresh a stale Whiteboard review against new commits. */
+export function buildRefreshReviewPrompt(review: WhiteboardReview, commitsBehind: number): string {
+  const behindLabel =
+    commitsBehind > 0 ? `${commitsBehind} new commit${commitsBehind === 1 ? '' : 's'}` : 'newer commits';
+  return [
+    `Whiteboard review \`${review.id}\` (${review.baseRef}...${review.headRef}) is now outdated by ${behindLabel}.`,
+    'Please inspect the updated branch diff and either update this review with new diagrams / annotations / decisions or create a fresh Whiteboard review covering the latest changes.',
+  ].join('\n');
+}
+
+/** Builds a prompt asking OpenCode why a logic file in the diff has no anchors in the review. */
+export function buildUnexplainedFilePrompt(review: WhiteboardReview, filePath: string): string {
+  return [
+    `Regarding Whiteboard review \`${review.id}\` (${review.baseRef}...${review.headRef}):`,
+    `Modified logic file \`${filePath}\` is not referenced by any diagram node, edge, decision, or pseudocode summary in this review.`,
+    '',
+    'Please explain why this file was changed and add a diagram node or decision anchor linking it to the review if relevant.',
+  ].join('\n');
 }

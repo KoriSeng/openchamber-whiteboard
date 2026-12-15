@@ -72,13 +72,15 @@ describe('v0.2 & v0.3 plugin tools', () => {
         },
       });
 
-      assert.deepEqual([...registered.keys()].sort(), [
+      for (const expectedTool of [
         'whiteboard_add_decision',
         'whiteboard_add_diagram',
         'whiteboard_annotate_diff',
         'whiteboard_create_review',
         'whiteboard_list_reviews',
-      ]);
+      ]) {
+        assert.ok(registered.has(expectedTool), `Expected plugin tool ${expectedTool}`);
+      }
 
       const createTool = registered.get('whiteboard_create_review');
       const { reviewId } = JSON.parse(

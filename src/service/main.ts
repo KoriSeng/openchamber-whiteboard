@@ -11,6 +11,7 @@ import {
   NotFoundError,
   PathTraversalError,
   getReviewDiff,
+  getReviewFreshness,
   readFileSnippet,
 } from './git.ts';
 
@@ -230,7 +231,10 @@ const server = http.createServer(async (req, res) => {
         return;
       }
       const fileFilter = url.searchParams.get('file') ?? undefined;
-      const parsedFiles = await getReviewDiff(projectDir, review.baseRef, review.headRef, fileFilter);
+      const [parsedFiles, freshness] = await Promise.all([
+        getReviewDiff(projectDir, review.baseRef, review.headRef, fileFilter),
+        getReviewFreshness(projectDir, review.headRef, review.headSha).catch(() => undefined),
+      ]);
       const files = buildClassifiedDiffs(parsedFiles, review.hunkOverrides);
       await Promise.all(
         files.map(async (file) => {
@@ -246,7 +250,7 @@ const server = http.createServer(async (req, res) => {
           }
         }),
       );
-      sendJson(res, 200, { files });
+      sendJson(res, 200, { files, ...(freshness ? { freshness } : {}) });
       return;
     }
 

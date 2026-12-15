@@ -4,10 +4,13 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client';
 import { connectHost, type HostClient, type JsonValue } from '@openchamber/sdk';
 import { applyHostReady } from '@openchamber/sdk/ui';
+import { findUnexplainedLogicFiles, normalizeRelPath } from '../shared/coverage.ts';
 import {
   buildDecisionChallengePrompt,
   buildExplainFlowPrompt,
   buildNodeChallengePrompt,
+  buildRefreshReviewPrompt,
+  buildUnexplainedFilePrompt,
   buildWhiteboardReviewPrompt,
 } from '../shared/prompts.ts';
 import type {
@@ -16,6 +19,7 @@ import type {
   DecisionEntry,
   DiagramNode,
   FileSnippetResponse,
+  ReviewFreshness,
   WhiteboardReview,
   WhiteboardReviewSummary,
 } from '../shared/schema.ts';
@@ -55,6 +59,8 @@ function PageApp({ host }: { host: HostClient }) {
   const [explainOpen, setExplainOpen] = useState(false);
   const [flowTopic, setFlowTopic] = useState('');
   const [layoutDensity, setLayoutDensity] = useState<LayoutDensity>('compact');
+  const [freshness, setFreshness] = useState<ReviewFreshness | null>(null);
+  const [verifiedByReview, setVerifiedByReview] = useState<Record<string, string[]>>({});
 
   const dirRef = useRef<string | null>(null);
   const activeReviewIdRef = useRef<string | null>(null);
@@ -70,7 +76,7 @@ function PageApp({ host }: { host: HostClient }) {
           fetchServiceJson<WhiteboardReview>(host, `/reviews/${encodeURIComponent(reviewId)}`, {
             dir: targetDir,
           }),
-          fetchServiceJson<{ files: ClassifiedFileDiff[]; mode?: string }>(
+          fetchServiceJson<{ files: ClassifiedFileDiff[]; mode?: string; freshness?: ReviewFreshness }>(
             host,
             `/reviews/${encodeURIComponent(reviewId)}/diff`,
             { dir: targetDir },
@@ -78,6 +84,7 @@ function PageApp({ host }: { host: HostClient }) {
         ]);
         setReview(fullReview);
         setFiles(diffResp.files ?? []);
+        setFreshness(diffResp.freshness ?? null);
         setActiveDiagramId((prev) =>
           prev && fullReview.diagrams.some((d) => d.id === prev)
             ? prev
@@ -131,6 +138,7 @@ function PageApp({ host }: { host: HostClient }) {
         } else {
           setReview(null);
           setFiles([]);
+          setFreshness(null);
         }
       } catch (err) {
         setDiffError(describeServiceError(err).message);
@@ -145,6 +153,21 @@ function PageApp({ host }: { host: HostClient }) {
       .then((val) => {
         if (val === 'compact' || val === 'wide') {
           setLayoutDensity(val);
+        }
+      })
+      .catch(() => {});
+
+    void host.storage
+      .get('verifiedFilesByReview')
+      .then((val) => {
+        if (val && typeof val === 'object' && !Array.isArray(val)) {
+          const parsed: Record<string, string[]> = {};
+          for (const [revId, list] of Object.entries(val as Record<string, unknown>)) {
+            if (Array.isArray(list)) {
+              parsed[revId] = list.filter((p): p is string => typeof p === 'string');
+            }
+          }
+          setVerifiedByReview(parsed);
         }
       })
       .catch(() => {});
@@ -320,6 +343,78 @@ function PageApp({ host }: { host: HostClient }) {
     void host.storage.set('layoutDensity', next).catch(() => {});
   };
 
+  const persistVerifiedMap = useCallback(
+    (next: Record<string, string[]>) => {
+      void host.storage.set('verifiedFilesByReview', next as unknown as JsonValue).catch(() => {});
+    },
+    [host],
+  );
+
+  const handleToggleVerified = useCallback(
+    (filePath: string) => {
+      if (!review) return;
+      const norm = normalizeRelPath(filePath);
+      setVerifiedByReview((prev) => {
+        const current = new Set(prev[review.id] ?? []);
+        if (current.has(norm)) current.delete(norm);
+        else current.add(norm);
+        const next = { ...prev, [review.id]: [...current] };
+        persistVerifiedMap(next);
+        return next;
+      });
+    },
+    [review, persistVerifiedMap],
+  );
+
+  const handleMarkLogicVerified = useCallback(() => {
+    if (!review) return;
+    setVerifiedByReview((prev) => {
+      const current = new Set(prev[review.id] ?? []);
+      for (const file of files) {
+        if (file.category === 'logic') current.add(normalizeRelPath(file.filePath));
+      }
+      const next = { ...prev, [review.id]: [...current] };
+      persistVerifiedMap(next);
+      return next;
+    });
+  }, [review, files, persistVerifiedMap]);
+
+  const handleClearVerified = useCallback(() => {
+    if (!review) return;
+    setVerifiedByReview((prev) => {
+      const next = { ...prev };
+      delete next[review.id];
+      persistVerifiedMap(next);
+      return next;
+    });
+  }, [review, persistVerifiedMap]);
+
+  const handleAskRefreshReview = useCallback(async () => {
+    if (!review || !freshness) return;
+    await host.compose({
+      text: buildRefreshReviewPrompt(review, freshness.commitsBehind),
+      mode: 'replace',
+    });
+    await host.toast({
+      kind: 'info',
+      message: 'Inserted review refresh prompt into chat composer.',
+    });
+  }, [host, review, freshness]);
+
+  const handleAskAboutUnexplainedFile = useCallback(
+    (filePath: string) => {
+      if (!review) return;
+      void sendChallengeToAgent(
+        'node',
+        `file:${filePath}`,
+        `Unexplained file: ${filePath}`,
+        buildUnexplainedFilePrompt(review, filePath),
+        { filePath, startLine: 1 },
+      );
+    },
+    [review, sendChallengeToAgent],
+  );
+
   const handleAskExplainFlow = async (e?: React.FormEvent) => {
     e?.preventDefault();
     await host.compose({
@@ -363,6 +458,16 @@ function PageApp({ host }: { host: HostClient }) {
     [decisions],
   );
   const explainMode = isExplainReview(review);
+
+  const verifiedSet = useMemo(
+    () => new Set(review ? verifiedByReview[review.id] ?? [] : []),
+    [review, verifiedByReview],
+  );
+
+  const unexplainedPaths = useMemo(
+    () => (review && !explainMode && files.length > 0 ? findUnexplainedLogicFiles(review, files) : []),
+    [review, explainMode, files],
+  );
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', width: '100%', height: '100%' }}>
@@ -431,6 +536,28 @@ function PageApp({ host }: { host: HostClient }) {
               >
                 {explainMode ? 'Explain Flow' : `${review.baseRef}...${review.headRef}`}
               </span>
+            )}
+            {review && !explainMode && freshness?.isStale && (
+              <button
+                type="button"
+                onClick={() => void handleAskRefreshReview()}
+                style={{
+                  padding: '2px 8px',
+                  borderRadius: '999px',
+                  border: '1px solid rgba(245, 158, 11, 0.5)',
+                  background: 'rgba(245, 158, 11, 0.14)',
+                  color: 'var(--oc-warning-text, #fbbf24)',
+                  fontSize: '11px',
+                  fontWeight: 600,
+                  cursor: 'pointer',
+                  whiteSpace: 'nowrap',
+                }}
+                title={`Recorded HEAD ${freshness.recordedHeadSha?.slice(0, 7) ?? ''} → current ${freshness.currentHeadSha?.slice(0, 7) ?? ''}. Click to draft a refresh prompt.`}
+              >
+                {freshness.commitsBehind > 0
+                  ? `Stale (+${freshness.commitsBehind} commit${freshness.commitsBehind === 1 ? '' : 's'}) • Refresh`
+                  : 'Stale • Refresh'}
+              </button>
             )}
           </div>
 
@@ -915,6 +1042,13 @@ function PageApp({ host }: { host: HostClient }) {
                       diffError={diffError}
                       selectedAnchor={selectedAnchor}
                       onInspectAnchor={(anchor, label) => void inspectAnchor(anchor, label)}
+                      lenses={review?.lenses ?? []}
+                      unexplainedPaths={unexplainedPaths}
+                      verifiedPaths={verifiedSet}
+                      onToggleVerified={handleToggleVerified}
+                      onMarkAllVerified={handleMarkLogicVerified}
+                      onClearVerified={handleClearVerified}
+                      onAskAboutFile={handleAskAboutUnexplainedFile}
                     />
                   ) : (
                     <DecisionLog

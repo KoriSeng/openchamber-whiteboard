@@ -62,18 +62,34 @@ export interface DecisionEntry {
 
 export type ReviewMode = 'diff' | 'explain';
 
+export interface DiffLens {
+  id: string;
+  title: string;
+  description?: string;
+  filePaths: string[];
+}
+
+export interface ReviewFreshness {
+  recordedHeadSha?: string;
+  currentHeadSha?: string;
+  isStale: boolean;
+  commitsBehind: number;
+}
+
 export interface WhiteboardReview {
   id: string;
   projectDir: string;
   mode?: ReviewMode;
   baseRef: string; // e.g., "main" (empty string in explain mode)
   headRef: string; // e.g., "HEAD"
+  headSha?: string;
   createdAt: string;
   updatedAt: string;
   summary: string;
   diagrams: DiagramSpec[];
   hunkOverrides: SemanticHunkOverride[];
   decisions: DecisionEntry[];
+  lenses?: DiffLens[];
 }
 
 export type HunkCategory = 'logic' | 'test' | 'docs' | 'config' | 'generated';

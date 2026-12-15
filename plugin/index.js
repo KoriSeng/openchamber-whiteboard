@@ -1,4 +1,5 @@
 // src/plugin/index.ts
+import { execFileSync } from "node:child_process";
 import crypto2 from "node:crypto";
 import path2 from "node:path";
 
@@ -156,6 +157,24 @@ function jsonResult(payload) {
 function normalizeRelPath(filePath) {
   return filePath.replace(/\\/g, "/").replace(/^\.\//, "").trim();
 }
+var GIT_REF_PATTERN = /^[a-zA-Z0-9._/\-~^]+$/;
+function tryResolveGitSha(projectDir, ref) {
+  if (!ref || ref.length > 200 || ref.startsWith("-") || ref.includes("..") || !GIT_REF_PATTERN.test(ref)) {
+    return void 0;
+  }
+  try {
+    const out = execFileSync("git", ["rev-parse", "--verify", `${ref}^{commit}`], {
+      cwd: projectDir,
+      env: { ...process.env, GIT_OPTIONAL_LOCKS: "0" },
+      stdio: ["ignore", "pipe", "ignore"],
+      timeout: 3e3
+    });
+    const sha = out.toString("utf8").trim();
+    return /^[0-9a-f]{7,40}$/i.test(sha) ? sha : void 0;
+  } catch {
+    return void 0;
+  }
+}
 var HUNK_OVERRIDE_SCHEMA = {
   type: "object",
   properties: {
@@ -233,12 +252,14 @@ var whiteboardPlugin = {
           const projectDir = resolveProjectDir(args.projectDir, execCtx, ctx);
           const now = (/* @__PURE__ */ new Date()).toISOString();
           const reviewId = generateId("rev");
+          const headSha = mode === "diff" ? tryResolveGitSha(projectDir, headRef) : void 0;
           const review = {
             id: reviewId,
             projectDir,
             mode,
             baseRef,
             headRef,
+            ...headSha ? { headSha } : {},
             createdAt: now,
             updatedAt: now,
             summary,
@@ -247,7 +268,14 @@ var whiteboardPlugin = {
             decisions: []
           };
           writeReview(review);
-          return jsonResult({ reviewId, mode, projectDir, baseRef, headRef });
+          return jsonResult({
+            reviewId,
+            mode,
+            projectDir,
+            baseRef,
+            headRef,
+            ...headSha ? { headSha } : {}
+          });
         }
       });
       tools.add({
@@ -455,6 +483,71 @@ var whiteboardPlugin = {
             reviewId,
             decisionId,
             totalDecisions: review.decisions.length
+          });
+        }
+      });
+      tools.add({
+        name: "whiteboard_set_lenses",
+        description: "Group changed files into logical review chapters (Diff Lenses) so reviewers can walk large diffs topic by topic.",
+        options: { codemode: false },
+        input: {
+          type: "object",
+          properties: {
+            reviewId: { type: "string", description: "Review ID returned by whiteboard_create_review" },
+            lenses: {
+              type: "array",
+              items: {
+                type: "object",
+                properties: {
+                  id: { type: "string" },
+                  title: { type: "string" },
+                  description: { type: "string" },
+                  filePaths: { type: "array", items: { type: "string" } }
+                },
+                required: ["title", "filePaths"],
+                additionalProperties: false
+              }
+            },
+            projectDir: { type: "string", description: "Optional absolute project directory override" }
+          },
+          required: ["reviewId", "lenses"],
+          additionalProperties: false
+        },
+        async execute(args, execCtx) {
+          const reviewId = typeof args.reviewId === "string" ? args.reviewId.trim() : "";
+          const rawLenses = Array.isArray(args.lenses) ? args.lenses : [];
+          if (!reviewId) {
+            return jsonResult({ error: "reviewId is required." });
+          }
+          const lenses = [];
+          for (let i = 0; i < rawLenses.length; i++) {
+            const raw = rawLenses[i];
+            const title = typeof raw?.title === "string" ? raw.title.trim() : "";
+            const description = typeof raw?.description === "string" ? raw.description.trim() : void 0;
+            const rawPaths = Array.isArray(raw?.filePaths) ? raw.filePaths : [];
+            const filePaths = rawPaths.filter((p) => typeof p === "string").map((p) => normalizeRelPath(p)).filter(Boolean);
+            if (!title || filePaths.length === 0) {
+              return jsonResult({ error: "Every lens requires a non-empty title and at least one filePath." });
+            }
+            const id = typeof raw?.id === "string" && raw.id.trim() ? raw.id.trim() : `lens_${i + 1}`;
+            lenses.push({
+              id,
+              title,
+              ...description ? { description } : {},
+              filePaths
+            });
+          }
+          const projectDir = resolveProjectDir(args.projectDir, execCtx, ctx);
+          const review = readReview(projectDir, reviewId);
+          if (!review) {
+            return jsonResult({ error: `Review "${reviewId}" not found for project "${projectDir}".` });
+          }
+          review.lenses = lenses;
+          review.updatedAt = (/* @__PURE__ */ new Date()).toISOString();
+          writeReview(review);
+          return jsonResult({
+            reviewId,
+            lensCount: lenses.length
           });
         }
       });

@@ -4502,6 +4502,44 @@ async function getReviewDiff(projectDir, baseRef, headRef, fileFilter) {
   }
   return files;
 }
+async function getReviewFreshness(projectDir, headRef, recordedHeadSha) {
+  if (!recordedHeadSha || !/^[0-9a-f]{7,40}$/i.test(recordedHeadSha) || !isValidGitRef(headRef)) {
+    return void 0;
+  }
+  let currentHeadSha;
+  try {
+    currentHeadSha = (await execGit(projectDir, ["rev-parse", "--verify", `${headRef}^{commit}`])).trim();
+  } catch {
+    return void 0;
+  }
+  if (!/^[0-9a-f]{7,40}$/i.test(currentHeadSha)) {
+    return void 0;
+  }
+  if (currentHeadSha.toLowerCase() === recordedHeadSha.toLowerCase()) {
+    return {
+      recordedHeadSha,
+      currentHeadSha,
+      isStale: false,
+      commitsBehind: 0
+    };
+  }
+  let commitsBehind = 1;
+  try {
+    const countRaw = (await execGit(projectDir, ["rev-list", "--count", `${recordedHeadSha}..${currentHeadSha}`])).trim();
+    const parsed = Number.parseInt(countRaw, 10);
+    if (Number.isFinite(parsed) && parsed >= 0) {
+      commitsBehind = parsed;
+    }
+  } catch {
+    commitsBehind = 1;
+  }
+  return {
+    recordedHeadSha,
+    currentHeadSha,
+    isStale: true,
+    commitsBehind
+  };
+}
 function readSafeProjectFile(projectDir, relPath) {
   const safePath = resolveSafeProjectPath(projectDir, relPath);
   let fd;
@@ -5061,7 +5099,10 @@ var server = http.createServer(async (req, res) => {
         return;
       }
       const fileFilter = url.searchParams.get("file") ?? void 0;
-      const parsedFiles = await getReviewDiff(projectDir, review.baseRef, review.headRef, fileFilter);
+      const [parsedFiles, freshness] = await Promise.all([
+        getReviewDiff(projectDir, review.baseRef, review.headRef, fileFilter),
+        getReviewFreshness(projectDir, review.headRef, review.headSha).catch(() => void 0)
+      ]);
       const files = buildClassifiedDiffs(parsedFiles, review.hunkOverrides);
       await Promise.all(
         files.map(async (file) => {
@@ -5076,7 +5117,7 @@ var server = http.createServer(async (req, res) => {
           }
         })
       );
-      sendJson(res, 200, { files });
+      sendJson(res, 200, { files, ...freshness ? { freshness } : {} });
       return;
     }
     if (method === "GET" && pathname === "/file") {
