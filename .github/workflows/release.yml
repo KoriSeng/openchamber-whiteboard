@@ -8,6 +8,8 @@ on:
 
 permissions:
   contents: write
+  id-token: write
+  attestations: write
 
 jobs:
   release:
@@ -44,6 +46,11 @@ jobs:
 
       - name: Package OpenChamber extension ZIP
         run: npm run pack:zip
+
+      - name: Attest release ZIP build provenance
+        uses: actions/attest@v4
+        with:
+          subject-path: 'dist-release/openchamber-whiteboard-*.zip'
 
       - name: Publish GitHub Release
         env:

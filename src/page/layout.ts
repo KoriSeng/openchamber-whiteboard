@@ -1,3 +1,11 @@
+import {
+  layout,
+  layoutWithLines,
+  prepare,
+  prepareWithSegments,
+  type PreparedText,
+  type PreparedTextWithSegments,
+} from '@chenglou/pretext';
 import ELK, { type ElkExtendedEdge, type ElkNode } from 'elkjs/lib/elk.bundled.js';
 import { MarkerType, type Edge, type Node } from '@xyflow/react';
 import type { DiagramEdge, DiagramNode, DiagramSpec } from '../shared/schema.ts';
@@ -68,7 +76,62 @@ const elk = new ELK();
 
 export const NODE_WIDTH = DENSITY_PRESETS.compact.nodeWidth;
 
-function estimateNodeHeight(node: DiagramNode, nodeWidth: number): number {
+const DEFAULT_CANVAS_FONT_FAMILY = 'system-ui, -apple-system, sans-serif';
+const MAX_PREPARE_CACHE = 500;
+const preparedCache = new Map<string, PreparedText>();
+const preparedSegmentsCache = new Map<string, PreparedTextWithSegments>();
+
+function canUsePretext(): boolean {
+  try {
+    if (typeof OffscreenCanvas !== 'undefined') return true;
+    if (typeof document !== 'undefined') {
+      const canvas = document.createElement('canvas');
+      return Boolean(canvas?.getContext?.('2d'));
+    }
+    return false;
+  } catch {
+    return false;
+  }
+}
+
+function resolveCanvasFontFamily(): string {
+  try {
+    if (typeof document !== 'undefined' && document.body && typeof getComputedStyle === 'function') {
+      const computed = getComputedStyle(document.body).fontFamily?.trim();
+      if (computed) return computed;
+    }
+  } catch {
+    // Ignore DOM lookup errors in restricted environments
+  }
+  return DEFAULT_CANVAS_FONT_FAMILY;
+}
+
+function prepareCached(text: string, font: string): PreparedText {
+  const key = `${font}\0${text}`;
+  const cached = preparedCache.get(key);
+  if (cached) return cached;
+  if (preparedCache.size >= MAX_PREPARE_CACHE) {
+    preparedCache.clear();
+  }
+  const prepared = prepare(text, font);
+  preparedCache.set(key, prepared);
+  return prepared;
+}
+
+function prepareWithSegmentsCached(text: string, font: string): PreparedTextWithSegments {
+  const key = `${font}\0${text}`;
+  const cached = preparedSegmentsCache.get(key);
+  if (cached) return cached;
+  if (preparedSegmentsCache.size >= MAX_PREPARE_CACHE) {
+    preparedSegmentsCache.clear();
+  }
+  const prepared = prepareWithSegments(text, font);
+  preparedSegmentsCache.set(key, prepared);
+  return prepared;
+}
+
+/** Deterministic character-count node height fallback for non-canvas environments (e.g., Node tests). */
+export function estimateNodeHeightFallback(node: DiagramNode, nodeWidth: number): number {
   const charsPerLabelLine = Math.max(20, Math.floor((nodeWidth - 36) / 8.2));
   const charsPerSummaryLine = Math.max(26, Math.floor((nodeWidth - 36) / 6.8));
   const labelLines = Math.max(1, Math.min(3, Math.ceil(node.label.length / charsPerLabelLine)));
@@ -77,13 +140,49 @@ function estimateNodeHeight(node: DiagramNode, nodeWidth: number): number {
   return Math.max(134, 86 + labelLines * 18 + summaryLines * 16 + anchorHeight);
 }
 
+/** Measures node card height using @chenglou/pretext in browsers, falling back cleanly in Node. */
+export function measureNodeHeight(node: DiagramNode, nodeWidth: number): number {
+  if (!canUsePretext()) {
+    return estimateNodeHeightFallback(node, nodeWidth);
+  }
+
+  try {
+    const contentWidth = Math.max(80, nodeWidth - 28);
+    const fontFamily = resolveCanvasFontFamily();
+
+    const titleRes = layout(
+      prepareCached(node.label || ' ', `600 13px ${fontFamily}`),
+      contentWidth,
+      17,
+    );
+    const titleHeight = Math.max(17, Math.ceil(titleRes.height));
+
+    const summaryRes = layout(
+      prepareCached(node.summary || ' ', `400 11.5px ${fontFamily}`),
+      contentWidth,
+      16.1,
+    );
+    const summaryLines = Math.max(1, Math.min(5, summaryRes.lineCount));
+    const summaryHeight = Math.ceil(summaryLines * 16.1);
+
+    // 20px padding + 4px border + 18px flex gaps + 20px kind badge row + 24px footer row + 6px buffer = 92px
+    return Math.max(134, 92 + titleHeight + summaryHeight);
+  } catch {
+    return estimateNodeHeightFallback(node, nodeWidth);
+  }
+}
+
 function buildEdgeLabelText(edge: DiagramEdge): string | undefined {
   const orderPrefix = edge.order !== undefined ? `${edge.order}. ` : '';
   const text = edge.label ? `${orderPrefix}${edge.label}` : orderPrefix.trim();
   return text || undefined;
 }
 
-function estimateEdgeLabelSize(text: string, maxWidth: number): { width: number; height: number } {
+/** Deterministic character-count edge label size fallback for non-canvas environments. */
+export function estimateEdgeLabelSizeFallback(
+  text: string,
+  maxWidth: number,
+): { width: number; height: number } {
   const words = text.split(/\s+/).filter(Boolean);
   const longestWordWidth = words.reduce(
     (max, word) => Math.max(max, Math.ceil(word.length * 6.8 + 18)),
@@ -96,6 +195,15 @@ function estimateEdgeLabelSize(text: string, maxWidth: number): { width: number;
   let lines = 1;
   let lineLen = 0;
   for (const word of words) {
+    if (word.length > innerChars) {
+      if (lineLen > 0) {
+        lines += 1;
+        lineLen = 0;
+      }
+      lines += Math.ceil(word.length / innerChars) - 1;
+      lineLen = word.length % innerChars || innerChars;
+      continue;
+    }
     const addLen = lineLen === 0 ? word.length : word.length + 1;
     if (lineLen + addLen > innerChars && lineLen > 0) {
       lines += 1;
@@ -109,6 +217,32 @@ function estimateEdgeLabelSize(text: string, maxWidth: number): { width: number;
     width,
     height: lines * 15 + 14,
   };
+}
+
+/** Measures edge label pill box using @chenglou/pretext in browsers, falling back cleanly in Node. */
+export function measureEdgeLabelSize(
+  text: string,
+  maxWidth: number,
+): { width: number; height: number } {
+  if (!canUsePretext()) {
+    return estimateEdgeLabelSizeFallback(text, maxWidth);
+  }
+
+  try {
+    const innerMaxWidth = Math.max(48, maxWidth - 16);
+    const fontFamily = resolveCanvasFontFamily();
+    const res = layoutWithLines(
+      prepareWithSegmentsCached(text, `600 11px ${fontFamily}`),
+      innerMaxWidth,
+      15,
+    );
+    const longestLineWidth = res.lines.reduce((max, line) => Math.max(max, line.width), 0);
+    const width = Math.min(maxWidth, Math.max(48, Math.ceil(longestLineWidth) + 18));
+    const height = Math.max(24, Math.ceil(res.height) + 10);
+    return { width, height };
+  } catch {
+    return estimateEdgeLabelSizeFallback(text, maxWidth);
+  }
 }
 
 /** Computes deterministic React Flow node and edge coordinates via ELK.js with exact ELK edge routing. */
@@ -149,7 +283,7 @@ export async function layoutDiagram(
         targets: [edge.target],
       };
     }
-    const { width, height } = estimateEdgeLabelSize(labelText, preset.labelMaxWidth);
+    const { width, height } = measureEdgeLabelSize(labelText, preset.labelMaxWidth);
     return {
       id: edge.id,
       sources: [edge.source],
@@ -160,7 +294,7 @@ export async function layoutDiagram(
 
   const nodeHeights = new Map<string, number>();
   for (const node of spec.nodes) {
-    nodeHeights.set(node.id, estimateNodeHeight(node, preset.nodeWidth));
+    nodeHeights.set(node.id, measureNodeHeight(node, preset.nodeWidth));
   }
 
   const betweenLayers = isVertical ? preset.betweenLayersDown : preset.betweenLayersRight;

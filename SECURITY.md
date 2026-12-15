@@ -27,3 +27,12 @@ You can expect an acknowledgment within 72 hours and a coordinated fix/advisory 
 - **No Shell Interpolation:** Git commands execute exclusively via `child_process.execFile("git", ...)` with strict ref validation (`isValidGitRef` rejects leading `-`, `..`, and control characters).
 - **Path & Symlink Containment:** File snippet and diff filters validate relative paths and `fs.realpathSync` containment inside the active `projectDir`, returning `403 Forbidden` on traversal attempts.
 - **Zero Direct Browser Loopback Access:** Guest iframes communicate solely through OpenChamber's authenticated `host.serviceRequest` bridge.
+
+## Verifying Release Artifacts
+
+Release ZIP archives (starting after `v0.4.1`) include GitHub SLSA Build Provenance attestations signed via Sigstore alongside `SHA256SUMS.txt`. You can verify any downloaded release ZIP with the GitHub CLI and `shasum`:
+
+```bash
+gh attestation verify openchamber-whiteboard-vX.Y.Z.zip -R KoriSeng/openchamber-whiteboard
+shasum -a 256 -c SHA256SUMS.txt
+```

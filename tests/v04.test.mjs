@@ -8,7 +8,12 @@ import path from 'node:path';
 import { after, describe, it } from 'node:test';
 import { pathToFileURL } from 'node:url';
 
-import { layoutDiagram, NODE_WIDTH } from '../src/page/layout.ts';
+import {
+  layoutDiagram,
+  measureEdgeLabelSize,
+  measureNodeHeight,
+  NODE_WIDTH,
+} from '../src/page/layout.ts';
 import { writeReview } from '../src/shared/storage.ts';
 
 const ROOT = path.resolve(import.meta.dirname, '..');
@@ -191,6 +196,42 @@ describe('v0.4 explain mode & layout sizing', () => {
       maxX(compact.nodes) < maxX(wide.nodes),
       `Expected compact width (${maxX(compact.nodes)}) < wide width (${maxX(wide.nodes)})`,
     );
+  });
+
+  it('falls back cleanly in Node without DOM/canvas for measureNodeHeight and measureEdgeLabelSize', () => {
+    const shortHeight = measureNodeHeight(
+      { id: 's1', label: 'API', kind: 'service', summary: 'Short summary.' },
+      252,
+    );
+    const longHeight = measureNodeHeight(
+      {
+        id: 's2',
+        label: 'ProvisioningRecordCommandHandlerAndValidationPipeline',
+        kind: 'function',
+        summary:
+          'Performs multi-step identity lookup, entitlement boundary validation, stage persistence, and durable outbox enqueue across distributed workers.',
+        anchor: { filePath: 'src/backend/provisioning.ts', startLine: 42 },
+      },
+      252,
+    );
+    assert.ok(shortHeight >= 134);
+    assert.ok(longHeight > shortHeight);
+
+    const shortEdge = measureEdgeLabelSize('OK', 184);
+    const wrappedEdge = measureEdgeLabelSize(
+      'Validate entitlement boundaries and stage durable provisioning records',
+      184,
+    );
+    const longIdentifierEdge = measureEdgeLabelSize(
+      'ValidateAsyncEntitlementBoundaryAndStageProvisioningRecord',
+      184,
+    );
+    assert.ok(shortEdge.width >= 48 && shortEdge.width <= 184);
+    assert.ok(shortEdge.height >= 24);
+    assert.ok(wrappedEdge.width <= 184);
+    assert.ok(wrappedEdge.height > shortEdge.height);
+    assert.ok(longIdentifierEdge.width <= 184);
+    assert.ok(longIdentifierEdge.height > shortEdge.height);
   });
 });
 
