@@ -32,18 +32,28 @@ const checkPage = async (page) => {
   const html = await readFile(pagePath, 'utf8');
   for (const [, source] of html.matchAll(/<script[^>]*\ssrc=["']([^"']+)["']/g)) {
     if (!source || /^[a-z]+:/i.test(source)) continue;
-    const scriptPath = join(dirname(pagePath), source);
-    if (source.endsWith('.ts') || source.endsWith('.tsx')) {
-      problems.push(`${page} loads ${source}. Load the bundled .js file.`);
-    } else if (!(await exists(scriptPath))) {
-      problems.push(`${page} loads ${source}, which is not built yet. Run npm run build.`);
-    }
+    problems.push(
+      `${page} references external script ${source}. Inline JS directly so opaque-origin frames work behind SameSite=Lax proxies (e.g. Coder).`,
+    );
   }
   for (const [, href] of html.matchAll(/<link[^>]*\shref=["']([^"']+)["']/g)) {
     if (!href || /^[a-z]+:/i.test(href)) continue;
-    const assetPath = join(dirname(pagePath), href);
-    if (!(await exists(assetPath))) {
-      problems.push(`${page} links ${href}, which is missing. Run npm run build.`);
+    problems.push(
+      `${page} references external stylesheet/link ${href}. Inline CSS directly so opaque-origin frames work behind SameSite=Lax proxies (e.g. Coder).`,
+    );
+  }
+  if (!/<style>[\s\S]+<\/style>/i.test(html)) {
+    problems.push(`${page} must contain non-empty inlined <style> content.`);
+  }
+  if (!/<script>[\s\S]+<\/script>/i.test(html)) {
+    problems.push(`${page} must contain non-empty inlined <script> content.`);
+  }
+  if (page === 'page/index.html') {
+    if (await exists(join(dirname(pagePath), 'main.js'))) {
+      problems.push('Stale page/main.js present; remove it so all page JS stays inlined in page/index.html.');
+    }
+    if (await exists(join(dirname(pagePath), 'main.css'))) {
+      problems.push('Stale page/main.css present; remove it so all page CSS stays inlined in page/index.html.');
     }
   }
 };

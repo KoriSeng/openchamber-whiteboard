@@ -28,6 +28,7 @@ You can expect an acknowledgment within 72 hours and a coordinated fix/advisory 
 - **No Shell Interpolation:** Git commands execute exclusively via `child_process.execFile("git", ...)` with strict ref validation (`isValidGitRef` rejects leading `-`, `..`, and control characters).
 - **Path & Symlink Containment:** File snippet and diff filters validate relative paths and `fs.realpathSync` containment inside the active `projectDir`, returning `403 Forbidden` on traversal attempts.
 - **Zero Direct Browser Loopback Access:** Guest iframes communicate solely through OpenChamber's authenticated `host.serviceRequest` bridge.
+- **Single-File Inlined Guest Page (`SameSite=Lax` Proxy Safe):** `page/index.html` embeds its bundled CSS and JS inline with build-time `</style` / `</script` escaping so the extension runs behind cookie-authenticated proxies like Coder (`share = "owner"`, `SameSite=Lax`) without requiring `allow-same-origin` or weakened proxy cookie settings.
 
 ## Verifying Release Artifacts
 

@@ -5,6 +5,14 @@ All notable changes to `openchamber-whiteboard` are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.7.2] - 2026-12-15
+
+### Fixed
+- **Coder `SameSite=Lax` Proxy Compatibility (`page/index.html` Inlining):** Bundled the React Flow + ELK UI CSS and JS directly into a single self-contained `page/index.html` (with build-time `</style` / `</script` escaping and stale `page/main.js` / `page/main.css` cleanup). This eliminates all iframe subresource HTTP fetches that browsers block under OpenChamber's opaque-origin `sandbox="allow-scripts"` iframe when behind `SameSite=Lax` cookie-authenticated proxies like Coder (`share = "owner"`).
+
+### Changed
+- **Build & Packaging Validation:** Updated `scripts/check.mjs` to enforce zero external subresource links in `page/index.html`, added `tests/inlinedPage.test.mjs`, updated CodeQL `paths-ignore` to `page/index.html`, and documented the single-file proxy invariant in `README.md` and `SECURITY.md`.
+
 ## [0.7.1] - 2026-12-15
 
 ### Added

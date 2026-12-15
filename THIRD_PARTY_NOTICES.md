@@ -1,9 +1,9 @@
 # Third-Party Notices
 
-This repository ships pre-bundled runtime artifacts (`page/main.js`, `page/main.css`, `service/main.js`, and `service/wasm/*.wasm`) in addition to TypeScript source code. The third-party open-source packages included in those bundles are listed below along with their license texts.
+This repository ships pre-bundled runtime artifacts (`page/index.html` with inlined CSS & JS, `service/main.js`, and `service/wasm/*.wasm`) in addition to TypeScript source code. The third-party open-source packages included in those bundles are listed below along with their license texts.
 
 > [!NOTE]
-> **ELK.js (`elkjs`) — Eclipse Public License 2.0 (EPL-2.0):** `elkjs` is included unmodified in `page/main.js` under the EPL-2.0. The unmodified upstream source code is available at https://github.com/kieler/elkjs.
+> **ELK.js (`elkjs`) — Eclipse Public License 2.0 (EPL-2.0):** `elkjs` is included unmodified in the inlined script inside `page/index.html` under the EPL-2.0. The unmodified upstream source code is available at https://github.com/kieler/elkjs.
 >
 > **Tree-sitter Grammar WASMs (`service/wasm/*.wasm`):** `tree-sitter-typescript.wasm`, `tree-sitter-tsx.wasm`, `tree-sitter-javascript.wasm`, `tree-sitter-python.wasm`, `tree-sitter-go.wasm`, `tree-sitter-rust.wasm`, and `tree-sitter-java.wasm` are sourced unmodified from `@vscode/tree-sitter-wasm` (MIT License; upstream Tree-sitter grammars are MIT-licensed).
 

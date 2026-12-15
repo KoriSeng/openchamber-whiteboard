@@ -28,7 +28,8 @@ Reviewing large AI-generated changes or unfamiliar modules inside remote **Coder
 - **Verify Claims Against Real Code:** Every node, edge, callout, and decision carries a `CodeAnchor` (`filePath`, `startLine`, `endLine`, `symbol`). Click any element to jump straight to its Git diff and line-numbered source snippet.
 - **Zero Direct Loopback URLs (Coder-Safe):** All UI ↔ service calls route through OpenChamber's authenticated `host.serviceRequest` proxy—works out of the box behind Coder HTTPS web proxies and enterprise firewalls.
 - **Zero-Config OpenCode Plugin:** Installing one extension automatically registers all `whiteboard_*` agent tools via `contributes.opencodePlugin` (zero external runtime npm dependencies).
-- **Pre-Bundled Delivery:** Committed bundles (`page/main.js`, `page/main.css`, `service/main.js`, `service/wasm/*.wasm`, `plugin/index.js`) load immediately with no runtime compile step.
+- **Pre-Bundled Delivery:** Committed bundles (`page/index.html` as a self-contained single-file HTML bundle with inlined CSS & JS, `service/main.js`, `service/wasm/*.wasm`, `plugin/index.js`) load immediately with no runtime compile step.
+- **Coder & `SameSite=Lax` Proxy Safe:** OpenChamber renders extension frames with `sandbox="allow-scripts"` (opaque `null` origin), which causes browsers to omit `SameSite=Lax` session cookies (such as Coder's `coder_signed_app_token`) on separate `.css`/`.js` subresource fetches. Because `page/index.html` inlines all CSS and JS with zero external asset requests, Whiteboard loads cleanly behind Coder `share = "owner"` proxies without weakening proxy or cookie settings.
 
 ---
 
