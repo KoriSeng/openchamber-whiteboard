@@ -22,7 +22,9 @@ import {
   type AutoReviewMode,
   type AutoReviewSettings,
   DEFAULT_AUTO_REVIEW_MODE,
+  DEFAULT_DECISION_TRACKING_MODE,
   DEFAULT_MIN_LOGIC_FILES,
+  type DecisionTrackingMode,
   evaluateReviewNudge,
   parseAutoReviewSettings,
 } from '../shared/nudge.ts';
@@ -131,6 +133,7 @@ function PageApp({ host }: { host: HostClient }) {
   const [autoReviewSettings, setAutoReviewSettings] = useState<AutoReviewSettings>({
     mode: DEFAULT_AUTO_REVIEW_MODE,
     minLogicFiles: DEFAULT_MIN_LOGIC_FILES,
+    decisionTracking: DEFAULT_DECISION_TRACKING_MODE,
   });
   const [dismissedNudgeByProject, setDismissedNudgeByProject] = useState<Record<string, string>>({});
   const [changeStatus, setChangeStatus] = useState<WorkspaceChangeStatus | null>(null);
@@ -917,6 +920,43 @@ function PageApp({ host }: { host: HostClient }) {
 
   handleQuickDraftRef.current = handleQuickDraft;
 
+  const syncLiveInstructions = useCallback(
+    async (targetDir: string | null, mode: DecisionTrackingMode, showToast: boolean) => {
+      if (!targetDir) return;
+      try {
+        const resp = await postServiceJson<{
+          applied: boolean;
+          decisionTracking: DecisionTrackingMode;
+          warning?: string;
+        }>(host, '/instructions', { decisionTracking: mode }, { dir: targetDir });
+
+        if (!showToast) return;
+        if (resp.applied) {
+          await host.toast({
+            kind: 'success',
+            message:
+              mode === 'live-loop'
+                ? `Live Loop decision tracking enabled for ${basenameOf(targetDir)}.`
+                : `Cleared Live Loop instruction for ${basenameOf(targetDir)} (On Demand mode).`,
+          });
+        } else if (resp.warning) {
+          await host.toast({
+            kind: 'error',
+            message: `Could not apply workspace instruction: ${resp.warning}. Approve "instructions" in Settings → Extensions.`,
+          });
+        }
+      } catch (err) {
+        if (showToast) {
+          await host.toast({
+            kind: 'error',
+            message: describeServiceError(err).message,
+          });
+        }
+      }
+    },
+    [host],
+  );
+
   const updateAutoReviewSettings = useCallback(
     (patch: Partial<AutoReviewSettings>) => {
       const next = parseAutoReviewSettings({
@@ -931,6 +971,12 @@ function PageApp({ host }: { host: HostClient }) {
     },
     [host],
   );
+
+  useEffect(() => {
+    if (activeDirectory && autoReviewSettings.decisionTracking === 'live-loop') {
+      void syncLiveInstructions(activeDirectory, 'live-loop', false);
+    }
+  }, [activeDirectory, autoReviewSettings.decisionTracking, syncLiveInstructions]);
 
   const normalizedActiveDir = normalizeDirPath(activeDirectory);
   const dismissedKey = normalizedActiveDir ? dismissedNudgeByProject[normalizedActiveDir] ?? null : null;
@@ -1340,45 +1386,51 @@ function PageApp({ host }: { host: HostClient }) {
         { id: 'nudge', label: 'Nudge' },
         { id: 'auto-draft', label: 'Auto Draft' },
       ];
+      const decisionModes: Array<{ id: DecisionTrackingMode; label: string }> = [
+        { id: 'on-demand', label: 'On Demand' },
+        { id: 'live-loop', label: 'Live Loop' },
+      ];
       return (
         <div style={barStyle}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-            <span style={{ color: 'var(--oc-muted, #9aa3b2)', fontWeight: 600 }}>
-              Post-turn auto-review:
-            </span>
-            <div
-              style={{
-                display: 'inline-flex',
-                borderRadius: 'var(--oc-radius, 6px)',
-                border: '1px solid var(--oc-border, #2b303a)',
-                overflow: 'hidden',
-              }}
-            >
-              {modes.map((m) => {
-                const active = autoReviewSettings.mode === m.id;
-                return (
-                  <button
-                    key={m.id}
-                    type="button"
-                    onClick={() => updateAutoReviewSettings({ mode: m.id })}
-                    style={{
-                      padding: '3px 8px',
-                      border: 'none',
-                      background: active
-                        ? 'var(--oc-selection, rgba(59,130,246,0.22))'
-                        : 'transparent',
-                      color: active
-                        ? 'var(--oc-primary-text, #60a5fa)'
-                        : 'var(--oc-muted, #9aa3b2)',
-                      cursor: 'pointer',
-                      fontSize: '11px',
-                      fontWeight: active ? 600 : 400,
-                    }}
-                  >
-                    {m.label}
-                  </button>
-                );
-              })}
+          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+            <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+              <span style={{ color: 'var(--oc-muted, #9aa3b2)', fontWeight: 600 }}>
+                Post-turn:
+              </span>
+              <div
+                style={{
+                  display: 'inline-flex',
+                  borderRadius: 'var(--oc-radius, 6px)',
+                  border: '1px solid var(--oc-border, #2b303a)',
+                  overflow: 'hidden',
+                }}
+              >
+                {modes.map((m) => {
+                  const active = autoReviewSettings.mode === m.id;
+                  return (
+                    <button
+                      key={m.id}
+                      type="button"
+                      onClick={() => updateAutoReviewSettings({ mode: m.id })}
+                      style={{
+                        padding: '3px 8px',
+                        border: 'none',
+                        background: active
+                          ? 'var(--oc-selection, rgba(59,130,246,0.22))'
+                          : 'transparent',
+                        color: active
+                          ? 'var(--oc-primary-text, #60a5fa)'
+                          : 'var(--oc-muted, #9aa3b2)',
+                        cursor: 'pointer',
+                        fontSize: '11px',
+                        fontWeight: active ? 600 : 400,
+                      }}
+                    >
+                      {m.label}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
             <label
               style={{
@@ -1410,12 +1462,51 @@ function PageApp({ host }: { host: HostClient }) {
                 ))}
               </select>
             </label>
+            <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+              <span style={{ color: 'var(--oc-muted, #9aa3b2)', fontWeight: 600 }}>
+                Decisions:
+              </span>
+              <div
+                style={{
+                  display: 'inline-flex',
+                  borderRadius: 'var(--oc-radius, 6px)',
+                  border: '1px solid var(--oc-border, #2b303a)',
+                  overflow: 'hidden',
+                }}
+                title="Choose whether decisions are logged only on Review in Chat (On Demand) or mid-session via workspace instructions (Live Loop)"
+              >
+                {decisionModes.map((dm) => {
+                  const active = autoReviewSettings.decisionTracking === dm.id;
+                  return (
+                    <button
+                      key={dm.id}
+                      type="button"
+                      onClick={() => {
+                        updateAutoReviewSettings({ decisionTracking: dm.id });
+                        void syncLiveInstructions(activeDirectory, dm.id, true);
+                      }}
+                      style={{
+                        padding: '3px 8px',
+                        border: 'none',
+                        background: active
+                          ? 'var(--oc-selection, rgba(59,130,246,0.22))'
+                          : 'transparent',
+                        color: active
+                          ? 'var(--oc-primary-text, #60a5fa)'
+                          : 'var(--oc-muted, #9aa3b2)',
+                        cursor: 'pointer',
+                        fontSize: '11px',
+                        fontWeight: active ? 600 : 400,
+                      }}
+                    >
+                      {dm.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
             <span style={{ color: 'var(--oc-muted, #8e96a4)', fontSize: '11px' }}>
-              {autoReviewSettings.mode === 'auto-draft'
-                ? 'Uses OpenChamber Small Model after turn-finished.'
-                : autoReviewSettings.mode === 'nudge'
-                  ? 'Highlights bar + badge when threshold is reached.'
-                  : 'Manual triggers only.'}
+              Known limitation: Quick Draft (Small Model) only reads git diff and cannot capture decisions — use Review in Chat or Live Loop.
             </span>
           </div>
           <button
@@ -1602,7 +1693,7 @@ function PageApp({ host }: { host: HostClient }) {
               fontSize: '11px',
               fontWeight: 600,
             }}
-            title="Generate a draft review from git diff using OpenChamber's Small Model"
+            title="Generate a draft review from git diff using OpenChamber's Small Model (known limitation: git diff only — does not capture chat decisions)"
           >
             {quickDraftBusy ? 'Drafting…' : 'Quick Draft'}
           </button>
@@ -2519,7 +2610,7 @@ function PageApp({ host }: { host: HostClient }) {
                         fontSize: '12px',
                         fontWeight: 500,
                       }}
-                      title="Generate a draft review directly using OpenChamber's Small Model"
+                      title="Generate a draft review directly using OpenChamber's Small Model (known limitation: git diff only — does not capture chat decisions)"
                     >
                       {quickDraftBusy ? 'Drafting Review…' : 'Quick Draft (Small Model)'}
                     </button>

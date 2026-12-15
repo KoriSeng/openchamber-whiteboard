@@ -68,13 +68,28 @@ flowchart LR
    https://github.com/KoriSeng/openchamber-whiteboard.git
    ```
    *(Or download `openchamber-whiteboard-v*.zip` from [GitHub Releases](https://github.com/KoriSeng/openchamber-whiteboard/releases), verify via `gh attestation verify`, or select your local cloned folder.)*
-3. Approve the requested capabilities (`files`, `model`, `service`, `opencodePlugin`, `skills`).
+3. Approve the requested capabilities (`files`, `model`, `service`, `opencodePlugin`, `skills`, `instructions`).
 4. In any workspace:
-   - Click **Quick Draft** in the workspace bar for an instant Small Model review,
+   - Click **Quick Draft** in the workspace bar for an instant Small Model review *(git diff only — does not capture chat decisions)*,
    - Click **Explain Flow** to trace any subsystem live via `fs.watch`,
-   - Click **Review in Chat** / **"Explain changes in Whiteboard"** from a session menu for full agent-grounded diagrams, or
-   - Click **Auto** to choose **Off | Nudge | Auto Draft** after multi-file turns.
+   - Click **Review in Chat** / **"Explain changes in Whiteboard"** from a session menu for full agent-grounded diagrams and decision logs, or
+   - Click **Auto** to choose **Off | Nudge | Auto Draft** after multi-file turns and **On Demand | Live Loop** for decision tracking.
 5. Click any review in the rail panel to view it directly, or open **Pages → Whiteboard Review** for full multi-project split-pane review.
+
+---
+
+## Decision Tracking Modes (On Demand vs. Live Loop) & Known Limitations
+
+You can toggle how Whiteboard captures `agent-autonomous` vs. `user-directed` decisions under **Auto → Decisions**:
+
+| Mode | How it works | Reads chat transcripts? | Captures Decisions? |
+| :--- | :--- | :--- | :--- |
+| **On Demand** *(Default — Review in Chat)* | Logs decisions retrospectively when you click **Review in Chat** inside the same coding session where changes were made (the agent still holds the conversation in context). Zero mid-loop tool overhead. | **No** | **Yes** *(when run in the coding session)* |
+| **Live Loop** *(`Auto → Decisions: Live Loop`)* | Uses OpenChamber's `contributes.instructions` (`setInstructions`) to ask the agent to log major autonomous trade-offs mid-task via `whiteboard_add_decision` into the active branch review. Switching back to **On Demand** clears the instruction immediately. | **No** | **Yes** *(logged in-loop as the agent works)* |
+| **Quick Draft** *(Small Model / Auto Draft — Known Limitation)* | Sends only `git diff` + AST symbol metadata to OpenChamber's stateless Small Model (`host.generate()`). Fast and cheap, **but cannot capture decision entries** (`decisions` will always be empty). | **No** | **No — Known Limitation by design** |
+
+> [!NOTE]
+> **Why Quick Draft cannot capture decisions (known limitation):** `openchamber-whiteboard` intentionally does **not** request OpenChamber's `transcript` or `conversation` capabilities, so the extension never reads your chat history. Because **Quick Draft** (and **Auto Draft**) only sees `git diff`, it cannot tell what the user directed vs. what the agent chose autonomously. Use **Review in Chat** (in the active coding session) or enable **Auto → Decisions: Live Loop** whenever you want decision logs populated.
 
 ---
 

@@ -4,6 +4,7 @@ import http from 'node:http';
 import path from 'node:path';
 import { createServiceHost, readSessionEventRequest } from '@openchamber/sdk';
 import { normalizeRelPath } from '../shared/coverage.ts';
+import { LIVE_LOOP_DECISION_INSTRUCTION } from '../shared/nudge.ts';
 import type {
   ClassifiedFileDiff,
   DecisionEntry,
@@ -303,6 +304,39 @@ const server = http.createServer(async (req, res) => {
     if (method === 'GET' && pathname === '/projects') {
       const projects = listProjects();
       sendJson(res, 200, { projects });
+      return;
+    }
+
+    if (method === 'POST' && pathname === '/instructions') {
+      const projectDir = requireProjectDir(url);
+      requireExistingDir(projectDir);
+      const body = parseJsonBody(await readBody(req));
+      const decisionTracking = body.decisionTracking;
+      if (decisionTracking !== 'on-demand' && decisionTracking !== 'live-loop') {
+        throw new BadRequestError('decisionTracking must be "on-demand" or "live-loop".');
+      }
+
+      const text = decisionTracking === 'live-loop' ? LIVE_LOOP_DECISION_INSTRUCTION : '';
+      if (!process.env.OPENCHAMBER_HOST_CALLBACK_URL) {
+        sendJson(res, 200, { applied: false, decisionTracking, reason: 'no-host-callback' });
+        return;
+      }
+
+      try {
+        const host = createServiceHost({ env: process.env });
+        await host.setInstructions(projectDir, text);
+        sendJson(res, 200, {
+          applied: true,
+          decisionTracking,
+          instructionLength: text.length,
+        });
+      } catch (err) {
+        sendJson(res, 200, {
+          applied: false,
+          decisionTracking,
+          warning: err instanceof Error ? err.message : String(err),
+        });
+      }
       return;
     }
 

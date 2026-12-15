@@ -17,7 +17,7 @@ Diagrams and summaries are **claims to be verified**, never unverified assertion
 ## Workflow 1: Branch / PR Visual Review (`mode: "diff"`)
 
 1. Run read-only `git diff` / `git log` to inspect what changed against the base branch (e.g. `main` or `HEAD~1`).
-2. Call `whiteboard_create_review` with `mode: "diff"`, `baseRef`, `headRef` (defaults to `"HEAD"`), and a factual `summary`.
+2. When Live Loop decision tracking is active (or a branch review already exists), call `whiteboard_list_reviews` first and reuse the existing branch review ID instead of creating duplicate reviews per decision; otherwise call `whiteboard_create_review` with `mode: "diff"`, `baseRef`, `headRef` (defaults to `"HEAD"`), and a factual `summary`.
 3. Call `whiteboard_add_diagram` (`architecture`, `sequence`, or `er`) with `changeStatus` (`added`, `modified`, `deleted`, `unchanged`) and accurate `anchor`s on nodes and edges.
 4. For large or non-obvious modified functions, call `whiteboard_annotate_diff` with short pseudocode gists so the reviewer can read intent before expanding the raw diff.
 5. Call `whiteboard_add_decision` for key implementation trade-offs or assumptions, and `whiteboard_add_callout` for breaking changes, migrations, or security invariants. Optionally call `whiteboard_set_lenses` to group large diffs into logical review chapters.

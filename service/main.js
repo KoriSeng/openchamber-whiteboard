@@ -334,6 +334,13 @@ function matchesLensPath(filePath, pattern) {
   return Boolean(dp[fileSegs.length]);
 }
 
+// src/shared/nudge.ts
+var LIVE_LOOP_DECISION_INSTRUCTION = [
+  "Whiteboard Live Decision Tracking is enabled for this workspace.",
+  'When you make a non-trivial autonomous implementation choice not explicitly directed by the user (architecture, dependency/library choice, API/schema contract, error-handling fallback, or concurrency/security invariant), record it mid-task via `whiteboard_add_decision` with `autonomy: "agent-autonomous"`, concise `rationale`, `alternativesConsidered`, and grounded `anchors`.',
+  "Reuse an existing branch review from `whiteboard_list_reviews` if one exists for the current branch; otherwise create one with `whiteboard_create_review` first. Skip trivial formatting or naming edits."
+].join("\n");
+
 // src/shared/storage.ts
 import crypto from "node:crypto";
 import fs2 from "node:fs";
@@ -5488,6 +5495,36 @@ var server = http.createServer(async (req, res) => {
     if (method === "GET" && pathname === "/projects") {
       const projects = listProjects();
       sendJson(res, 200, { projects });
+      return;
+    }
+    if (method === "POST" && pathname === "/instructions") {
+      const projectDir = requireProjectDir(url);
+      requireExistingDir(projectDir);
+      const body2 = parseJsonBody(await readBody(req));
+      const decisionTracking = body2.decisionTracking;
+      if (decisionTracking !== "on-demand" && decisionTracking !== "live-loop") {
+        throw new BadRequestError('decisionTracking must be "on-demand" or "live-loop".');
+      }
+      const text = decisionTracking === "live-loop" ? LIVE_LOOP_DECISION_INSTRUCTION : "";
+      if (!process.env.OPENCHAMBER_HOST_CALLBACK_URL) {
+        sendJson(res, 200, { applied: false, decisionTracking, reason: "no-host-callback" });
+        return;
+      }
+      try {
+        const host = createServiceHost({ env: process.env });
+        await host.setInstructions(projectDir, text);
+        sendJson(res, 200, {
+          applied: true,
+          decisionTracking,
+          instructionLength: text.length
+        });
+      } catch (err2) {
+        sendJson(res, 200, {
+          applied: false,
+          decisionTracking,
+          warning: err2 instanceof Error ? err2.message : String(err2)
+        });
+      }
       return;
     }
     if (method === "GET" && pathname === "/change-status") {

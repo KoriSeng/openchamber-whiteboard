@@ -88,7 +88,7 @@ export function DecisionLog({
           }}
         >
           {decisions.length === 0
-            ? 'No decisions logged for this review yet. Agents can record autonomous vs user-directed choices using whiteboard_add_decision.'
+            ? 'No decisions logged for this review yet. Known limitation: Quick Draft (Small Model) only reads git diff and cannot capture decisions. Run "Review in Chat" in the coding session or enable Auto → Decisions: Live Loop so the agent records autonomous vs user-directed choices via whiteboard_add_decision.'
             : 'No decisions match this filter.'}
         </div>
       )}

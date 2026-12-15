@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
 import fs from 'node:fs';
+import http from 'node:http';
 import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
@@ -8,7 +9,9 @@ import { after, describe, it } from 'node:test';
 
 import {
   DEFAULT_AUTO_REVIEW_MODE,
+  DEFAULT_DECISION_TRACKING_MODE,
   DEFAULT_MIN_LOGIC_FILES,
+  LIVE_LOOP_DECISION_INSTRUCTION,
   evaluateReviewNudge,
   parseAutoReviewSettings,
 } from '../src/shared/nudge.ts';
@@ -71,15 +74,35 @@ describe('Auto-review settings, nudge evaluation, and bundled skill', () => {
     assert.deepEqual(parseAutoReviewSettings(undefined), {
       mode: DEFAULT_AUTO_REVIEW_MODE,
       minLogicFiles: DEFAULT_MIN_LOGIC_FILES,
+      decisionTracking: DEFAULT_DECISION_TRACKING_MODE,
     });
-    assert.deepEqual(parseAutoReviewSettings({ mode: 'invalid', minLogicFiles: 0 }), {
-      mode: 'nudge',
-      minLogicFiles: 1,
-    });
-    assert.deepEqual(parseAutoReviewSettings({ mode: 'auto-draft', minLogicFiles: 999 }), {
-      mode: 'auto-draft',
-      minLogicFiles: 50,
-    });
+    assert.deepEqual(
+      parseAutoReviewSettings({ mode: 'invalid', minLogicFiles: 0, decisionTracking: 'bad' }),
+      {
+        mode: 'nudge',
+        minLogicFiles: 1,
+        decisionTracking: 'on-demand',
+      },
+    );
+    assert.deepEqual(
+      parseAutoReviewSettings({
+        mode: 'auto-draft',
+        minLogicFiles: 999,
+        decisionTracking: 'live-loop',
+      }),
+      {
+        mode: 'auto-draft',
+        minLogicFiles: 50,
+        decisionTracking: 'live-loop',
+      },
+    );
+  });
+
+  it('defines a concise Live Loop instruction within OpenChamber limits', () => {
+    assert.ok(LIVE_LOOP_DECISION_INSTRUCTION.length > 50);
+    assert.ok(LIVE_LOOP_DECISION_INSTRUCTION.length < 4096);
+    assert.match(LIVE_LOOP_DECISION_INSTRUCTION, /whiteboard_add_decision/);
+    assert.match(LIVE_LOOP_DECISION_INSTRUCTION, /agent-autonomous/);
   });
 
   it('evaluates nudge and auto-draft triggers across modes, thresholds, freshness, and dismissals', () => {
@@ -165,16 +188,42 @@ describe('GET /change-status service endpoint', () => {
   runGit(repoDir, ['commit', '-m', 'three logic files plus test and doc']);
 
   let child;
+  let mockHost;
+  const recordedCallbacks = [];
   const token = 'test-nudge-token';
 
   after(() => {
     if (child && !child.killed) {
       child.kill('SIGTERM');
     }
+    if (mockHost) {
+      mockHost.close();
+    }
     fs.rmSync(tempRoot, { recursive: true, force: true });
   });
 
-  it('counts changed logic vs non-logic files and flips hasFreshReview once reviewed', async () => {
+  it('counts changed logic vs non-logic files, flips hasFreshReview, and forwards POST /instructions', async () => {
+    mockHost = http.createServer((req, res) => {
+      const chunks = [];
+      req.on('data', (chunk) => chunks.push(chunk));
+      req.on('end', () => {
+        const raw = Buffer.concat(chunks).toString('utf8');
+        if (req.url === '/service/call') {
+          try {
+            recordedCallbacks.push(JSON.parse(raw));
+          } catch {
+            // ignore
+          }
+        }
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ result: { saved: true } }));
+      });
+    });
+
+    await new Promise((resolve) => mockHost.listen(0, '127.0.0.1', resolve));
+    const mockAddr = mockHost.address();
+    const callbackUrl = `http://127.0.0.1:${mockAddr.port}`;
+
     const port = await getFreePort();
     const baseUrl = `http://127.0.0.1:${port}`;
     child = spawn('node', [path.join(ROOT, 'service', 'main.js')], {
@@ -183,6 +232,7 @@ describe('GET /change-status service endpoint', () => {
         OPENCHAMBER_SERVICE_PORT: String(port),
         OPENCHAMBER_SERVICE_TOKEN: token,
         OPENCHAMBER_WHITEBOARD_DIR: storeDir,
+        OPENCHAMBER_HOST_CALLBACK_URL: callbackUrl,
       },
       stdio: 'pipe',
     });
@@ -202,6 +252,58 @@ describe('GET /change-status service endpoint', () => {
     assert.equal(statusBefore.totalDeletions, 1);
     assert.equal(statusBefore.hasFreshReview, false);
     assert.ok(typeof statusBefore.headSha === 'string' && statusBefore.headSha.length >= 7);
+
+    const badInstrRes = await fetch(
+      `${baseUrl}/instructions?dir=${encodeURIComponent(repoDir)}`,
+      {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${token}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ decisionTracking: 'invalid' }),
+      },
+    );
+    assert.equal(badInstrRes.status, 400);
+
+    const enableInstrRes = await fetch(
+      `${baseUrl}/instructions?dir=${encodeURIComponent(repoDir)}`,
+      {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${token}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ decisionTracking: 'live-loop' }),
+      },
+    );
+    assert.equal(enableInstrRes.status, 200);
+    const enableInstr = await enableInstrRes.json();
+    assert.equal(enableInstr.applied, true);
+    assert.equal(enableInstr.decisionTracking, 'live-loop');
+
+    const disableInstrRes = await fetch(
+      `${baseUrl}/instructions?dir=${encodeURIComponent(repoDir)}`,
+      {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${token}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ decisionTracking: 'on-demand' }),
+      },
+    );
+    assert.equal(disableInstrRes.status, 200);
+    const disableInstr = await disableInstrRes.json();
+    assert.equal(disableInstr.applied, true);
+    assert.equal(disableInstr.decisionTracking, 'on-demand');
+
+    const instrCalls = recordedCallbacks.filter((c) => c.method === 'instructions.set');
+    assert.equal(instrCalls.length, 2);
+    assert.equal(instrCalls[0].input.directory, path.resolve(repoDir));
+    assert.equal(instrCalls[0].input.text, LIVE_LOOP_DECISION_INSTRUCTION);
+    assert.equal(instrCalls[1].input.directory, path.resolve(repoDir));
+    assert.equal(instrCalls[1].input.text, '');
 
     const createRes = await fetch(`${baseUrl}/reviews?dir=${encodeURIComponent(repoDir)}`, {
       method: 'POST',
