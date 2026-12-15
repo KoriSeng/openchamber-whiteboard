@@ -33,6 +33,10 @@ export function collectAnchoredFilePaths(review: WhiteboardReview): Set<string> 
     addPath(override.filePath);
   }
 
+  for (const callout of review.callouts ?? []) {
+    addPath(callout.anchor?.filePath);
+  }
+
   return anchored;
 }
 

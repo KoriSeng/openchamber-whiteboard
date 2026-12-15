@@ -1,8 +1,16 @@
+import { matchesLensPath, normalizeRelPath } from '../shared/coverage.ts';
 import type {
   ClassifiedFileDiff,
   HunkCategory,
   SemanticHunkOverride,
 } from '../shared/schema.ts';
+import { readSafeProjectFile } from './git.ts';
+
+export interface GitAttributeRule {
+  pattern: string;
+  generated?: boolean;
+  vendored?: boolean;
+}
 
 export interface ParsedGitFileDiff {
   filePath: string;
@@ -23,12 +31,66 @@ const GENERATED_BASENAMES = new Set([
   'poetry.lock',
 ]);
 
-/** Classifies a repository-relative path into a semantic hunk category. */
-export function classifyFilePath(filePath: string): {
+/** Parses linguist-generated and linguist-vendored rules from .gitattributes text. */
+export function parseGitAttributesContent(content: string): GitAttributeRule[] {
+  const rules: GitAttributeRule[] = [];
+  for (const rawLine of content.split(/\r?\n/)) {
+    const line = rawLine.trim();
+    if (!line || line.startsWith('#')) continue;
+    const parts = line.split(/\s+/);
+    const pattern = parts[0];
+    if (!pattern || parts.length < 2) continue;
+
+    let generated: boolean | undefined;
+    let vendored: boolean | undefined;
+    for (const token of parts.slice(1)) {
+      if (token === 'linguist-generated' || token === 'linguist-generated=true') {
+        generated = true;
+      } else if (token === '-linguist-generated' || token === 'linguist-generated=false') {
+        generated = false;
+      } else if (token === 'linguist-vendored' || token === 'linguist-vendored=true') {
+        vendored = true;
+      } else if (token === '-linguist-vendored' || token === 'linguist-vendored=false') {
+        vendored = false;
+      }
+    }
+
+    if (generated !== undefined || vendored !== undefined) {
+      rules.push({ pattern, generated, vendored });
+    }
+  }
+  return rules;
+}
+
+/** Loads .gitattributes rules from projectDir safely using single-FD read, ignoring missing files. */
+export function loadGitAttributeOverrides(projectDir: string): GitAttributeRule[] {
+  try {
+    const content = readSafeProjectFile(projectDir, '.gitattributes');
+    return parseGitAttributesContent(content);
+  } catch {
+    return [];
+  }
+}
+
+function matchesGitAttributePattern(normPath: string, pattern: string): boolean {
+  const cleanPattern = pattern.replace(/^\//, '');
+  if (!cleanPattern) return false;
+  if (cleanPattern.includes('/')) {
+    return matchesLensPath(normPath, cleanPattern);
+  }
+  const baseName = normPath.slice(normPath.lastIndexOf('/') + 1);
+  return matchesLensPath(baseName, cleanPattern) || matchesLensPath(normPath, `**/${cleanPattern}`);
+}
+
+/** Classifies a repository-relative path into a semantic hunk category, respecting .gitattributes overrides. */
+export function classifyFilePath(
+  filePath: string,
+  gitAttributes: GitAttributeRule[] = [],
+): {
   category: HunkCategory;
   collapsedByDefault: boolean;
 } {
-  const normalized = filePath.replace(/\\/g, '/').replace(/^\.\//, '');
+  const normalized = normalizeRelPath(filePath);
   const lower = normalized.toLowerCase();
   const baseName = lower.slice(lower.lastIndexOf('/') + 1);
 
@@ -63,28 +125,41 @@ export function classifyFilePath(filePath: string): {
     category = 'config';
   }
 
+  for (const rule of gitAttributes) {
+    if (!matchesGitAttributePattern(normalized, rule.pattern)) continue;
+    if (rule.generated === true || rule.vendored === true) {
+      category = 'generated';
+    } else if (
+      (rule.generated === false || rule.vendored === false) &&
+      category === 'generated'
+    ) {
+      category = 'logic';
+    }
+  }
+
   return {
     category,
     collapsedByDefault: category !== 'logic',
   };
 }
 
-/** Merges semantic overrides onto parsed diffs and sorts logic files first. */
+/** Merges semantic overrides and optional .gitattributes rules onto parsed diffs, sorting logic files first. */
 export function buildClassifiedDiffs(
   parsedFiles: ParsedGitFileDiff[],
   overrides: SemanticHunkOverride[] = [],
+  gitAttributes: GitAttributeRule[] = [],
 ): ClassifiedFileDiff[] {
   const overridesByFile = new Map<string, SemanticHunkOverride[]>();
   for (const override of overrides) {
-    const key = override.filePath.replace(/\\/g, '/').replace(/^\.\//, '');
+    const key = normalizeRelPath(override.filePath);
     const list = overridesByFile.get(key) ?? [];
     list.push(override);
     overridesByFile.set(key, list);
   }
 
   const classified: ClassifiedFileDiff[] = parsedFiles.map((file) => {
-    const normalizedPath = file.filePath.replace(/\\/g, '/').replace(/^\.\//, '');
-    const { category, collapsedByDefault } = classifyFilePath(normalizedPath);
+    const normalizedPath = normalizeRelPath(file.filePath);
+    const { category, collapsedByDefault } = classifyFilePath(normalizedPath, gitAttributes);
     return {
       filePath: normalizedPath,
       status: file.status,

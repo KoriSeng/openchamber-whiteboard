@@ -21,7 +21,6 @@ const RUNTIME_ENTRIES = [
   'LICENSE',
   'THIRD_PARTY_NOTICES.md',
   'README.md',
-  'panel',
   'page',
   'service',
   'plugin',

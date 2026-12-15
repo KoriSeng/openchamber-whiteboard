@@ -13,6 +13,8 @@ const REQUIRED_SERVICE_WASMS = [
   'tree-sitter-javascript.wasm',
   'tree-sitter-python.wasm',
   'tree-sitter-go.wasm',
+  'tree-sitter-rust.wasm',
+  'tree-sitter-java.wasm',
 ];
 
 const exists = (filePath) => access(filePath).then(() => true, () => false);

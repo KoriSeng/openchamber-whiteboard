@@ -25,7 +25,7 @@ export function buildWhiteboardReviewPrompt(
     '2. Call `whiteboard_add_diagram` for the architecture and/or sequence flow changes, ensuring every modified node and edge includes a valid `anchor` (`filePath`, `startLine`, optional `endLine`, `symbol`).',
     '3. Call `whiteboard_annotate_diff` with readable `pseudocode` summaries for any large or complex modified functions.',
     '4. Call `whiteboard_add_decision` for key implementation choices (`agent-autonomous` vs `user-directed`), alternatives considered, and code `anchors`.',
-    '5. Optionally call `whiteboard_set_lenses` to group changed files into logical review chapters.',
+    '5. Optionally call `whiteboard_set_lenses` to group changed files into logical review chapters, and `whiteboard_add_callout` for breaking changes, security checks, or invariants.',
   ].join('\n');
 }
 

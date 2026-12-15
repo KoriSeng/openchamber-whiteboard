@@ -474,3 +474,70 @@ export async function layoutDiagram(
 
   return { nodes, edges };
 }
+
+export interface SequenceParticipant {
+  node: DiagramNode;
+  colIndex: number;
+}
+
+export interface SequenceRow {
+  edge: DiagramEdge;
+  index: number;
+  labelText: string;
+  fromCol: number;
+  toCol: number;
+  isSelfCall: boolean;
+  direction: 'right' | 'left' | 'self';
+}
+
+export interface SequenceLayoutModel {
+  participants: SequenceParticipant[];
+  rows: SequenceRow[];
+}
+
+/** Builds deterministic swimlane participants and stably ordered message rows from a DiagramSpec. */
+export function buildSequenceRows(diagram: DiagramSpec): SequenceLayoutModel {
+  const participants: SequenceParticipant[] = diagram.nodes.map((node, colIndex) => ({
+    node,
+    colIndex,
+  }));
+  const colById = new Map<string, number>();
+  for (const p of participants) {
+    colById.set(p.node.id, p.colIndex);
+  }
+
+  const validIndexed = diagram.edges
+    .map((edge, rawIdx) => ({ edge, rawIdx }))
+    .filter(({ edge }) => colById.has(edge.source) && colById.has(edge.target));
+
+  validIndexed.sort((a, b) => {
+    const aOrd = a.edge.order ?? Number.POSITIVE_INFINITY;
+    const bOrd = b.edge.order ?? Number.POSITIVE_INFINITY;
+    if (aOrd !== bOrd) return aOrd - bOrd;
+    return a.rawIdx - b.rawIdx;
+  });
+
+  const rows: SequenceRow[] = validIndexed.map(({ edge }, index) => {
+    const fromCol = colById.get(edge.source) ?? 0;
+    const toCol = colById.get(edge.target) ?? 0;
+    const isSelfCall = fromCol === toCol;
+    const direction: SequenceRow['direction'] = isSelfCall
+      ? 'self'
+      : toCol > fromCol
+        ? 'right'
+        : 'left';
+    const orderNum = edge.order ?? index + 1;
+    const labelText = edge.label ? `${orderNum}. ${edge.label}` : `Step ${orderNum}`;
+    return {
+      edge,
+      index,
+      labelText,
+      fromCol,
+      toCol,
+      isSelfCall,
+      direction,
+    };
+  });
+
+  return { participants, rows };
+}

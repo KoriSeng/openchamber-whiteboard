@@ -10,6 +10,8 @@ const GRAMMAR_WASMS = [
   'tree-sitter-javascript.wasm',
   'tree-sitter-python.wasm',
   'tree-sitter-go.wasm',
+  'tree-sitter-rust.wasm',
+  'tree-sitter-java.wasm',
 ];
 
 function copyServiceWasmAssets() {
@@ -30,16 +32,6 @@ function copyServiceWasmAssets() {
 }
 
 const TARGETS = {
-  panel: {
-    entryPoints: [resolve(root, 'src/panel/main.tsx')],
-    outfile: resolve(root, 'panel/main.js'),
-    bundle: true,
-    format: 'iife',
-    platform: 'browser',
-    minify: true,
-    jsx: 'automatic',
-    target: ['es2022'],
-  },
   page: {
     entryPoints: [resolve(root, 'src/page/main.tsx')],
     outfile: resolve(root, 'page/main.js'),
@@ -76,7 +68,7 @@ const TARGETS = {
 };
 
 const requested = process.argv.slice(2);
-const names = requested.length > 0 ? requested : ['panel', 'page', 'service', 'plugin'];
+const names = requested.length > 0 ? requested : ['page', 'service', 'plugin'];
 
 for (const name of names) {
   const options = TARGETS[name];

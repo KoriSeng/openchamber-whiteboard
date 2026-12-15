@@ -37,7 +37,6 @@ jobs:
           queries: security-extended
           config: |
             paths-ignore:
-              - panel/main.js
               - page/main.js
               - service/main.js
               - plugin/index.js

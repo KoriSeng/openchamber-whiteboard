@@ -11,7 +11,7 @@ export interface DiffHunkRange {
   headerContext?: string;
 }
 
-type GrammarName = 'typescript' | 'tsx' | 'javascript' | 'python' | 'go';
+type GrammarName = 'typescript' | 'tsx' | 'javascript' | 'python' | 'go' | 'rust' | 'java';
 
 interface SymbolSpan {
   symbol: string;
@@ -31,6 +31,8 @@ const EXT_TO_GRAMMAR: Record<string, GrammarName> = {
   '.cjs': 'javascript',
   '.py': 'python',
   '.go': 'go',
+  '.rs': 'rust',
+  '.java': 'java',
 };
 
 const GRAMMAR_FILENAMES: Record<GrammarName, string> = {
@@ -39,6 +41,8 @@ const GRAMMAR_FILENAMES: Record<GrammarName, string> = {
   javascript: 'tree-sitter-javascript.wasm',
   python: 'tree-sitter-python.wasm',
   go: 'tree-sitter-go.wasm',
+  rust: 'tree-sitter-rust.wasm',
+  java: 'tree-sitter-java.wasm',
 };
 
 const HUNK_HEADER_RE = /^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@(.*)$/;
@@ -121,15 +125,38 @@ function extractSymbolForNode(
 ): { symbol: string; kind: string; nextClass: string | null } | null {
   const type = node.type;
 
-  if (type === 'class_declaration' || type === 'class_definition') {
+  if (type === 'class_declaration' || type === 'class_definition' || type === 'struct_item') {
     const name = node.childForFieldName('name')?.text;
     if (!name) return null;
-    return { symbol: name, kind: 'class', nextClass: name };
+    return {
+      symbol: name,
+      kind: type === 'struct_item' ? 'struct' : 'class',
+      nextClass: name,
+    };
   }
 
-  if (type === 'interface_declaration') {
+  if (type === 'enum_declaration' || type === 'enum_item') {
     const name = node.childForFieldName('name')?.text;
-    return name ? { symbol: name, kind: 'interface', nextClass: enclosingClass } : null;
+    if (!name) return null;
+    return { symbol: name, kind: 'enum', nextClass: name };
+  }
+
+  if (type === 'interface_declaration' || type === 'trait_item') {
+    const name = node.childForFieldName('name')?.text;
+    return name
+      ? {
+          symbol: name,
+          kind: type === 'trait_item' ? 'trait' : 'interface',
+          nextClass: type === 'trait_item' ? name : enclosingClass,
+        }
+      : null;
+  }
+
+  if (type === 'impl_item') {
+    const implType = node.childForFieldName('type')?.text;
+    return implType
+      ? { symbol: `impl ${implType}`, kind: 'impl', nextClass: implType }
+      : null;
   }
 
   if (type === 'type_alias_declaration' || type === 'type_spec') {
@@ -137,7 +164,7 @@ function extractSymbolForNode(
     return name ? { symbol: name, kind: 'type', nextClass: enclosingClass } : null;
   }
 
-  if (type === 'function_declaration' || type === 'function_definition') {
+  if (type === 'function_declaration' || type === 'function_definition' || type === 'function_item') {
     const name = node.childForFieldName('name')?.text;
     if (!name) return null;
     const qualified = enclosingClass ? `${enclosingClass}.${name}` : name;
@@ -148,7 +175,11 @@ function extractSymbolForNode(
     };
   }
 
-  if (type === 'method_definition' || type === 'method_declaration') {
+  if (
+    type === 'method_definition' ||
+    type === 'method_declaration' ||
+    type === 'constructor_declaration'
+  ) {
     const name = node.childForFieldName('name')?.text;
     if (!name) return null;
     const receiverType =
@@ -156,7 +187,7 @@ function extractSymbolForNode(
     const prefix = enclosingClass || receiverType;
     return {
       symbol: prefix ? `${prefix}.${name}` : name,
-      kind: 'method',
+      kind: type === 'constructor_declaration' ? 'constructor' : 'method',
       nextClass: enclosingClass,
     };
   }
@@ -224,7 +255,49 @@ function pickInnermostSymbols(spans: SymbolSpan[], hunk: DiffHunkRange): SymbolS
 }
 
 const HEURISTIC_DECL_RE =
-  /^\s*(?:export\s+)?(?:pub(?:\([^)]*\))?\s+|public\s+|private\s+|protected\s+)?(?:async\s+)?(?:function|def|fn|func|class|struct|interface|type)\s+([A-Za-z_][A-Za-z0-9_]*)/;
+  /\b(?:function|def|fn|func|fun|class|struct|interface|enum|trait|protocol|module|record|type)\s+([A-Za-z_][A-Za-z0-9_]*)/;
+
+const HEURISTIC_METHOD_CALL_RE = /([A-Za-z_][A-Za-z0-9_]*)(?:<[^>()\n]{1,64}>)?\s*\(/;
+const CONTROL_PREFIXES = new Set([
+  'if',
+  'for',
+  'while',
+  'switch',
+  'catch',
+  'return',
+  'throw',
+  'new',
+  'using',
+  'import',
+  'await',
+  'assert',
+  'else',
+]);
+
+function extractHeuristicSymbol(line: string): string | null {
+  const declMatch = line.match(HEURISTIC_DECL_RE);
+  if (declMatch?.[1]) return declMatch[1];
+
+  const trimmed = line.trim();
+  if (
+    !trimmed ||
+    trimmed.startsWith('//') ||
+    trimmed.startsWith('#') ||
+    trimmed.startsWith('*') ||
+    trimmed.endsWith(';')
+  ) {
+    return null;
+  }
+
+  const firstWord = trimmed.split(/[\s(]/, 1)[0] ?? '';
+  if (CONTROL_PREFIXES.has(firstWord)) return null;
+
+  const sigMatch = trimmed.match(HEURISTIC_METHOD_CALL_RE);
+  if (sigMatch?.[1] && !CONTROL_PREFIXES.has(sigMatch[1])) {
+    return sigMatch[1];
+  }
+  return null;
+}
 
 function heuristicSymbolsForHunks(
   sourceText: string | null,
@@ -238,9 +311,9 @@ function heuristicSymbolsForHunks(
     let kind = 'symbol';
 
     if (hunk.headerContext) {
-      const match = hunk.headerContext.match(HEURISTIC_DECL_RE);
-      if (match?.[1]) {
-        symbol = match[1];
+      const extracted = extractHeuristicSymbol(hunk.headerContext);
+      if (extracted) {
+        symbol = extracted;
       } else {
         const compact = hunk.headerContext.replace(/\s+/g, ' ').slice(0, 48);
         if (compact) symbol = compact;
@@ -250,9 +323,9 @@ function heuristicSymbolsForHunks(
     if (!symbol && lines.length > 0) {
       const searchStart = Math.max(0, hunk.startLine - 1);
       for (let i = searchStart; i >= Math.max(0, searchStart - 25); i--) {
-        const match = lines[i]?.match(HEURISTIC_DECL_RE);
-        if (match?.[1]) {
-          symbol = match[1];
+        const extracted = lines[i] ? extractHeuristicSymbol(lines[i]!) : null;
+        if (extracted) {
+          symbol = extracted;
           break;
         }
       }

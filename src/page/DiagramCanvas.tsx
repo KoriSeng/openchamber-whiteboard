@@ -17,6 +17,7 @@ import {
   type Node,
   type NodeProps,
 } from '@xyflow/react';
+import { normalizeRelPath } from '../shared/coverage.ts';
 import type {
   ChangeStatus,
   CodeAnchor,
@@ -45,6 +46,7 @@ interface DiagramCanvasProps {
   diagram: DiagramSpec | null;
   density?: LayoutDensity;
   selectedId: string | null;
+  highlightedFilePath?: string | null;
   onSelectTarget: (target: SelectionTarget) => void;
   onChallengeNode?: (node: DiagramNode) => void;
 }
@@ -55,6 +57,7 @@ interface CanvasCallbacks {
   selectedId: string | null;
   activeStepEdgeId: string | null;
   draggedNodeIds: Set<string>;
+  highlightedFilePath: string | null;
 }
 
 const CanvasCallbacksContext = createContext<CanvasCallbacks>({
@@ -62,6 +65,7 @@ const CanvasCallbacksContext = createContext<CanvasCallbacks>({
   selectedId: null,
   activeStepEdgeId: null,
   draggedNodeIds: new Set(),
+  highlightedFilePath: null,
 });
 
 const KIND_META: Record<NodeKind, { label: string; color: string; bg: string }> = {
@@ -137,9 +141,16 @@ function buildRoundedPolylinePath(rawPoints: Point[], radius = 10): string {
 
 function WhiteboardNodeCard({ data }: NodeProps<Node<WhiteboardNodeData>>) {
   const { node, selected, estimatedHeight, width } = data;
-  const { onChallengeNode } = useContext(CanvasCallbacksContext);
+  const { onChallengeNode, highlightedFilePath } = useContext(CanvasCallbacksContext);
   const status: ChangeStatus = node.changeStatus ?? 'unchanged';
-  const borderColor = selected ? 'var(--oc-primary, #3b82f6)' : STATUS_COLORS[status];
+  const isFileHighlighted = Boolean(
+    highlightedFilePath && node.anchor && normalizeRelPath(node.anchor.filePath) === highlightedFilePath,
+  );
+  const borderColor = selected
+    ? 'var(--oc-primary, #3b82f6)'
+    : isFileHighlighted
+      ? 'var(--oc-info-text, #38bdf8)'
+      : STATUS_COLORS[status];
   const kindInfo = KIND_META[node.kind] ?? {
     label: node.kind,
     color: 'var(--oc-primary-text, #60a5fa)',
@@ -158,7 +169,9 @@ function WhiteboardNodeCard({ data }: NodeProps<Node<WhiteboardNodeData>>) {
         color: 'var(--oc-fg, #e6e8ec)',
         boxShadow: selected
           ? '0 0 0 3px rgba(59, 130, 246, 0.25)'
-          : '0 2px 10px rgba(0, 0, 0, 0.28)',
+          : isFileHighlighted
+            ? '0 0 0 3px rgba(56, 189, 248, 0.28)'
+            : '0 2px 10px rgba(0, 0, 0, 0.28)',
         display: 'flex',
         flexDirection: 'column',
         gap: '6px',
@@ -296,7 +309,7 @@ function WhiteboardEdgeLine({
   markerEnd,
   data,
 }: EdgeProps<Edge<WhiteboardEdgeData>>) {
-  const { onSelectTarget, selectedId, activeStepEdgeId, draggedNodeIds } =
+  const { onSelectTarget, selectedId, activeStepEdgeId, draggedNodeIds, highlightedFilePath } =
     useContext(CanvasCallbacksContext);
 
   const endpointDragged = draggedNodeIds.has(source) || draggedNodeIds.has(target);
@@ -351,8 +364,14 @@ function WhiteboardEdgeLine({
 
   const edgeItem = data?.edge;
   const labelText = data?.labelText;
+  const isFileHighlighted = Boolean(
+    highlightedFilePath &&
+      edgeItem?.anchor &&
+      normalizeRelPath(edgeItem.anchor.filePath) === highlightedFilePath,
+  );
   const isHighlighted = Boolean(
-    edgeItem && (edgeItem.id === selectedId || edgeItem.id === activeStepEdgeId),
+    edgeItem &&
+      (edgeItem.id === selectedId || edgeItem.id === activeStepEdgeId || isFileHighlighted),
   );
 
   return (
@@ -363,9 +382,12 @@ function WhiteboardEdgeLine({
         markerEnd={markerEnd}
         style={{
           ...style,
-          stroke: isHighlighted
-            ? 'var(--oc-primary, #3b82f6)'
-            : style?.stroke ?? 'var(--oc-border, #4b5563)',
+          stroke:
+            edgeItem?.id === selectedId || edgeItem?.id === activeStepEdgeId
+              ? 'var(--oc-primary, #3b82f6)'
+              : isFileHighlighted
+                ? 'var(--oc-info-text, #38bdf8)'
+                : style?.stroke ?? 'var(--oc-border, #4b5563)',
           strokeWidth: isHighlighted ? 2.8 : style?.strokeWidth ?? 1.5,
         }}
       />
@@ -471,6 +493,7 @@ export function DiagramCanvas({
   diagram,
   density = 'compact',
   selectedId,
+  highlightedFilePath = null,
   onSelectTarget,
   onChallengeNode,
 }: DiagramCanvasProps) {
@@ -568,6 +591,11 @@ export function DiagramCanvas({
     [nodes, selectedId, activeStepEdge],
   );
 
+  const normalizedHighlightedPath = useMemo(
+    () => (highlightedFilePath ? normalizeRelPath(highlightedFilePath) : null),
+    [highlightedFilePath],
+  );
+
   const callbacksValue = useMemo<CanvasCallbacks>(
     () => ({
       onChallengeNode,
@@ -575,8 +603,16 @@ export function DiagramCanvas({
       selectedId,
       activeStepEdgeId: activeStepEdge?.id ?? null,
       draggedNodeIds,
+      highlightedFilePath: normalizedHighlightedPath,
     }),
-    [onChallengeNode, onSelectTarget, selectedId, activeStepEdge, draggedNodeIds],
+    [
+      onChallengeNode,
+      onSelectTarget,
+      selectedId,
+      activeStepEdge,
+      draggedNodeIds,
+      normalizedHighlightedPath,
+    ],
   );
 
   if (!diagram) {

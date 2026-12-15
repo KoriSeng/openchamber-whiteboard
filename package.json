@@ -1,6 +1,6 @@
 {
   "name": "openchamber-whiteboard",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "description": "Native OpenChamber extension for code-anchored visual reviews, data-flow walkthroughs, Tree-sitter semantic diffs, and autonomous decision logs",
   "author": "Seng Yi Ping <kori.seng@icloud.com>",
   "license": "MIT",
@@ -27,7 +27,6 @@
   "type": "module",
   "private": true,
   "scripts": {
-    "build:panel": "node scripts/build.mjs panel",
     "build:page": "node scripts/build.mjs page",
     "build:service": "node scripts/build.mjs service",
     "build:plugin": "node scripts/build.mjs plugin",
@@ -65,7 +64,7 @@
         "id": "openchamber-whiteboard",
         "name": "Whiteboard",
         "icon": "git-branch",
-        "entry": "panel/index.html"
+        "entry": "page/index.html"
       },
       "page": {
         "entry": "page/index.html",

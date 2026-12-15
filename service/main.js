@@ -359,6 +359,71 @@ function listReviews(projectDir) {
   summaries.sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt));
   return summaries;
 }
+function listProjects() {
+  const storeRoot = getStoreRoot();
+  let subdirs;
+  try {
+    subdirs = fs2.readdirSync(storeRoot, { withFileTypes: true });
+  } catch (error) {
+    const code = error?.code;
+    if (code === "ENOENT") return [];
+    throw error;
+  }
+  const byProject = /* @__PURE__ */ new Map();
+  for (const dirent of subdirs) {
+    if (!dirent.isDirectory()) continue;
+    const projectStoreDir = path.join(storeRoot, dirent.name);
+    let files;
+    try {
+      files = fs2.readdirSync(projectStoreDir);
+    } catch {
+      continue;
+    }
+    for (const fileName of files) {
+      if (!fileName.endsWith(".json")) continue;
+      const reviewId = fileName.slice(0, -5);
+      if (!isValidReviewId(reviewId)) continue;
+      try {
+        const raw = fs2.readFileSync(path.join(projectStoreDir, fileName), "utf8");
+        const parsed = JSON.parse(raw);
+        if (!parsed || typeof parsed.id !== "string" || typeof parsed.projectDir !== "string") {
+          continue;
+        }
+        const projectDir = path.resolve(parsed.projectDir);
+        const updatedAt = typeof parsed.updatedAt === "string" ? parsed.updatedAt : parsed.createdAt ?? "";
+        const existing = byProject.get(projectDir);
+        if (!existing) {
+          byProject.set(projectDir, { reviewCount: 1, latestUpdatedAt: updatedAt });
+        } else {
+          existing.reviewCount += 1;
+          if (Date.parse(updatedAt) > Date.parse(existing.latestUpdatedAt)) {
+            existing.latestUpdatedAt = updatedAt;
+          }
+        }
+      } catch {
+      }
+    }
+  }
+  const baseCounts = /* @__PURE__ */ new Map();
+  for (const projectDir of byProject.keys()) {
+    const base = path.basename(projectDir) || projectDir;
+    baseCounts.set(base, (baseCounts.get(base) ?? 0) + 1);
+  }
+  const projects = [];
+  for (const [projectDir, info2] of byProject.entries()) {
+    const base = path.basename(projectDir) || projectDir;
+    const parent = path.basename(path.dirname(projectDir));
+    const disambiguated = (baseCounts.get(base) ?? 0) > 1 && parent ? `${parent}/${base}` : base;
+    projects.push({
+      projectDir,
+      name: disambiguated,
+      reviewCount: info2.reviewCount,
+      latestUpdatedAt: info2.latestUpdatedAt
+    });
+  }
+  projects.sort((a, b) => Date.parse(b.latestUpdatedAt) - Date.parse(a.latestUpdatedAt));
+  return projects;
+}
 
 // src/service/ast.ts
 import fs4 from "node:fs";
@@ -4599,14 +4664,18 @@ var EXT_TO_GRAMMAR = {
   ".mjs": "javascript",
   ".cjs": "javascript",
   ".py": "python",
-  ".go": "go"
+  ".go": "go",
+  ".rs": "rust",
+  ".java": "java"
 };
 var GRAMMAR_FILENAMES = {
   typescript: "tree-sitter-typescript.wasm",
   tsx: "tree-sitter-tsx.wasm",
   javascript: "tree-sitter-javascript.wasm",
   python: "tree-sitter-python.wasm",
-  go: "tree-sitter-go.wasm"
+  go: "tree-sitter-go.wasm",
+  rust: "tree-sitter-rust.wasm",
+  java: "tree-sitter-java.wasm"
 };
 var HUNK_HEADER_RE = /^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@(.*)$/;
 var parserInitPromise = null;
@@ -4670,20 +4739,37 @@ function parseDiffHunkRanges(rawDiff) {
 }
 function extractSymbolForNode(node, enclosingClass) {
   const type = node.type;
-  if (type === "class_declaration" || type === "class_definition") {
+  if (type === "class_declaration" || type === "class_definition" || type === "struct_item") {
     const name2 = node.childForFieldName("name")?.text;
     if (!name2) return null;
-    return { symbol: name2, kind: "class", nextClass: name2 };
+    return {
+      symbol: name2,
+      kind: type === "struct_item" ? "struct" : "class",
+      nextClass: name2
+    };
   }
-  if (type === "interface_declaration") {
+  if (type === "enum_declaration" || type === "enum_item") {
     const name2 = node.childForFieldName("name")?.text;
-    return name2 ? { symbol: name2, kind: "interface", nextClass: enclosingClass } : null;
+    if (!name2) return null;
+    return { symbol: name2, kind: "enum", nextClass: name2 };
+  }
+  if (type === "interface_declaration" || type === "trait_item") {
+    const name2 = node.childForFieldName("name")?.text;
+    return name2 ? {
+      symbol: name2,
+      kind: type === "trait_item" ? "trait" : "interface",
+      nextClass: type === "trait_item" ? name2 : enclosingClass
+    } : null;
+  }
+  if (type === "impl_item") {
+    const implType = node.childForFieldName("type")?.text;
+    return implType ? { symbol: `impl ${implType}`, kind: "impl", nextClass: implType } : null;
   }
   if (type === "type_alias_declaration" || type === "type_spec") {
     const name2 = node.childForFieldName("name")?.text;
     return name2 ? { symbol: name2, kind: "type", nextClass: enclosingClass } : null;
   }
-  if (type === "function_declaration" || type === "function_definition") {
+  if (type === "function_declaration" || type === "function_definition" || type === "function_item") {
     const name2 = node.childForFieldName("name")?.text;
     if (!name2) return null;
     const qualified = enclosingClass ? `${enclosingClass}.${name2}` : name2;
@@ -4693,14 +4779,14 @@ function extractSymbolForNode(node, enclosingClass) {
       nextClass: enclosingClass
     };
   }
-  if (type === "method_definition" || type === "method_declaration") {
+  if (type === "method_definition" || type === "method_declaration" || type === "constructor_declaration") {
     const name2 = node.childForFieldName("name")?.text;
     if (!name2) return null;
     const receiverType = node.childForFieldName("receiver")?.text?.replace(/^\(\s*\w+\s+\*?([^\s)]+)\s*\)$/, "$1") || null;
     const prefix = enclosingClass || receiverType;
     return {
       symbol: prefix ? `${prefix}.${name2}` : name2,
-      kind: "method",
+      kind: type === "constructor_declaration" ? "constructor" : "method",
       nextClass: enclosingClass
     };
   }
@@ -4748,7 +4834,38 @@ function pickInnermostSymbols(spans, hunk) {
     )
   );
 }
-var HEURISTIC_DECL_RE = /^\s*(?:export\s+)?(?:pub(?:\([^)]*\))?\s+|public\s+|private\s+|protected\s+)?(?:async\s+)?(?:function|def|fn|func|class|struct|interface|type)\s+([A-Za-z_][A-Za-z0-9_]*)/;
+var HEURISTIC_DECL_RE = /\b(?:function|def|fn|func|fun|class|struct|interface|enum|trait|protocol|module|record|type)\s+([A-Za-z_][A-Za-z0-9_]*)/;
+var HEURISTIC_METHOD_CALL_RE = /([A-Za-z_][A-Za-z0-9_]*)(?:<[^>()\n]{1,64}>)?\s*\(/;
+var CONTROL_PREFIXES = /* @__PURE__ */ new Set([
+  "if",
+  "for",
+  "while",
+  "switch",
+  "catch",
+  "return",
+  "throw",
+  "new",
+  "using",
+  "import",
+  "await",
+  "assert",
+  "else"
+]);
+function extractHeuristicSymbol(line) {
+  const declMatch = line.match(HEURISTIC_DECL_RE);
+  if (declMatch?.[1]) return declMatch[1];
+  const trimmed = line.trim();
+  if (!trimmed || trimmed.startsWith("//") || trimmed.startsWith("#") || trimmed.startsWith("*") || trimmed.endsWith(";")) {
+    return null;
+  }
+  const firstWord = trimmed.split(/[\s(]/, 1)[0] ?? "";
+  if (CONTROL_PREFIXES.has(firstWord)) return null;
+  const sigMatch = trimmed.match(HEURISTIC_METHOD_CALL_RE);
+  if (sigMatch?.[1] && !CONTROL_PREFIXES.has(sigMatch[1])) {
+    return sigMatch[1];
+  }
+  return null;
+}
 function heuristicSymbolsForHunks(sourceText, hunks) {
   const results = [];
   const lines = sourceText ? sourceText.split(/\r?\n/) : [];
@@ -4756,9 +4873,9 @@ function heuristicSymbolsForHunks(sourceText, hunks) {
     let symbol = null;
     let kind = "symbol";
     if (hunk.headerContext) {
-      const match = hunk.headerContext.match(HEURISTIC_DECL_RE);
-      if (match?.[1]) {
-        symbol = match[1];
+      const extracted = extractHeuristicSymbol(hunk.headerContext);
+      if (extracted) {
+        symbol = extracted;
       } else {
         const compact = hunk.headerContext.replace(/\s+/g, " ").slice(0, 48);
         if (compact) symbol = compact;
@@ -4767,9 +4884,9 @@ function heuristicSymbolsForHunks(sourceText, hunks) {
     if (!symbol && lines.length > 0) {
       const searchStart = Math.max(0, hunk.startLine - 1);
       for (let i2 = searchStart; i2 >= Math.max(0, searchStart - 25); i2--) {
-        const match = lines[i2]?.match(HEURISTIC_DECL_RE);
-        if (match?.[1]) {
-          symbol = match[1];
+        const extracted = lines[i2] ? extractHeuristicSymbol(lines[i2]) : null;
+        if (extracted) {
+          symbol = extracted;
           break;
         }
       }
@@ -4848,6 +4965,66 @@ async function mapDiffHunksToSymbols(projectDir, relPath, rawDiff) {
   }
 }
 
+// src/shared/coverage.ts
+function normalizeRelPath(filePath) {
+  return filePath.replace(/\\/g, "/").replace(/^\.\//, "").trim();
+}
+function matchSegmentWildcard(segment, pattern) {
+  if (pattern === "*") return true;
+  if (!pattern.includes("*")) return segment === pattern;
+  const parts2 = pattern.split("*");
+  let cursor = 0;
+  if (parts2[0] && !segment.startsWith(parts2[0])) return false;
+  cursor = parts2[0]?.length ?? 0;
+  for (let i2 = 1; i2 < parts2.length - 1; i2++) {
+    const part = parts2[i2] ?? "";
+    if (!part) continue;
+    const idx = segment.indexOf(part, cursor);
+    if (idx === -1) return false;
+    cursor = idx + part.length;
+  }
+  const tail = parts2[parts2.length - 1] ?? "";
+  if (tail) {
+    return segment.length - tail.length >= cursor && segment.endsWith(tail);
+  }
+  return true;
+}
+function matchesLensPath(filePath, pattern) {
+  const normFile = normalizeRelPath(filePath);
+  const normPattern = normalizeRelPath(pattern);
+  if (!normFile || !normPattern) return false;
+  if (normPattern.endsWith("/")) {
+    return normFile.startsWith(normPattern);
+  }
+  if (!normPattern.includes("*")) {
+    return normFile === normPattern || normFile.startsWith(`${normPattern}/`);
+  }
+  const fileSegs = normFile.split("/");
+  const patSegs = normPattern.split("/");
+  const dp = new Array(fileSegs.length + 1).fill(false);
+  dp[0] = true;
+  for (const pat of patSegs) {
+    const next = new Array(fileSegs.length + 1).fill(false);
+    if (pat === "**") {
+      let seen = false;
+      for (let i2 = 0; i2 <= fileSegs.length; i2++) {
+        seen = seen || Boolean(dp[i2]);
+        next[i2] = seen;
+      }
+    } else {
+      for (let i2 = 1; i2 <= fileSegs.length; i2++) {
+        if (dp[i2 - 1] && matchSegmentWildcard(fileSegs[i2 - 1] ?? "", pat)) {
+          next[i2] = true;
+        }
+      }
+    }
+    for (let i2 = 0; i2 <= fileSegs.length; i2++) {
+      dp[i2] = next[i2] ?? false;
+    }
+  }
+  return Boolean(dp[fileSegs.length]);
+}
+
 // src/service/classifier.ts
 var GENERATED_BASENAMES = /* @__PURE__ */ new Set([
   "package-lock.json",
@@ -4859,8 +5036,52 @@ var GENERATED_BASENAMES = /* @__PURE__ */ new Set([
   "cargo.lock",
   "poetry.lock"
 ]);
-function classifyFilePath(filePath) {
-  const normalized = filePath.replace(/\\/g, "/").replace(/^\.\//, "");
+function parseGitAttributesContent(content) {
+  const rules = [];
+  for (const rawLine of content.split(/\r?\n/)) {
+    const line = rawLine.trim();
+    if (!line || line.startsWith("#")) continue;
+    const parts2 = line.split(/\s+/);
+    const pattern = parts2[0];
+    if (!pattern || parts2.length < 2) continue;
+    let generated;
+    let vendored;
+    for (const token of parts2.slice(1)) {
+      if (token === "linguist-generated" || token === "linguist-generated=true") {
+        generated = true;
+      } else if (token === "-linguist-generated" || token === "linguist-generated=false") {
+        generated = false;
+      } else if (token === "linguist-vendored" || token === "linguist-vendored=true") {
+        vendored = true;
+      } else if (token === "-linguist-vendored" || token === "linguist-vendored=false") {
+        vendored = false;
+      }
+    }
+    if (generated !== void 0 || vendored !== void 0) {
+      rules.push({ pattern, generated, vendored });
+    }
+  }
+  return rules;
+}
+function loadGitAttributeOverrides(projectDir) {
+  try {
+    const content = readSafeProjectFile(projectDir, ".gitattributes");
+    return parseGitAttributesContent(content);
+  } catch {
+    return [];
+  }
+}
+function matchesGitAttributePattern(normPath, pattern) {
+  const cleanPattern = pattern.replace(/^\//, "");
+  if (!cleanPattern) return false;
+  if (cleanPattern.includes("/")) {
+    return matchesLensPath(normPath, cleanPattern);
+  }
+  const baseName = normPath.slice(normPath.lastIndexOf("/") + 1);
+  return matchesLensPath(baseName, cleanPattern) || matchesLensPath(normPath, `**/${cleanPattern}`);
+}
+function classifyFilePath(filePath, gitAttributes = []) {
+  const normalized = normalizeRelPath(filePath);
   const lower = normalized.toLowerCase();
   const baseName = lower.slice(lower.lastIndexOf("/") + 1);
   let category = "logic";
@@ -4873,22 +5094,30 @@ function classifyFilePath(filePath) {
   } else if (/\.(json|ya?ml|toml|ini)$/.test(baseName) || /^\.(eslintrc|prettierrc|editorconfig)/.test(baseName) || /\.config\.[^./]+$/.test(baseName)) {
     category = "config";
   }
+  for (const rule of gitAttributes) {
+    if (!matchesGitAttributePattern(normalized, rule.pattern)) continue;
+    if (rule.generated === true || rule.vendored === true) {
+      category = "generated";
+    } else if ((rule.generated === false || rule.vendored === false) && category === "generated") {
+      category = "logic";
+    }
+  }
   return {
     category,
     collapsedByDefault: category !== "logic"
   };
 }
-function buildClassifiedDiffs(parsedFiles, overrides = []) {
+function buildClassifiedDiffs(parsedFiles, overrides = [], gitAttributes = []) {
   const overridesByFile = /* @__PURE__ */ new Map();
   for (const override of overrides) {
-    const key = override.filePath.replace(/\\/g, "/").replace(/^\.\//, "");
+    const key = normalizeRelPath(override.filePath);
     const list = overridesByFile.get(key) ?? [];
     list.push(override);
     overridesByFile.set(key, list);
   }
   const classified = parsedFiles.map((file) => {
-    const normalizedPath = file.filePath.replace(/\\/g, "/").replace(/^\.\//, "");
-    const { category, collapsedByDefault } = classifyFilePath(normalizedPath);
+    const normalizedPath = normalizeRelPath(file.filePath);
+    const { category, collapsedByDefault } = classifyFilePath(normalizedPath, gitAttributes);
     return {
       filePath: normalizedPath,
       status: file.status,
@@ -5060,6 +5289,11 @@ var server = http.createServer(async (req, res) => {
       sendJson(res, 200, { ok: true });
       return;
     }
+    if (method === "GET" && pathname === "/projects") {
+      const projects = listProjects();
+      sendJson(res, 200, { projects });
+      return;
+    }
     if (method === "GET" && pathname === "/reviews") {
       const projectDir = requireProjectDir(url);
       watchProjectStore(projectDir);
@@ -5103,7 +5337,8 @@ var server = http.createServer(async (req, res) => {
         getReviewDiff(projectDir, review.baseRef, review.headRef, fileFilter),
         getReviewFreshness(projectDir, review.headRef, review.headSha).catch(() => void 0)
       ]);
-      const files = buildClassifiedDiffs(parsedFiles, review.hunkOverrides);
+      const gitAttributes = loadGitAttributeOverrides(projectDir);
+      const files = buildClassifiedDiffs(parsedFiles, review.hunkOverrides, gitAttributes);
       await Promise.all(
         files.map(async (file) => {
           if (file.status === "deleted") return;

@@ -3,9 +3,15 @@ import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import { createServiceHost, readSessionEventRequest } from '@openchamber/sdk';
-import { getProjectStoreDir, isValidReviewId, listReviews, readReview } from '../shared/storage.ts';
+import {
+  getProjectStoreDir,
+  isValidReviewId,
+  listProjects,
+  listReviews,
+  readReview,
+} from '../shared/storage.ts';
 import { mapDiffHunksToSymbols } from './ast.ts';
-import { buildClassifiedDiffs } from './classifier.ts';
+import { buildClassifiedDiffs, loadGitAttributeOverrides } from './classifier.ts';
 import {
   BadRequestError,
   NotFoundError,
@@ -190,6 +196,12 @@ const server = http.createServer(async (req, res) => {
       return;
     }
 
+    if (method === 'GET' && pathname === '/projects') {
+      const projects = listProjects();
+      sendJson(res, 200, { projects });
+      return;
+    }
+
     if (method === 'GET' && pathname === '/reviews') {
       const projectDir = requireProjectDir(url);
       watchProjectStore(projectDir);
@@ -235,7 +247,8 @@ const server = http.createServer(async (req, res) => {
         getReviewDiff(projectDir, review.baseRef, review.headRef, fileFilter),
         getReviewFreshness(projectDir, review.headRef, review.headSha).catch(() => undefined),
       ]);
-      const files = buildClassifiedDiffs(parsedFiles, review.hunkOverrides);
+      const gitAttributes = loadGitAttributeOverrides(projectDir);
+      const files = buildClassifiedDiffs(parsedFiles, review.hunkOverrides, gitAttributes);
       await Promise.all(
         files.map(async (file) => {
           if (file.status === 'deleted') return;

@@ -2,7 +2,7 @@ import '@xyflow/react/dist/style.css';
 import './canvas.css';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { connectHost, type HostClient, type JsonValue } from '@openchamber/sdk';
+import { connectHost, isGuestAttachItem, type HostClient, type JsonValue } from '@openchamber/sdk';
 import { applyHostReady } from '@openchamber/sdk/ui';
 import { findUnexplainedLogicFiles, normalizeRelPath } from '../shared/coverage.ts';
 import {
@@ -20,36 +20,79 @@ import type {
   DiagramNode,
   FileSnippetResponse,
   ReviewFreshness,
+  WhiteboardProjectSummary,
   WhiteboardReview,
   WhiteboardReviewSummary,
 } from '../shared/schema.ts';
 import { describeServiceError, fetchServiceJson } from '../shared/serviceClient.ts';
+import { CalloutsBanner } from './CalloutsBanner.tsx';
 import { CodeSnippetCard } from './CodeSnippetCard.tsx';
 import { DecisionLog } from './DecisionLog.tsx';
 import { DiagramCanvas, type SelectionTarget } from './DiagramCanvas.tsx';
 import { DiffDrawer } from './DiffDrawer.tsx';
 import { FlowWalkthrough } from './FlowWalkthrough.tsx';
 import type { LayoutDensity } from './layout.ts';
+import { SequenceCanvas } from './SequenceCanvas.tsx';
 
 type DrawerTab = 'flow' | 'diff' | 'decisions';
+type CompactTab = 'canvas' | 'flow' | 'diff' | 'decisions';
+type SequenceViewMode = 'swimlane' | 'graph';
 
 function isExplainReview(item: { mode?: string; baseRef?: string } | null | undefined): boolean {
   if (!item) return false;
   return item.mode === 'explain' || !item.baseRef?.trim();
 }
 
+function formatRelativeTime(iso: string): string {
+  const ts = Date.parse(iso);
+  if (!Number.isFinite(ts)) return iso;
+  const diffSec = Math.max(0, Math.floor((Date.now() - ts) / 1000));
+  if (diffSec < 60) return 'just now';
+  const diffMin = Math.floor(diffSec / 60);
+  if (diffMin < 60) return `${diffMin}m ago`;
+  const diffHr = Math.floor(diffMin / 60);
+  if (diffHr < 24) return `${diffHr}h ago`;
+  const diffDay = Math.floor(diffHr / 24);
+  return `${diffDay}d ago`;
+}
+
+function basenameOf(dir: string | null): string {
+  if (!dir) return 'No project';
+  const parts = dir.replace(/\\/g, '/').split('/').filter(Boolean);
+  return parts[parts.length - 1] ?? dir;
+}
+
+function normalizeDirPath(dir: string | null | undefined): string | null {
+  if (!dir) return null;
+  return dir.replace(/\\/g, '/').replace(/\/+$/, '') || '/';
+}
+
 function PageApp({ host }: { host: HostClient }) {
-  const [directory, setDirectory] = useState<string | null>(null);
+  const [surface, setSurface] = useState<string>('page');
+  const [containerWidth, setContainerWidth] = useState<number>(1024);
+  const [panelView, setPanelView] = useState<'list' | 'review'>('review');
+  const [compactTab, setCompactTab] = useState<CompactTab>('canvas');
+
+  const [hostDirectory, setHostDirectory] = useState<string | null>(null);
+  const [selectedProjectDir, setSelectedProjectDir] = useState<string | null>(null);
+  const [projects, setProjects] = useState<WhiteboardProjectSummary[]>([]);
   const [summaries, setSummaries] = useState<WhiteboardReviewSummary[]>([]);
   const [activeReviewId, setActiveReviewId] = useState<string | null>(null);
   const [review, setReview] = useState<WhiteboardReview | null>(null);
   const [activeDiagramId, setActiveDiagramId] = useState<string | null>(null);
+  const [sequenceView, setSequenceView] = useState<SequenceViewMode>('swimlane');
+
   const [drawerTab, setDrawerTab] = useState<DrawerTab>('diff');
   const [drawerOpen, setDrawerOpen] = useState(true);
   const [canvasPercent, setCanvasPercent] = useState(56);
   const [files, setFiles] = useState<ClassifiedFileDiff[]>([]);
   const [diffLoading, setDiffLoading] = useState(false);
   const [diffError, setDiffError] = useState<string | null>(null);
+  const [freshness, setFreshness] = useState<ReviewFreshness | null>(null);
+  const [verifiedByReview, setVerifiedByReview] = useState<Record<string, string[]>>({});
+  const [diffSearchQuery, setDiffSearchQuery] = useState('');
+  const [highlightedFilePath, setHighlightedFilePath] = useState<string | null>(null);
+
   const [selectedTargetId, setSelectedTargetId] = useState<string | null>(null);
   const [selectedLabel, setSelectedLabel] = useState<string | null>(null);
   const [selectedAnchor, setSelectedAnchor] = useState<CodeAnchor | null>(null);
@@ -59,13 +102,51 @@ function PageApp({ host }: { host: HostClient }) {
   const [explainOpen, setExplainOpen] = useState(false);
   const [flowTopic, setFlowTopic] = useState('');
   const [layoutDensity, setLayoutDensity] = useState<LayoutDensity>('compact');
-  const [freshness, setFreshness] = useState<ReviewFreshness | null>(null);
-  const [verifiedByReview, setVerifiedByReview] = useState<Record<string, string[]>>({});
 
-  const dirRef = useRef<string | null>(null);
+  const hostDirRef = useRef<string | null>(null);
+  const selectedDirRef = useRef<string | null>(null);
+  selectedDirRef.current = selectedProjectDir;
   const activeReviewIdRef = useRef<string | null>(null);
   activeReviewIdRef.current = activeReviewId;
+  const initializedRef = useRef(false);
+
+  const rootContainerRef = useRef<HTMLDivElement | null>(null);
   const mainContainerRef = useRef<HTMLElement | null>(null);
+  const searchInputRef = useRef<HTMLInputElement | null>(null);
+  const selectedByProjectRef = useRef<Record<string, string>>({});
+
+  const activeDirectory = selectedProjectDir ?? hostDirectory;
+  const isCompact = containerWidth > 0 && containerWidth < 760;
+  const isPanelCompact = surface === 'panel' && isCompact;
+
+  const persistSelectedReview = useCallback(
+    (projectDir: string, reviewId: string) => {
+      selectedByProjectRef.current = {
+        ...selectedByProjectRef.current,
+        [projectDir]: reviewId,
+      };
+      void host.storage.set('selectedReviewId', reviewId).catch(() => {});
+      void host.storage.set('selectedReviewTarget', { projectDir, reviewId }).catch(() => {});
+      void host.storage
+        .set('selectedReviewByProject', selectedByProjectRef.current as unknown as JsonValue)
+        .catch(() => {});
+    },
+    [host],
+  );
+
+  const loadProjectsIndex = useCallback(async (): Promise<WhiteboardProjectSummary[]> => {
+    try {
+      const resp = await fetchServiceJson<{ projects: WhiteboardProjectSummary[] }>(
+        host,
+        '/projects',
+      );
+      const list = resp.projects ?? [];
+      setProjects(list);
+      return list;
+    } catch {
+      return [];
+    }
+  }, [host]);
 
   const loadReviewDetail = useCallback(
     async (targetDir: string, reviewId: string, resetDefaultTab = false) => {
@@ -92,6 +173,8 @@ function PageApp({ host }: { host: HostClient }) {
         );
         if (resetDefaultTab) {
           setDrawerTab(isExplainReview(fullReview) ? 'flow' : 'diff');
+          setHighlightedFilePath(null);
+          setDiffSearchQuery('');
         }
       } catch (err) {
         setDiffError(describeServiceError(err).message);
@@ -108,25 +191,40 @@ function PageApp({ host }: { host: HostClient }) {
         setSummaries([]);
         setReview(null);
         setFiles([]);
+        setFreshness(null);
         return;
       }
       setDiffError(null);
       try {
-        const [{ reviews }, storedId] = await Promise.all([
+        const [{ reviews }, storedMapRaw, legacyId] = await Promise.all([
           fetchServiceJson<{ reviews: WhiteboardReviewSummary[] }>(host, '/reviews', {
             dir: targetDir,
           }),
-          preferredId !== undefined
-            ? Promise.resolve(preferredId)
-            : host.storage.get('selectedReviewId').catch(() => null),
+          host.storage.get('selectedReviewByProject').catch(() => null),
+          host.storage.get('selectedReviewId').catch(() => null),
         ]);
+
+        if (storedMapRaw && typeof storedMapRaw === 'object' && !Array.isArray(storedMapRaw)) {
+          const parsedMap: Record<string, string> = {};
+          for (const [k, v] of Object.entries(storedMapRaw as Record<string, unknown>)) {
+            if (typeof v === 'string') parsedMap[k] = v;
+          }
+          selectedByProjectRef.current = parsedMap;
+        }
+
         setSummaries(reviews ?? []);
         const currentActive = activeReviewIdRef.current;
+        const mapCandidate = selectedByProjectRef.current[targetDir];
+        const fallbackStored =
+          preferredId !== undefined
+            ? preferredId
+            : mapCandidate ?? (typeof legacyId === 'string' ? legacyId : null);
+
         const candidateId =
           isRefresh && currentActive && reviews.some((r) => r.id === currentActive)
             ? currentActive
-            : typeof storedId === 'string' && reviews.some((r) => r.id === storedId)
-              ? storedId
+            : typeof fallbackStored === 'string' && reviews.some((r) => r.id === fallbackStored)
+              ? fallbackStored
               : currentActive && reviews.some((r) => r.id === currentActive)
                 ? currentActive
                 : reviews[0]?.id ?? null;
@@ -146,6 +244,22 @@ function PageApp({ host }: { host: HostClient }) {
     },
     [host, loadReviewDetail],
   );
+
+  // Track iframe width for compact rail vs full split-pane adaptation
+  useEffect(() => {
+    const el = rootContainerRef.current;
+    if (!el) return;
+    setContainerWidth(el.clientWidth || window.innerWidth || 1024);
+    if (typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver((entries) => {
+      const nextWidth = entries[0]?.contentRect.width;
+      if (typeof nextWidth === 'number' && nextWidth > 0) {
+        setContainerWidth(nextWidth);
+      }
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
 
   useEffect(() => {
     void host.storage
@@ -174,27 +288,137 @@ function PageApp({ host }: { host: HostClient }) {
 
     const unsubReady = host.onReady((ctx) => {
       applyHostReady(ctx, document.documentElement);
-      if (ctx.directory !== dirRef.current) {
-        dirRef.current = ctx.directory;
-        setDirectory(ctx.directory);
+      const nextSurface = typeof ctx.surface === 'string' ? ctx.surface : 'page';
+      setSurface(nextSurface);
+
+      const prevHostDir = hostDirRef.current;
+      hostDirRef.current = ctx.directory;
+      setHostDirectory(ctx.directory);
+
+      if (!initializedRef.current) {
+        initializedRef.current = true;
+        if (nextSurface === 'panel') {
+          setPanelView('list');
+        }
+        void (async () => {
+          const [projectList, targetRaw] = await Promise.all([
+            loadProjectsIndex(),
+            host.storage.get('selectedReviewTarget').catch(() => null),
+          ]);
+
+          const targetObj =
+            targetRaw && typeof targetRaw === 'object' && !Array.isArray(targetRaw)
+              ? (targetRaw as Record<string, unknown>)
+              : null;
+          const targetDir =
+            typeof targetObj?.projectDir === 'string' ? targetObj.projectDir : null;
+          const targetReviewId =
+            typeof targetObj?.reviewId === 'string' ? targetObj.reviewId : null;
+
+          const normHost = normalizeDirPath(ctx.directory);
+          const hostProject = projectList.find((p) => normalizeDirPath(p.projectDir) === normHost);
+
+          let initialDir = ctx.directory;
+          let initialReviewId: string | null | undefined = undefined;
+
+          if (nextSurface === 'panel') {
+            if (targetDir && normalizeDirPath(targetDir) === normHost) {
+              initialReviewId = targetReviewId;
+            }
+          } else if (
+            targetDir &&
+            projectList.some((p) => normalizeDirPath(p.projectDir) === normalizeDirPath(targetDir))
+          ) {
+            initialDir = targetDir;
+            initialReviewId = targetReviewId;
+          } else if ((!hostProject || hostProject.reviewCount === 0) && projectList.length > 0) {
+            initialDir = projectList[0]!.projectDir;
+          }
+
+          selectedDirRef.current = initialDir;
+          setSelectedProjectDir(initialDir);
+          await loadWorkspaceReviews(initialDir, initialReviewId);
+        })();
+        return;
+      }
+
+      if (ctx.directory !== prevHostDir) {
+        selectedDirRef.current = ctx.directory;
+        setSelectedProjectDir(ctx.directory);
+        setSelectedAnchor(null);
+        setSelectedTargetId(null);
+        setSnippet(null);
+        setHighlightedFilePath(null);
+        void loadProjectsIndex();
         void loadWorkspaceReviews(ctx.directory);
       }
     });
 
     const unsubDir = host.onDirectory((nextDir) => {
-      if (nextDir !== dirRef.current) {
-        dirRef.current = nextDir;
-        setDirectory(nextDir);
+      const prevHostDir = hostDirRef.current;
+      hostDirRef.current = nextDir;
+      setHostDirectory(nextDir);
+      if (nextDir !== prevHostDir) {
+        selectedDirRef.current = nextDir;
+        setSelectedProjectDir(nextDir);
         setSelectedAnchor(null);
         setSelectedTargetId(null);
         setSnippet(null);
+        setHighlightedFilePath(null);
+        void loadProjectsIndex();
         void loadWorkspaceReviews(nextDir);
       }
     });
 
     const unsubEvent = host.onServiceEvent((ev) => {
-      if (ev.topic === 'whiteboard:refresh' && dirRef.current) {
-        void loadWorkspaceReviews(dirRef.current, undefined, true);
+      if (ev.topic !== 'whiteboard:refresh') return;
+      void loadProjectsIndex();
+      const evData =
+        ev.data && typeof ev.data === 'object' && !Array.isArray(ev.data)
+          ? (ev.data as Record<string, unknown>)
+          : null;
+      const evDir = normalizeDirPath(typeof evData?.directory === 'string' ? evData.directory : null);
+      const currentSelected = selectedDirRef.current;
+      if (currentSelected && (!evDir || evDir === normalizeDirPath(currentSelected))) {
+        void loadWorkspaceReviews(currentSelected, undefined, true);
+      }
+    });
+
+    const unsubItem = host.onItem((item) => {
+      if (isGuestAttachItem(item)) {
+        const data = item.data;
+        if (data && typeof data === 'object' && !Array.isArray(data) && typeof data.reviewId === 'string') {
+          const itemDir =
+            typeof data.projectDir === 'string' && data.projectDir
+              ? data.projectDir
+              : selectedDirRef.current ?? hostDirRef.current;
+          if (itemDir) {
+            selectedDirRef.current = itemDir;
+            setSelectedProjectDir(itemDir);
+            persistSelectedReview(itemDir, data.reviewId);
+            setPanelView('review');
+            setCompactTab('canvas');
+            void loadWorkspaceReviews(itemDir, data.reviewId);
+          }
+        }
+        return;
+      }
+
+      if (
+        item &&
+        'kind' in item &&
+        item.kind === 'session' &&
+        item.action === 'review-branch-whiteboard'
+      ) {
+        const promptDir = item.directory ?? selectedDirRef.current ?? hostDirRef.current;
+        void host.compose({
+          text: buildWhiteboardReviewPrompt(promptDir, item.sessionTitle),
+          mode: 'replace',
+        });
+        void host.toast({
+          kind: 'info',
+          message: 'Drafted Whiteboard review prompt in the chat box.',
+        });
       }
     });
 
@@ -202,8 +426,55 @@ function PageApp({ host }: { host: HostClient }) {
       unsubReady();
       unsubDir();
       unsubEvent();
+      unsubItem();
     };
-  }, [host, loadWorkspaceReviews]);
+  }, [host, loadProjectsIndex, loadWorkspaceReviews, persistSelectedReview]);
+
+  // Global keyboard shortcuts: "/" focuses diff filter, "Escape" clears search + canvas file highlight
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      const tag = target?.tagName?.toLowerCase();
+      const isEditing = tag === 'input' || tag === 'textarea' || tag === 'select';
+
+      if (e.key === 'Escape') {
+        setDiffSearchQuery('');
+        setHighlightedFilePath(null);
+        if (isEditing && target === searchInputRef.current) {
+          target?.blur();
+        }
+        return;
+      }
+
+      if (e.key === '/' && !isEditing && !e.metaKey && !e.ctrlKey && !e.altKey) {
+        if (!review || isExplainReview(review)) return;
+        e.preventDefault();
+        setDrawerOpen(true);
+        setDrawerTab('diff');
+        setCompactTab('diff');
+        requestAnimationFrame(() => {
+          searchInputRef.current?.focus();
+          searchInputRef.current?.select();
+        });
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [review]);
+
+  const availableProjects = useMemo<WhiteboardProjectSummary[]>(() => {
+    const list = [...projects];
+    const normHost = normalizeDirPath(hostDirectory);
+    if (normHost && !list.some((p) => normalizeDirPath(p.projectDir) === normHost)) {
+      list.unshift({
+        projectDir: hostDirectory!,
+        name: basenameOf(hostDirectory),
+        reviewCount: 0,
+        latestUpdatedAt: '',
+      });
+    }
+    return list;
+  }, [projects, hostDirectory]);
 
   const inspectAnchor = useCallback(
     async (anchor: CodeAnchor, label: string) => {
@@ -211,7 +482,8 @@ function PageApp({ host }: { host: HostClient }) {
       setSelectedAnchor(anchor);
       setDrawerOpen(true);
 
-      if (!directory) return;
+      const targetDir = selectedDirRef.current ?? hostDirRef.current;
+      if (!targetDir) return;
 
       setSnippetLoading(true);
       setSnippetError(null);
@@ -221,7 +493,7 @@ function PageApp({ host }: { host: HostClient }) {
 
       try {
         const resp = await fetchServiceJson<FileSnippetResponse>(host, '/file', {
-          dir: directory,
+          dir: targetDir,
           path: anchor.filePath,
           start: String(start),
           end: String(end),
@@ -234,7 +506,7 @@ function PageApp({ host }: { host: HostClient }) {
         setSnippetLoading(false);
       }
     },
-    [directory, host],
+    [host],
   );
 
   const handleSelectTarget = useCallback(
@@ -255,15 +527,36 @@ function PageApp({ host }: { host: HostClient }) {
     [inspectAnchor, review, drawerTab],
   );
 
-  const handleSelectReviewChange = async (nextReviewId: string) => {
+  const handleSelectProjectChange = async (nextDir: string) => {
+    selectedDirRef.current = nextDir;
+    setSelectedProjectDir(nextDir);
+    setActiveReviewId(null);
+    setSelectedAnchor(null);
+    setSelectedTargetId(null);
+    setSnippet(null);
+    setActiveDiagramId(null);
+    setFreshness(null);
+    setHighlightedFilePath(null);
+    setDiffSearchQuery('');
+    await loadWorkspaceReviews(nextDir);
+  };
+
+  const handleSelectReviewChange = async (nextReviewId: string, openCanvas = false) => {
+    const targetDir = selectedDirRef.current ?? hostDirRef.current;
     setActiveReviewId(nextReviewId);
     setSelectedAnchor(null);
     setSelectedTargetId(null);
     setSnippet(null);
     setActiveDiagramId(null);
-    void host.storage.set('selectedReviewId', nextReviewId).catch(() => {});
-    if (directory) {
-      await loadReviewDetail(directory, nextReviewId, true);
+    setHighlightedFilePath(null);
+    setDiffSearchQuery('');
+    if (openCanvas) {
+      setPanelView('review');
+      setCompactTab('canvas');
+    }
+    if (targetDir) {
+      persistSelectedReview(targetDir, nextReviewId);
+      await loadReviewDetail(targetDir, nextReviewId, true);
     }
   };
 
@@ -273,6 +566,7 @@ function PageApp({ host }: { host: HostClient }) {
 
       const data: Record<string, JsonValue> = {
         reviewId: review.id,
+        projectDir: review.projectDir,
         kind,
         targetId,
       };
@@ -291,7 +585,7 @@ function PageApp({ host }: { host: HostClient }) {
           data,
         });
       } catch {
-        // Older host versions or strict attach validators shouldn't block compose
+        // Strict attach validators shouldn't block compose
       }
 
       await host.compose({ text: prompt, mode: 'replace' });
@@ -329,7 +623,7 @@ function PageApp({ host }: { host: HostClient }) {
 
   const handleAskCreateReview = async () => {
     await host.compose({
-      text: buildWhiteboardReviewPrompt(directory),
+      text: buildWhiteboardReviewPrompt(activeDirectory),
       mode: 'replace',
     });
     await host.toast({
@@ -418,7 +712,7 @@ function PageApp({ host }: { host: HostClient }) {
   const handleAskExplainFlow = async (e?: React.FormEvent) => {
     e?.preventDefault();
     await host.compose({
-      text: buildExplainFlowPrompt(flowTopic, directory),
+      text: buildExplainFlowPrompt(flowTopic, activeDirectory),
       mode: 'replace',
     });
     setExplainOpen(false);
@@ -453,6 +747,7 @@ function PageApp({ host }: { host: HostClient }) {
     review?.diagrams.find((d) => d.id === activeDiagramId) ?? review?.diagrams[0] ?? null;
 
   const decisions = review?.decisions ?? [];
+  const callouts = review?.callouts ?? [];
   const autonomousCount = useMemo(
     () => decisions.filter((d) => d.autonomy === 'agent-autonomous').length,
     [decisions],
@@ -469,9 +764,347 @@ function PageApp({ host }: { host: HostClient }) {
     [review, explainMode, files],
   );
 
+  const renderCanvas = () => {
+    if (!activeDiagram) {
+      return (
+        <div
+          style={{
+            height: '100%',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            color: 'var(--oc-muted, #8e96a4)',
+            fontSize: '13px',
+            padding: '24px',
+          }}
+        >
+          This review has no diagrams yet.
+        </div>
+      );
+    }
+
+    if (activeDiagram.type === 'sequence' && sequenceView === 'swimlane') {
+      return (
+        <SequenceCanvas
+          diagram={activeDiagram}
+          selectedId={selectedTargetId}
+          highlightedFilePath={highlightedFilePath}
+          onSelectTarget={(target) => void handleSelectTarget(target)}
+          onChallengeNode={handleChallengeNode}
+        />
+      );
+    }
+
+    return (
+      <DiagramCanvas
+        diagram={activeDiagram}
+        density={layoutDensity}
+        selectedId={selectedTargetId}
+        highlightedFilePath={highlightedFilePath}
+        onSelectTarget={(target) => void handleSelectTarget(target)}
+        onChallengeNode={handleChallengeNode}
+      />
+    );
+  };
+
+  const renderDrawerBody = (activeTab: DrawerTab) => (
+    <>
+      {callouts.length > 0 && (
+        <CalloutsBanner
+          callouts={callouts}
+          onInspectAnchor={(anchor, label) => void inspectAnchor(anchor, label)}
+        />
+      )}
+
+      {selectedAnchor && (
+        <CodeSnippetCard
+          anchor={selectedAnchor}
+          label={selectedLabel}
+          snippet={snippet}
+          loading={snippetLoading}
+          error={snippetError}
+          showJumpToDiff={!explainMode && activeTab !== 'diff'}
+          onJumpToDiff={() => {
+            setDrawerTab('diff');
+            setCompactTab('diff');
+          }}
+          onClose={() => {
+            setSelectedAnchor(null);
+            setSelectedTargetId(null);
+            setSnippet(null);
+          }}
+        />
+      )}
+
+      {activeTab === 'flow' ? (
+        <FlowWalkthrough
+          reviewSummary={review?.summary ?? ''}
+          diagram={activeDiagram}
+          onInspectAnchor={(anchor, label) => void inspectAnchor(anchor, label)}
+        />
+      ) : activeTab === 'diff' ? (
+        <DiffDrawer
+          files={files}
+          diffLoading={diffLoading}
+          diffError={diffError}
+          selectedAnchor={selectedAnchor}
+          onInspectAnchor={(anchor, label) => void inspectAnchor(anchor, label)}
+          lenses={review?.lenses ?? []}
+          unexplainedPaths={unexplainedPaths}
+          verifiedPaths={verifiedSet}
+          onToggleVerified={handleToggleVerified}
+          onMarkAllVerified={handleMarkLogicVerified}
+          onClearVerified={handleClearVerified}
+          onAskAboutFile={handleAskAboutUnexplainedFile}
+          searchQuery={diffSearchQuery}
+          onSearchQueryChange={setDiffSearchQuery}
+          searchInputRef={searchInputRef}
+          highlightedFilePath={highlightedFilePath}
+          onHighlightFile={setHighlightedFilePath}
+        />
+      ) : (
+        <DecisionLog
+          decisions={decisions}
+          onInspectAnchor={(anchor, label) => void inspectAnchor(anchor, label)}
+          onChallengeDecision={handleChallengeDecision}
+        />
+      )}
+    </>
+  );
+
+  // Compact rail panel list view: renders review list directly and opens diagram in place on click
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', width: '100%', height: '100%' }}>
-      <header
+    <div
+      ref={rootContainerRef}
+      style={{ display: 'flex', flexDirection: 'column', width: '100%', height: '100%' }}
+    >
+      {isPanelCompact && panelView === 'list' ? (
+        <div
+          style={{
+            display: 'flex',
+            flexDirection: 'column',
+            width: '100%',
+            height: '100%',
+            padding: '12px',
+            gap: '10px',
+            fontSize: '13px',
+            overflow: 'hidden',
+          }}
+        >
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
+          <div style={{ minWidth: 0, flex: 1 }}>
+            <div style={{ fontWeight: 600, fontSize: '14px' }}>Whiteboard</div>
+            <div
+              style={{
+                fontSize: '11px',
+                color: 'var(--oc-muted, #8e96a4)',
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+                whiteSpace: 'nowrap',
+              }}
+              title={activeDirectory ?? undefined}
+            >
+              {basenameOf(activeDirectory)}
+            </div>
+          </div>
+          <div style={{ display: 'flex', gap: '6px', flexShrink: 0 }}>
+            <button
+              type="button"
+              onClick={() => void handleAskCreateReview()}
+              disabled={!activeDirectory}
+              style={{
+                padding: '4px 8px',
+                borderRadius: 'var(--oc-radius, 6px)',
+                border: '1px solid var(--oc-border, #2b303a)',
+                background: 'var(--oc-elevated, #1a1d24)',
+                color: 'var(--oc-fg, #e6e8ec)',
+                cursor: activeDirectory ? 'pointer' : 'not-allowed',
+                fontSize: '12px',
+              }}
+            >
+              Review Branch
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                void loadProjectsIndex();
+                void loadWorkspaceReviews(activeDirectory, activeReviewId, true);
+              }}
+              disabled={!activeDirectory}
+              style={{
+                padding: '4px 8px',
+                borderRadius: 'var(--oc-radius, 6px)',
+                border: '1px solid var(--oc-border, #2b303a)',
+                background: 'transparent',
+                color: 'var(--oc-fg, #e6e8ec)',
+                cursor: activeDirectory ? 'pointer' : 'not-allowed',
+                fontSize: '12px',
+              }}
+            >
+              Refresh
+            </button>
+          </div>
+        </div>
+
+        {activeDirectory && (
+          <form onSubmit={(e) => void handleAskExplainFlow(e)} style={{ display: 'flex', gap: '6px' }}>
+            <input
+              type="text"
+              value={flowTopic}
+              onChange={(e) => setFlowTopic(e.target.value)}
+              placeholder="Explain a data flow…"
+              style={{
+                flex: 1,
+                minWidth: 0,
+                padding: '5px 8px',
+                borderRadius: 'var(--oc-radius, 6px)',
+                border: '1px solid var(--oc-border, #2b303a)',
+                background: 'var(--oc-elevated, #1a1d24)',
+                color: 'var(--oc-fg, #e6e8ec)',
+                fontSize: '12px',
+              }}
+            />
+            <button
+              type="submit"
+              style={{
+                padding: '5px 9px',
+                borderRadius: 'var(--oc-radius, 6px)',
+                border: 'none',
+                background: 'var(--oc-primary, #3b82f6)',
+                color: 'var(--oc-primary-fg, #ffffff)',
+                cursor: 'pointer',
+                fontSize: '12px',
+                fontWeight: 500,
+                flexShrink: 0,
+              }}
+            >
+              Explain
+            </button>
+          </form>
+        )}
+
+        {diffError && (
+          <div
+            style={{
+              padding: '8px 10px',
+              borderRadius: 'var(--oc-radius, 6px)',
+              border: '1px solid var(--oc-error, #d9534f)',
+              background: 'var(--oc-elevated, #1a1d24)',
+              color: 'var(--oc-error-text, #ff8a80)',
+              fontSize: '12px',
+            }}
+          >
+            {diffError}
+          </div>
+        )}
+
+        <div style={{ flex: 1, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+          {!activeDirectory && (
+            <div style={{ color: 'var(--oc-muted, #8e96a4)', fontSize: '12px', padding: '12px 0' }}>
+              Open a project workspace to browse Whiteboard reviews.
+            </div>
+          )}
+
+          {activeDirectory && !diffError && summaries.length === 0 && (
+            <div
+              style={{
+                padding: '14px',
+                borderRadius: 'var(--oc-radius, 6px)',
+                border: '1px dashed var(--oc-border, #2b303a)',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '8px',
+              }}
+            >
+              <div style={{ fontWeight: 500 }}>No reviews in this project yet</div>
+              <div style={{ color: 'var(--oc-muted, #8e96a4)', fontSize: '12px', lineHeight: 1.4 }}>
+                Ask your agent to map branch changes onto a visual Whiteboard review.
+              </div>
+              <button
+                type="button"
+                onClick={() => void handleAskCreateReview()}
+                style={{
+                  alignSelf: 'flex-start',
+                  padding: '6px 10px',
+                  borderRadius: 'var(--oc-radius, 6px)',
+                  border: 'none',
+                  background: 'var(--oc-primary, #3b82f6)',
+                  color: 'var(--oc-primary-fg, #ffffff)',
+                  cursor: 'pointer',
+                  fontSize: '12px',
+                  fontWeight: 500,
+                }}
+              >
+                Explain changes in Whiteboard
+              </button>
+            </div>
+          )}
+
+          {summaries.map((item) => {
+            const isSelected = item.id === activeReviewId;
+            const isExplain = isExplainReview(item);
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => void handleSelectReviewChange(item.id, true)}
+                style={{
+                  textAlign: 'left',
+                  padding: '10px',
+                  borderRadius: 'var(--oc-radius, 6px)',
+                  border: isSelected
+                    ? '1px solid var(--oc-primary, #3b82f6)'
+                    : '1px solid var(--oc-border, #2b303a)',
+                  background: isSelected
+                    ? 'var(--oc-selection, rgba(59,130,246,0.14))'
+                    : 'var(--oc-elevated, #1a1d24)',
+                  color: 'var(--oc-fg, #e6e8ec)',
+                  cursor: 'pointer',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: '6px',
+                }}
+              >
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
+                  <span
+                    style={{
+                      fontFamily: isExplain ? 'inherit' : 'var(--oc-mono, monospace)',
+                      fontWeight: isExplain ? 600 : 400,
+                      fontSize: '11px',
+                      color: 'var(--oc-primary-text, #60a5fa)',
+                    }}
+                  >
+                    {isExplain ? 'Explain' : `${item.baseRef} → ${item.headRef}`}
+                  </span>
+                  <span style={{ fontSize: '11px', color: 'var(--oc-muted, #8e96a4)' }}>
+                    {formatRelativeTime(item.updatedAt)}
+                  </span>
+                </div>
+                <div
+                  style={{
+                    fontSize: '12px',
+                    lineHeight: 1.35,
+                    display: '-webkit-box',
+                    WebkitLineClamp: 2,
+                    WebkitBoxOrient: 'vertical',
+                    overflow: 'hidden',
+                  }}
+                >
+                  {item.summary}
+                </div>
+                <div style={{ display: 'flex', gap: '8px', fontSize: '11px', color: 'var(--oc-muted, #8e96a4)' }}>
+                  <span>{item.diagramCount} diagram{item.diagramCount === 1 ? '' : 's'}</span>
+                  <span>•</span>
+                  <span>{item.decisionCount} decision{item.decisionCount === 1 ? '' : 's'}</span>
+                </div>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+      ) : (
+        <>
+          <header
         style={{
           display: 'flex',
           flexDirection: 'column',
@@ -485,22 +1118,67 @@ function PageApp({ host }: { host: HostClient }) {
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
-            gap: '10px',
-            padding: '8px 14px',
+            gap: '8px',
+            padding: '8px 12px',
+            flexWrap: isCompact ? 'wrap' : 'nowrap',
           }}
         >
-          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flex: 1, minWidth: 0 }}>
-            <span style={{ fontWeight: 700, fontSize: '14px', whiteSpace: 'nowrap' }}>
-              Whiteboard Review
-            </span>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flex: 1, minWidth: 0 }}>
+            {isPanelCompact && (
+              <button
+                type="button"
+                onClick={() => setPanelView('list')}
+                style={{
+                  padding: '4px 8px',
+                  borderRadius: 'var(--oc-radius, 6px)',
+                  border: '1px solid var(--oc-border, #2b303a)',
+                  background: 'var(--oc-bg, #111317)',
+                  color: 'var(--oc-fg, #e6e8ec)',
+                  cursor: 'pointer',
+                  fontSize: '11.5px',
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                ← Reviews
+              </button>
+            )}
+            {!isCompact && (
+              <span style={{ fontWeight: 700, fontSize: '14px', whiteSpace: 'nowrap' }}>
+                Whiteboard Review
+              </span>
+            )}
+            {surface !== 'panel' && availableProjects.length > 0 && (
+              <select
+                value={activeDirectory ?? ''}
+                onChange={(e) => void handleSelectProjectChange(e.target.value)}
+                title="Switch project workspace"
+                style={{
+                  maxWidth: '190px',
+                  minWidth: '100px',
+                  padding: '4px 7px',
+                  borderRadius: 'var(--oc-radius, 6px)',
+                  border: '1px solid var(--oc-border, #2b303a)',
+                  background: 'var(--oc-bg, #111317)',
+                  color: 'var(--oc-primary-text, #60a5fa)',
+                  fontSize: '11.5px',
+                  fontWeight: 600,
+                }}
+              >
+                {availableProjects.map((proj) => (
+                  <option key={proj.projectDir} value={proj.projectDir}>
+                    {proj.name} ({proj.reviewCount})
+                  </option>
+                ))}
+              </select>
+            )}
             {summaries.length > 0 && (
               <select
                 value={activeReviewId ?? ''}
                 onChange={(e) => void handleSelectReviewChange(e.target.value)}
                 style={{
                   flex: 1,
-                  maxWidth: '420px',
-                  minWidth: '160px',
+                  maxWidth: '380px',
+                  minWidth: '120px',
                   padding: '4px 8px',
                   borderRadius: 'var(--oc-radius, 6px)',
                   border: '1px solid var(--oc-border, #2b303a)',
@@ -521,7 +1199,7 @@ function PageApp({ host }: { host: HostClient }) {
                 })}
               </select>
             )}
-            {review && (
+            {!isCompact && review && (
               <span
                 style={{
                   fontFamily: explainMode ? 'inherit' : 'var(--oc-mono, monospace)',
@@ -555,54 +1233,61 @@ function PageApp({ host }: { host: HostClient }) {
                 title={`Recorded HEAD ${freshness.recordedHeadSha?.slice(0, 7) ?? ''} → current ${freshness.currentHeadSha?.slice(0, 7) ?? ''}. Click to draft a refresh prompt.`}
               >
                 {freshness.commitsBehind > 0
-                  ? `Stale (+${freshness.commitsBehind} commit${freshness.commitsBehind === 1 ? '' : 's'}) • Refresh`
+                  ? `Stale (+${freshness.commitsBehind}) • Refresh`
                   : 'Stale • Refresh'}
               </button>
             )}
           </div>
 
           <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexShrink: 0 }}>
+            {!isCompact && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => setExplainOpen((prev) => !prev)}
+                  disabled={!activeDirectory}
+                  style={{
+                    padding: '5px 10px',
+                    borderRadius: 'var(--oc-radius, 6px)',
+                    border: explainOpen
+                      ? '1px solid var(--oc-primary, #3b82f6)'
+                      : '1px solid var(--oc-border, #2b303a)',
+                    background: explainOpen
+                      ? 'var(--oc-selection, rgba(59,130,246,0.18))'
+                      : 'var(--oc-muted-surface, #242933)',
+                    color: 'var(--oc-fg, #e6e8ec)',
+                    cursor: activeDirectory ? 'pointer' : 'not-allowed',
+                    fontSize: '12px',
+                    whiteSpace: 'nowrap',
+                  }}
+                >
+                  Explain Flow…
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void handleAskCreateReview()}
+                  disabled={!activeDirectory}
+                  style={{
+                    padding: '5px 10px',
+                    borderRadius: 'var(--oc-radius, 6px)',
+                    border: '1px solid var(--oc-border, #2b303a)',
+                    background: 'var(--oc-muted-surface, #242933)',
+                    color: 'var(--oc-fg, #e6e8ec)',
+                    cursor: activeDirectory ? 'pointer' : 'not-allowed',
+                    fontSize: '12px',
+                    whiteSpace: 'nowrap',
+                  }}
+                >
+                  Review Branch
+                </button>
+              </>
+            )}
             <button
               type="button"
-              onClick={() => setExplainOpen((prev) => !prev)}
-              disabled={!directory}
-              style={{
-                padding: '5px 10px',
-                borderRadius: 'var(--oc-radius, 6px)',
-                border: explainOpen
-                  ? '1px solid var(--oc-primary, #3b82f6)'
-                  : '1px solid var(--oc-border, #2b303a)',
-                background: explainOpen
-                  ? 'var(--oc-selection, rgba(59,130,246,0.18))'
-                  : 'var(--oc-muted-surface, #242933)',
-                color: 'var(--oc-fg, #e6e8ec)',
-                cursor: directory ? 'pointer' : 'not-allowed',
-                fontSize: '12px',
-                whiteSpace: 'nowrap',
+              onClick={() => {
+                void loadProjectsIndex();
+                void loadWorkspaceReviews(activeDirectory, activeReviewId, true);
               }}
-            >
-              Explain Flow…
-            </button>
-            <button
-              type="button"
-              onClick={() => void handleAskCreateReview()}
-              disabled={!directory}
-              style={{
-                padding: '5px 10px',
-                borderRadius: 'var(--oc-radius, 6px)',
-                border: '1px solid var(--oc-border, #2b303a)',
-                background: 'var(--oc-muted-surface, #242933)',
-                color: 'var(--oc-fg, #e6e8ec)',
-                cursor: directory ? 'pointer' : 'not-allowed',
-                fontSize: '12px',
-                whiteSpace: 'nowrap',
-              }}
-            >
-              Review Branch
-            </button>
-            <button
-              type="button"
-              onClick={() => void loadWorkspaceReviews(directory, activeReviewId, true)}
               style={{
                 padding: '5px 10px',
                 borderRadius: 'var(--oc-radius, 6px)',
@@ -670,10 +1355,11 @@ function PageApp({ host }: { host: HostClient }) {
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'space-between',
-              gap: '12px',
-              padding: '6px 14px',
+              gap: '10px',
+              padding: '6px 12px',
               borderTop: '1px solid var(--oc-border, #2b303a)',
               background: 'var(--oc-bg, #111317)',
+              flexWrap: isCompact ? 'wrap' : 'nowrap',
             }}
           >
             <div
@@ -714,167 +1400,248 @@ function PageApp({ host }: { host: HostClient }) {
               })}
             </div>
 
-            <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexShrink: 0 }}>
-              <div
-                style={{
-                  display: 'inline-flex',
-                  borderRadius: 'var(--oc-radius, 6px)',
-                  border: '1px solid var(--oc-border, #2b303a)',
-                  overflow: 'hidden',
-                }}
-                title="Switch diagram spacing density"
-              >
-                {(['compact', 'wide'] as const).map((mode) => {
-                  const active = layoutDensity === mode;
-                  return (
-                    <button
-                      key={mode}
-                      type="button"
-                      onClick={() => handleSetDensity(mode)}
-                      style={{
-                        padding: '4px 8px',
-                        border: 'none',
-                        background: active
-                          ? 'var(--oc-selection, rgba(59,130,246,0.22))'
-                          : 'transparent',
-                        color: active
-                          ? 'var(--oc-primary-text, #60a5fa)'
-                          : 'var(--oc-muted, #9aa3b2)',
-                        cursor: 'pointer',
-                        fontSize: '11px',
-                        fontWeight: active ? 600 : 400,
-                        textTransform: 'capitalize',
-                      }}
-                    >
-                      {mode}
-                    </button>
-                  );
-                })}
-              </div>
-
-              <button
-                type="button"
-                onClick={() => {
-                  setDrawerTab('flow');
-                  setDrawerOpen(true);
-                }}
-                style={{
-                  padding: '4px 10px',
-                  borderRadius: 'var(--oc-radius, 6px)',
-                  border:
-                    drawerOpen && drawerTab === 'flow'
-                      ? '1px solid var(--oc-primary, #3b82f6)'
-                      : '1px solid var(--oc-border, #2b303a)',
-                  background:
-                    drawerOpen && drawerTab === 'flow'
-                      ? 'var(--oc-selection, rgba(59,130,246,0.18))'
-                      : 'transparent',
-                  color:
-                    drawerOpen && drawerTab === 'flow'
-                      ? 'var(--oc-primary-text, #60a5fa)'
-                      : 'var(--oc-fg, #e6e8ec)',
-                  cursor: 'pointer',
-                  fontSize: '12px',
-                  fontWeight: 500,
-                  whiteSpace: 'nowrap',
-                }}
-              >
-                Walkthrough
-              </button>
-
-              {!explainMode && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setDrawerTab('diff');
-                    setDrawerOpen(true);
-                  }}
+            <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexShrink: 0, flexWrap: 'wrap' }}>
+              {activeDiagram?.type === 'sequence' && (
+                <div
                   style={{
-                    padding: '4px 10px',
+                    display: 'inline-flex',
                     borderRadius: 'var(--oc-radius, 6px)',
-                    border:
-                      drawerOpen && drawerTab === 'diff'
-                        ? '1px solid var(--oc-primary, #3b82f6)'
-                        : '1px solid var(--oc-border, #2b303a)',
-                    background:
-                      drawerOpen && drawerTab === 'diff'
-                        ? 'var(--oc-selection, rgba(59,130,246,0.18))'
-                        : 'transparent',
-                    color:
-                      drawerOpen && drawerTab === 'diff'
-                        ? 'var(--oc-primary-text, #60a5fa)'
-                        : 'var(--oc-fg, #e6e8ec)',
-                    cursor: 'pointer',
-                    fontSize: '12px',
-                    fontWeight: 500,
-                    whiteSpace: 'nowrap',
+                    border: '1px solid var(--oc-border, #2b303a)',
+                    overflow: 'hidden',
                   }}
+                  title="Switch between Swimlane and Graph views"
                 >
-                  Diff ({files.length})
-                </button>
+                  {(['swimlane', 'graph'] as const).map((mode) => {
+                    const active = sequenceView === mode;
+                    return (
+                      <button
+                        key={mode}
+                        type="button"
+                        onClick={() => setSequenceView(mode)}
+                        style={{
+                          padding: '4px 8px',
+                          border: 'none',
+                          background: active
+                            ? 'var(--oc-selection, rgba(59,130,246,0.22))'
+                            : 'transparent',
+                          color: active
+                            ? 'var(--oc-primary-text, #60a5fa)'
+                            : 'var(--oc-muted, #9aa3b2)',
+                          cursor: 'pointer',
+                          fontSize: '11px',
+                          fontWeight: active ? 600 : 400,
+                          textTransform: 'capitalize',
+                        }}
+                      >
+                        {mode}
+                      </button>
+                    );
+                  })}
+                </div>
               )}
 
-              <button
-                type="button"
-                onClick={() => {
-                  setDrawerTab('decisions');
-                  setDrawerOpen(true);
-                }}
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '6px',
-                  padding: '4px 10px',
-                  borderRadius: 'var(--oc-radius, 6px)',
-                  border:
-                    drawerOpen && drawerTab === 'decisions'
-                      ? '1px solid var(--oc-primary, #3b82f6)'
-                      : '1px solid var(--oc-border, #2b303a)',
-                  background:
-                    drawerOpen && drawerTab === 'decisions'
-                      ? 'var(--oc-selection, rgba(59,130,246,0.18))'
-                      : 'transparent',
-                  color:
-                    drawerOpen && drawerTab === 'decisions'
-                      ? 'var(--oc-primary-text, #60a5fa)'
-                      : 'var(--oc-fg, #e6e8ec)',
-                  cursor: 'pointer',
-                  fontSize: '12px',
-                  fontWeight: 500,
-                  whiteSpace: 'nowrap',
-                }}
-              >
-                <span>Decisions ({decisions.length})</span>
-                {autonomousCount > 0 && (
-                  <span
-                    style={{
-                      width: '7px',
-                      height: '7px',
-                      borderRadius: '999px',
-                      background: 'var(--oc-warning, #f59e0b)',
-                    }}
-                    title={`${autonomousCount} agent-autonomous decision(s)`}
-                  />
-                )}
-              </button>
+              {(activeDiagram?.type !== 'sequence' || sequenceView === 'graph') && (
+                <div
+                  style={{
+                    display: 'inline-flex',
+                    borderRadius: 'var(--oc-radius, 6px)',
+                    border: '1px solid var(--oc-border, #2b303a)',
+                    overflow: 'hidden',
+                  }}
+                  title="Switch diagram spacing density"
+                >
+                  {(['compact', 'wide'] as const).map((mode) => {
+                    const active = layoutDensity === mode;
+                    return (
+                      <button
+                        key={mode}
+                        type="button"
+                        onClick={() => handleSetDensity(mode)}
+                        style={{
+                          padding: '4px 8px',
+                          border: 'none',
+                          background: active
+                            ? 'var(--oc-selection, rgba(59,130,246,0.22))'
+                            : 'transparent',
+                          color: active
+                            ? 'var(--oc-primary-text, #60a5fa)'
+                            : 'var(--oc-muted, #9aa3b2)',
+                          cursor: 'pointer',
+                          fontSize: '11px',
+                          fontWeight: active ? 600 : 400,
+                          textTransform: 'capitalize',
+                        }}
+                      >
+                        {mode}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
 
-              <button
-                type="button"
-                onClick={() => setDrawerOpen((prev) => !prev)}
-                style={{
-                  padding: '4px 8px',
-                  borderRadius: 'var(--oc-radius, 6px)',
-                  border: '1px solid var(--oc-border, #2b303a)',
-                  background: 'transparent',
-                  color: 'var(--oc-muted, #9aa3b2)',
-                  cursor: 'pointer',
-                  fontSize: '11px',
-                  whiteSpace: 'nowrap',
-                }}
-                title={drawerOpen ? 'Expand diagram to full width' : 'Show side drawer'}
-              >
-                {drawerOpen ? 'Hide Drawer' : 'Show Drawer'}
-              </button>
+              {isCompact ? (
+                <>
+                  {(
+                    [
+                      { id: 'canvas', label: 'Canvas' },
+                      { id: 'flow', label: 'Walkthrough' },
+                      ...(!explainMode ? [{ id: 'diff', label: `Diff (${files.length})` }] : []),
+                      { id: 'decisions', label: `Decisions (${decisions.length})` },
+                    ] as Array<{ id: CompactTab; label: string }>
+                  ).map((t) => {
+                    const active = compactTab === t.id;
+                    return (
+                      <button
+                        key={t.id}
+                        type="button"
+                        onClick={() => setCompactTab(t.id)}
+                        style={{
+                          padding: '4px 9px',
+                          borderRadius: 'var(--oc-radius, 6px)',
+                          border: active
+                            ? '1px solid var(--oc-primary, #3b82f6)'
+                            : '1px solid var(--oc-border, #2b303a)',
+                          background: active
+                            ? 'var(--oc-selection, rgba(59,130,246,0.18))'
+                            : 'transparent',
+                          color: active ? 'var(--oc-primary-text, #60a5fa)' : 'var(--oc-fg, #e6e8ec)',
+                          cursor: 'pointer',
+                          fontSize: '11.5px',
+                          fontWeight: 500,
+                        }}
+                      >
+                        {t.label}
+                      </button>
+                    );
+                  })}
+                </>
+              ) : (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setDrawerTab('flow');
+                      setDrawerOpen(true);
+                    }}
+                    style={{
+                      padding: '4px 10px',
+                      borderRadius: 'var(--oc-radius, 6px)',
+                      border:
+                        drawerOpen && drawerTab === 'flow'
+                          ? '1px solid var(--oc-primary, #3b82f6)'
+                          : '1px solid var(--oc-border, #2b303a)',
+                      background:
+                        drawerOpen && drawerTab === 'flow'
+                          ? 'var(--oc-selection, rgba(59,130,246,0.18))'
+                          : 'transparent',
+                      color:
+                        drawerOpen && drawerTab === 'flow'
+                          ? 'var(--oc-primary-text, #60a5fa)'
+                          : 'var(--oc-fg, #e6e8ec)',
+                      cursor: 'pointer',
+                      fontSize: '12px',
+                      fontWeight: 500,
+                      whiteSpace: 'nowrap',
+                    }}
+                  >
+                    Walkthrough
+                  </button>
+
+                  {!explainMode && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setDrawerTab('diff');
+                        setDrawerOpen(true);
+                      }}
+                      style={{
+                        padding: '4px 10px',
+                        borderRadius: 'var(--oc-radius, 6px)',
+                        border:
+                          drawerOpen && drawerTab === 'diff'
+                            ? '1px solid var(--oc-primary, #3b82f6)'
+                            : '1px solid var(--oc-border, #2b303a)',
+                        background:
+                          drawerOpen && drawerTab === 'diff'
+                            ? 'var(--oc-selection, rgba(59,130,246,0.18))'
+                            : 'transparent',
+                        color:
+                          drawerOpen && drawerTab === 'diff'
+                            ? 'var(--oc-primary-text, #60a5fa)'
+                            : 'var(--oc-fg, #e6e8ec)',
+                        cursor: 'pointer',
+                        fontSize: '12px',
+                        fontWeight: 500,
+                        whiteSpace: 'nowrap',
+                      }}
+                    >
+                      Diff ({files.length})
+                    </button>
+                  )}
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setDrawerTab('decisions');
+                      setDrawerOpen(true);
+                    }}
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '6px',
+                      padding: '4px 10px',
+                      borderRadius: 'var(--oc-radius, 6px)',
+                      border:
+                        drawerOpen && drawerTab === 'decisions'
+                          ? '1px solid var(--oc-primary, #3b82f6)'
+                          : '1px solid var(--oc-border, #2b303a)',
+                      background:
+                        drawerOpen && drawerTab === 'decisions'
+                          ? 'var(--oc-selection, rgba(59,130,246,0.18))'
+                          : 'transparent',
+                      color:
+                        drawerOpen && drawerTab === 'decisions'
+                          ? 'var(--oc-primary-text, #60a5fa)'
+                          : 'var(--oc-fg, #e6e8ec)',
+                      cursor: 'pointer',
+                      fontSize: '12px',
+                      fontWeight: 500,
+                      whiteSpace: 'nowrap',
+                    }}
+                  >
+                    <span>Decisions ({decisions.length})</span>
+                    {autonomousCount > 0 && (
+                      <span
+                        style={{
+                          width: '7px',
+                          height: '7px',
+                          borderRadius: '999px',
+                          background: 'var(--oc-warning, #f59e0b)',
+                        }}
+                        title={`${autonomousCount} agent-autonomous decision(s)`}
+                      />
+                    )}
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setDrawerOpen((prev) => !prev)}
+                    style={{
+                      padding: '4px 8px',
+                      borderRadius: 'var(--oc-radius, 6px)',
+                      border: '1px solid var(--oc-border, #2b303a)',
+                      background: 'transparent',
+                      color: 'var(--oc-muted, #9aa3b2)',
+                      cursor: 'pointer',
+                      fontSize: '11px',
+                      whiteSpace: 'nowrap',
+                    }}
+                    title={drawerOpen ? 'Expand diagram to full width' : 'Show side drawer'}
+                  >
+                    {drawerOpen ? 'Hide Drawer' : 'Show Drawer'}
+                  </button>
+                </>
+              )}
             </div>
           </div>
         )}
@@ -904,13 +1671,15 @@ function PageApp({ host }: { host: HostClient }) {
                 gap: '12px',
               }}
             >
-              <div style={{ fontWeight: 600, fontSize: '15px' }}>No Whiteboard diagrams yet</div>
+              <div style={{ fontWeight: 600, fontSize: '15px' }}>
+                No Whiteboard diagrams yet {activeDirectory ? `for ${basenameOf(activeDirectory)}` : ''}
+              </div>
               <div style={{ fontSize: '13px', lineHeight: 1.5, color: 'var(--oc-muted, #9aa3b2)' }}>
-                {directory
+                {activeDirectory
                   ? 'Ask your OpenCode agent to explain how a data flow works on any branch, or review branch changes with code-anchored diagrams.'
                   : 'Open a project workspace in OpenChamber to inspect Whiteboard reviews.'}
               </div>
-              {directory && (
+              {activeDirectory && (
                 <>
                   <form
                     onSubmit={(e) => void handleAskExplainFlow(e)}
@@ -970,6 +1739,42 @@ function PageApp({ host }: { host: HostClient }) {
               )}
             </div>
           </div>
+        ) : isCompact ? (
+          <section
+            style={{
+              flex: 1,
+              minWidth: 0,
+              height: '100%',
+              display: 'flex',
+              flexDirection: 'column',
+              background: 'var(--oc-bg, #111317)',
+              overflow: 'hidden',
+            }}
+          >
+            {compactTab === 'canvas' ? (
+              <>
+                {selectedAnchor && (
+                  <CodeSnippetCard
+                    anchor={selectedAnchor}
+                    label={selectedLabel}
+                    snippet={snippet}
+                    loading={snippetLoading}
+                    error={snippetError}
+                    showJumpToDiff={!explainMode}
+                    onJumpToDiff={() => setCompactTab('diff')}
+                    onClose={() => {
+                      setSelectedAnchor(null);
+                      setSelectedTargetId(null);
+                      setSnippet(null);
+                    }}
+                  />
+                )}
+                <div style={{ flex: 1, minHeight: 0, position: 'relative' }}>{renderCanvas()}</div>
+              </>
+            ) : (
+              renderDrawerBody(compactTab === 'flow' ? 'flow' : compactTab === 'decisions' ? 'decisions' : 'diff')
+            )}
+          </section>
         ) : (
           <>
             <section
@@ -980,13 +1785,7 @@ function PageApp({ host }: { host: HostClient }) {
                 minWidth: 0,
               }}
             >
-              <DiagramCanvas
-                diagram={activeDiagram}
-                density={layoutDensity}
-                selectedId={selectedTargetId}
-                onSelectTarget={(target) => void handleSelectTarget(target)}
-                onChallengeNode={handleChallengeNode}
-              />
+              {renderCanvas()}
             </section>
 
             {drawerOpen && (
@@ -1012,57 +1811,15 @@ function PageApp({ host }: { host: HostClient }) {
                     overflow: 'hidden',
                   }}
                 >
-                  {selectedAnchor && (
-                    <CodeSnippetCard
-                      anchor={selectedAnchor}
-                      label={selectedLabel}
-                      snippet={snippet}
-                      loading={snippetLoading}
-                      error={snippetError}
-                      showJumpToDiff={!explainMode && drawerTab !== 'diff'}
-                      onJumpToDiff={() => setDrawerTab('diff')}
-                      onClose={() => {
-                        setSelectedAnchor(null);
-                        setSelectedTargetId(null);
-                        setSnippet(null);
-                      }}
-                    />
-                  )}
-
-                  {drawerTab === 'flow' ? (
-                    <FlowWalkthrough
-                      reviewSummary={review?.summary ?? ''}
-                      diagram={activeDiagram}
-                      onInspectAnchor={(anchor, label) => void inspectAnchor(anchor, label)}
-                    />
-                  ) : drawerTab === 'diff' ? (
-                    <DiffDrawer
-                      files={files}
-                      diffLoading={diffLoading}
-                      diffError={diffError}
-                      selectedAnchor={selectedAnchor}
-                      onInspectAnchor={(anchor, label) => void inspectAnchor(anchor, label)}
-                      lenses={review?.lenses ?? []}
-                      unexplainedPaths={unexplainedPaths}
-                      verifiedPaths={verifiedSet}
-                      onToggleVerified={handleToggleVerified}
-                      onMarkAllVerified={handleMarkLogicVerified}
-                      onClearVerified={handleClearVerified}
-                      onAskAboutFile={handleAskAboutUnexplainedFile}
-                    />
-                  ) : (
-                    <DecisionLog
-                      decisions={decisions}
-                      onInspectAnchor={(anchor, label) => void inspectAnchor(anchor, label)}
-                      onChallengeDecision={handleChallengeDecision}
-                    />
-                  )}
+                  {renderDrawerBody(drawerTab)}
                 </section>
               </>
             )}
           </>
         )}
       </main>
+        </>
+      )}
     </div>
   );
 }

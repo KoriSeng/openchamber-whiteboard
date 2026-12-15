@@ -62,6 +62,16 @@ export interface DecisionEntry {
 
 export type ReviewMode = 'diff' | 'explain';
 
+export type CalloutSeverity = 'info' | 'warning' | 'breaking' | 'security';
+
+export interface ReviewCallout {
+  id: string;
+  severity: CalloutSeverity;
+  title: string;
+  body: string;
+  anchor?: CodeAnchor;
+}
+
 export interface DiffLens {
   id: string;
   title: string;
@@ -90,6 +100,7 @@ export interface WhiteboardReview {
   hunkOverrides: SemanticHunkOverride[];
   decisions: DecisionEntry[];
   lenses?: DiffLens[];
+  callouts?: ReviewCallout[];
 }
 
 export type HunkCategory = 'logic' | 'test' | 'docs' | 'config' | 'generated';
@@ -127,6 +138,13 @@ export interface WhiteboardReviewSummary {
   decisionCount: number;
   createdAt: string;
   updatedAt: string;
+}
+
+export interface WhiteboardProjectSummary {
+  projectDir: string;
+  name: string;
+  reviewCount: number;
+  latestUpdatedAt: string;
 }
 
 export interface FileSnippetLine {

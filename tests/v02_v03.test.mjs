@@ -248,7 +248,7 @@ describe('v0.2 tree-sitter AST symbol mapper', () => {
       );
       assert.equal(rsSymbols.length, 1);
       assert.equal(rsSymbols[0]?.symbol, 'compute_hash');
-      assert.equal(rsSymbols[0]?.source, 'heuristic');
+      assert.equal(rsSymbols[0]?.source, 'tree-sitter');
     } finally {
       fs.rmSync(repoDir, { recursive: true, force: true });
     }

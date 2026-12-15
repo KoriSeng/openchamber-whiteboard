@@ -41,7 +41,7 @@ jobs:
         run: npm run build
 
       - name: Verify committed bundles match source
-        run: git diff --exit-code panel/ page/ service/ plugin/
+        run: git diff --exit-code page/ service/ plugin/
 
       - name: Validate OpenChamber manifest and bundle checks
         run: npm run check

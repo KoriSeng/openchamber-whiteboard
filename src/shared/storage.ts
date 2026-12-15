@@ -2,7 +2,11 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import type { WhiteboardReview, WhiteboardReviewSummary } from './schema.ts';
+import type {
+  WhiteboardProjectSummary,
+  WhiteboardReview,
+  WhiteboardReviewSummary,
+} from './schema.ts';
 
 const REVIEW_ID_PATTERN = /^[a-zA-Z0-9_-]{1,80}$/;
 
@@ -116,4 +120,79 @@ export function listReviews(projectDir: string): WhiteboardReviewSummary[] {
 
   summaries.sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt));
   return summaries;
+}
+
+/** Scans the Whiteboard store root and lists all projects with saved reviews sorted newest-updated first. */
+export function listProjects(): WhiteboardProjectSummary[] {
+  const storeRoot = getStoreRoot();
+  let subdirs: fs.Dirent[];
+  try {
+    subdirs = fs.readdirSync(storeRoot, { withFileTypes: true });
+  } catch (error) {
+    const code = (error as NodeJS.ErrnoException | null)?.code;
+    if (code === 'ENOENT') return [];
+    throw error;
+  }
+
+  const byProject = new Map<string, { reviewCount: number; latestUpdatedAt: string }>();
+
+  for (const dirent of subdirs) {
+    if (!dirent.isDirectory()) continue;
+    const projectStoreDir = path.join(storeRoot, dirent.name);
+    let files: string[];
+    try {
+      files = fs.readdirSync(projectStoreDir);
+    } catch {
+      continue;
+    }
+
+    for (const fileName of files) {
+      if (!fileName.endsWith('.json')) continue;
+      const reviewId = fileName.slice(0, -5);
+      if (!isValidReviewId(reviewId)) continue;
+      try {
+        const raw = fs.readFileSync(path.join(projectStoreDir, fileName), 'utf8');
+        const parsed = JSON.parse(raw) as WhiteboardReview;
+        if (!parsed || typeof parsed.id !== 'string' || typeof parsed.projectDir !== 'string') {
+          continue;
+        }
+        const projectDir = path.resolve(parsed.projectDir);
+        const updatedAt = typeof parsed.updatedAt === 'string' ? parsed.updatedAt : parsed.createdAt ?? '';
+        const existing = byProject.get(projectDir);
+        if (!existing) {
+          byProject.set(projectDir, { reviewCount: 1, latestUpdatedAt: updatedAt });
+        } else {
+          existing.reviewCount += 1;
+          if (Date.parse(updatedAt) > Date.parse(existing.latestUpdatedAt)) {
+            existing.latestUpdatedAt = updatedAt;
+          }
+        }
+      } catch {
+        // Ignore malformed files
+      }
+    }
+  }
+
+  const baseCounts = new Map<string, number>();
+  for (const projectDir of byProject.keys()) {
+    const base = path.basename(projectDir) || projectDir;
+    baseCounts.set(base, (baseCounts.get(base) ?? 0) + 1);
+  }
+
+  const projects: WhiteboardProjectSummary[] = [];
+  for (const [projectDir, info] of byProject.entries()) {
+    const base = path.basename(projectDir) || projectDir;
+    const parent = path.basename(path.dirname(projectDir));
+    const disambiguated =
+      (baseCounts.get(base) ?? 0) > 1 && parent ? `${parent}/${base}` : base;
+    projects.push({
+      projectDir,
+      name: disambiguated,
+      reviewCount: info.reviewCount,
+      latestUpdatedAt: info.latestUpdatedAt,
+    });
+  }
+
+  projects.sort((a, b) => Date.parse(b.latestUpdatedAt) - Date.parse(a.latestUpdatedAt));
+  return projects;
 }

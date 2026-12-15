@@ -27,6 +27,11 @@ interface DiffDrawerProps {
   onMarkAllVerified?: () => void;
   onClearVerified?: () => void;
   onAskAboutFile?: (filePath: string) => void;
+  searchQuery?: string;
+  onSearchQueryChange?: (query: string) => void;
+  searchInputRef?: React.RefObject<HTMLInputElement | null>;
+  highlightedFilePath?: string | null;
+  onHighlightFile?: (filePath: string | null) => void;
 }
 
 const CATEGORY_COLORS: Record<HunkCategory, string> = {
@@ -84,6 +89,11 @@ export function DiffDrawer({
   onMarkAllVerified,
   onClearVerified,
   onAskAboutFile,
+  searchQuery = '',
+  onSearchQueryChange,
+  searchInputRef,
+  highlightedFilePath = null,
+  onHighlightFile,
 }: DiffDrawerProps) {
   const [filter, setFilter] = useState<DiffFilter>('all');
   const [activeLensId, setActiveLensId] = useState<string>('all');
@@ -196,14 +206,24 @@ export function DiffDrawer({
     return { all: lensFilteredFiles.length, logic, unexplained, test, docs, other };
   }, [lensFilteredFiles, unexplainedSet]);
 
+  const normalizedQuery = searchQuery.trim().toLowerCase();
+
   const visibleFiles = useMemo(() => {
-    if (filter === 'unexplained') {
-      return lensFilteredFiles.filter((file) =>
-        unexplainedSet.has(normalizeRelPath(file.filePath)),
-      );
-    }
-    return lensFilteredFiles.filter((file) => matchesFilter(file, filter));
-  }, [lensFilteredFiles, filter, unexplainedSet]);
+    const byCategory =
+      filter === 'unexplained'
+        ? lensFilteredFiles.filter((file) =>
+            unexplainedSet.has(normalizeRelPath(file.filePath)),
+          )
+        : lensFilteredFiles.filter((file) => matchesFilter(file, filter));
+    if (!normalizedQuery) return byCategory;
+    return byCategory.filter((file) => {
+      if (file.filePath.toLowerCase().includes(normalizedQuery)) return true;
+      if ((file.hunkSymbols ?? []).some((s) => s.symbol.toLowerCase().includes(normalizedQuery))) {
+        return true;
+      }
+      return file.overrides.some((o) => o.symbol.toLowerCase().includes(normalizedQuery));
+    });
+  }, [lensFilteredFiles, filter, unexplainedSet, normalizedQuery]);
 
   const filterPills: Array<{ id: DiffFilter; label: string; count: number; warn?: boolean }> = [
     { id: 'all', label: 'All', count: counts.all },
@@ -419,6 +439,27 @@ export function DiffDrawer({
             </button>
           );
         })}
+        {onSearchQueryChange && (
+          <input
+            ref={searchInputRef}
+            type="search"
+            value={searchQuery}
+            onChange={(e) => onSearchQueryChange(e.target.value)}
+            placeholder="Filter file or symbol (/)"
+            style={{
+              marginLeft: 'auto',
+              minWidth: '140px',
+              flex: '1 1 150px',
+              maxWidth: '220px',
+              padding: '3px 8px',
+              borderRadius: 'var(--oc-radius, 6px)',
+              border: '1px solid var(--oc-border, #2b303a)',
+              background: 'var(--oc-elevated, #1a1d24)',
+              color: 'var(--oc-fg, #e6e8ec)',
+              fontSize: '11px',
+            }}
+          />
+        )}
       </div>
 
       {diffLoading && (
@@ -531,6 +572,38 @@ export function DiffDrawer({
                   </span>
                 </div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '7px', flexShrink: 0, fontSize: '11px' }}>
+                  {onHighlightFile && (
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        const isCurrentlyHighlighted =
+                          highlightedFilePath && normalizeRelPath(highlightedFilePath) === normPath;
+                        onHighlightFile(isCurrentlyHighlighted ? null : normPath);
+                      }}
+                      style={{
+                        padding: '1px 6px',
+                        borderRadius: '4px',
+                        border:
+                          highlightedFilePath && normalizeRelPath(highlightedFilePath) === normPath
+                            ? '1px solid var(--oc-info-text, #38bdf8)'
+                            : '1px solid var(--oc-border, #2b303a)',
+                        background:
+                          highlightedFilePath && normalizeRelPath(highlightedFilePath) === normPath
+                            ? 'rgba(56, 189, 248, 0.16)'
+                            : 'transparent',
+                        color:
+                          highlightedFilePath && normalizeRelPath(highlightedFilePath) === normPath
+                            ? 'var(--oc-info-text, #38bdf8)'
+                            : 'var(--oc-muted, #9aa3b2)',
+                        fontSize: '10px',
+                        cursor: 'pointer',
+                      }}
+                      title="Highlight diagram nodes and edges referencing this file"
+                    >
+                      Canvas
+                    </button>
+                  )}
                   {isUnexplained && (
                     <span
                       style={{

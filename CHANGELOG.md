@@ -5,6 +5,15 @@ All notable changes to `openchamber-whiteboard` are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.6.0] - 2026-12-15
+
+### Added
+- **Direct-Render Rail Panel & Multi-Project Page Switcher:** Unified `contributes.panel` and `contributes.page` onto the responsive canvas bundle so clicking any review in the sidebar opens its interactive diagram immediately in place without requiring an extra page switch. Added `GET /projects` (`listProjects()`) and a header project selector on the top-level **Whiteboard Review** page while keeping the session-scoped right rail strictly pinned to the active workspace.
+- **Swimlane Sequence View (`SequenceCanvas`):** True vertical-lifeline sequence renderer with **Swimlane | Graph** toggle for `sequence` diagrams, sticky participants, self-call loops, and zero-overlap horizontal step rows with Walkthrough controls.
+- **Callouts & Risk Cards:** Added `whiteboard_add_callout` (`info` / `warning` / `breaking` / `security`) and collapsible `CalloutsBanner` with clickable code anchors.
+- **Reverse Lookup & Keyboard Ergonomics:** Added `Canvas` highlight toggles in `DiffDrawer` to light up referencing nodes/edges on the canvas, symbol/file quick filter, and `/` + `Escape` keyboard shortcuts.
+- **Language-Neutral AST & `.gitattributes`:** Added Tree-sitter Rust & Java WASMs alongside TS/TSX/JS/Python/Go, expanded linear-time heuristics for C#, Kotlin, Swift, Ruby, and other languages, and added `.gitattributes` `linguist-generated` / `linguist-vendored` classification support.
+
 ## [0.5.0] - 2026-12-15
 
 ### Added

@@ -552,6 +552,77 @@ var whiteboardPlugin = {
         }
       });
       tools.add({
+        name: "whiteboard_add_callout",
+        description: "Add a severity-coded risk, breaking-change, security, or invariant callout anchored to code.",
+        options: { codemode: false },
+        input: {
+          type: "object",
+          properties: {
+            reviewId: { type: "string", description: "Review ID returned by whiteboard_create_review" },
+            severity: { type: "string", enum: ["info", "warning", "breaking", "security"] },
+            title: { type: "string", description: "Short callout headline" },
+            body: { type: "string", description: "Explanation of the risk, invariant, or breaking behavior" },
+            anchor: CODE_ANCHOR_SCHEMA,
+            projectDir: { type: "string", description: "Optional absolute project directory override" }
+          },
+          required: ["reviewId", "severity", "title", "body"],
+          additionalProperties: false
+        },
+        async execute(args, execCtx) {
+          const reviewId = typeof args.reviewId === "string" ? args.reviewId.trim() : "";
+          const severity = args.severity;
+          const title = typeof args.title === "string" ? args.title.trim() : "";
+          const body = typeof args.body === "string" ? args.body.trim() : "";
+          if (!reviewId || !title || !body) {
+            return jsonResult({ error: "reviewId, title, and body are required." });
+          }
+          if (!["info", "warning", "breaking", "security"].includes(severity)) {
+            return jsonResult({ error: `Invalid callout severity "${String(severity)}".` });
+          }
+          let anchor;
+          if (args.anchor && typeof args.anchor === "object") {
+            const rawAnchor = args.anchor;
+            const filePath = typeof rawAnchor.filePath === "string" ? normalizeRelPath(rawAnchor.filePath) : "";
+            const startLine = Number(rawAnchor.startLine);
+            if (!filePath || !Number.isInteger(startLine) || startLine < 1) {
+              return jsonResult({
+                error: "When provided, anchor requires filePath and a positive integer startLine."
+              });
+            }
+            anchor = {
+              filePath,
+              startLine,
+              ...Number.isInteger(rawAnchor.endLine) && rawAnchor.endLine >= startLine ? { endLine: rawAnchor.endLine } : {},
+              ...typeof rawAnchor.symbol === "string" && rawAnchor.symbol.trim() ? { symbol: rawAnchor.symbol.trim() } : {}
+            };
+          }
+          const projectDir = resolveProjectDir(args.projectDir, execCtx, ctx);
+          const review = readReview(projectDir, reviewId);
+          if (!review) {
+            return jsonResult({ error: `Review "${reviewId}" not found for project "${projectDir}".` });
+          }
+          const calloutId = generateId("cal");
+          const entry = {
+            id: calloutId,
+            severity,
+            title,
+            body,
+            ...anchor ? { anchor } : {}
+          };
+          if (!Array.isArray(review.callouts)) {
+            review.callouts = [];
+          }
+          review.callouts.push(entry);
+          review.updatedAt = (/* @__PURE__ */ new Date()).toISOString();
+          writeReview(review);
+          return jsonResult({
+            reviewId,
+            calloutId,
+            totalCallouts: review.callouts.length
+          });
+        }
+      });
+      tools.add({
         name: "whiteboard_list_reviews",
         description: "List Whiteboard reviews saved for the current project directory.",
         options: { codemode: false },
