@@ -1,4 +1,4 @@
-import ELK from 'elkjs/lib/elk.bundled.js';
+import ELK, { type ElkExtendedEdge, type ElkNode } from 'elkjs/lib/elk.bundled.js';
 import { MarkerType, type Edge, type Node } from '@xyflow/react';
 import type { DiagramEdge, DiagramNode, DiagramSpec } from '../shared/schema.ts';
 
@@ -165,7 +165,7 @@ export async function layoutDiagram(
 
   const betweenLayers = isVertical ? preset.betweenLayersDown : preset.betweenLayersRight;
 
-  const graph = {
+  const graph: ElkNode = {
     id: spec.id,
     layoutOptions: {
       'elk.algorithm': 'layered',
@@ -195,7 +195,7 @@ export async function layoutDiagram(
     });
   }
 
-  const laidOutEdgesById = new Map<string, NonNullable<typeof laidOut.edges>[number]>();
+  const laidOutEdgesById = new Map<string, ElkExtendedEdge>();
   for (const laidEdge of laidOut.edges ?? []) {
     laidOutEdgesById.set(laidEdge.id, laidEdge);
   }

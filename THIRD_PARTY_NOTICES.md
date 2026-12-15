@@ -25,7 +25,7 @@ This repository ships pre-bundled runtime artifacts (`panel/main.js`, `page/main
 | `d3-timer` | `3.0.2` | ISC | https://github.com/d3/d3-timer |
 | `d3-transition` | `3.0.2` | ISC | https://github.com/d3/d3-transition |
 | `d3-zoom` | `3.0.1` | ISC | https://github.com/d3/d3-zoom |
-| `elkjs` | `0.9.3` | EPL-2.0 | https://github.com/kieler/elkjs |
+| `elkjs` | `0.12.2` | EPL-2.0 OR GPL-3.0-or-later | https://github.com/kieler/elkjs |
 | `react` | `19.3.1` | MIT | https://github.com/react/react |
 | `react-compiler-runtime` | `1.0.0` | MIT | https://github.com/facebook/react |
 | `react-dom` | `19.3.1` | MIT | https://github.com/react/react |
@@ -358,7 +358,7 @@ TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF
 THIS SOFTWARE.
 ```
 
-### elkjs (0.9.3) — EPL-2.0
+### elkjs (0.12.2) — EPL-2.0 OR GPL-3.0-or-later
 
 Source: https://github.com/kieler/elkjs
 
@@ -615,8 +615,7 @@ No third-party beneficiary rights are created under this Agreement.
 
 “This Source Code may also be made available under the following
 Secondary Licenses when the conditions for such availability set forth
-in the Eclipse Public License, v. 2.0 are satisfied: {name license(s),
-version(s), and exceptions or additional permissions here}.”
+in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License v3.0 or later”
 
 > Simply including a copy of this Agreement, including this Exhibit A is
 > not sufficient to license the Source Code under Secondary Licenses.
