@@ -132,12 +132,65 @@ describe('v0.4 explain mode & layout sizing', () => {
     for (const node of result.nodes) {
       assert.equal(node.width, NODE_WIDTH);
       assert.equal(typeof node.height, 'number');
-      assert.ok((node.height ?? 0) >= 138);
+      assert.ok((node.height ?? 0) >= 134);
       assert.equal(node.initialWidth, NODE_WIDTH);
       assert.equal(node.initialHeight, node.height);
     }
     assert.equal(result.edges[0]?.type, 'whiteboardEdge');
     assert.equal(result.edges[0]?.data?.labelText, '1. preferredEffectiveDate (UTC)');
+    assert.ok((result.edges[0]?.data?.elkPoints?.length ?? 0) >= 2);
+  });
+
+  it('separates parallel edge labels via ELK geometry and makes compact narrower than wide', async () => {
+    const spec = {
+      id: 'diag_parallel',
+      title: 'Parallel + back edge',
+      type: 'sequence',
+      nodes: [
+        { id: 'wizard', label: 'Add Person Wizard', kind: 'component', summary: 'Wizard UI' },
+        { id: 'api', label: 'CreateEntitlementAsync', kind: 'function', summary: 'Endpoint' },
+        { id: 'prov', label: 'ProvisioningRecordCommandService', kind: 'service', summary: 'Staging' },
+      ],
+      edges: [
+        { id: 'e3', source: 'wizard', target: 'api', label: 'POST /entitlements', order: 3 },
+        {
+          id: 'e4',
+          source: 'api',
+          target: 'prov',
+          label: 'P1: ValidateAsync (GitHub) / identity + AlreadyFunded checks',
+          order: 4,
+        },
+        { id: 'e5', source: 'api', target: 'prov', label: 'P2: StageProvisioning (no save)', order: 5 },
+        { id: 'e12', source: 'api', target: 'wizard', label: '201 Created + matrix row', order: 12 },
+      ],
+    };
+
+    const compact = await layoutDiagram(spec, 'compact');
+    const wide = await layoutDiagram(spec, 'wide');
+
+    for (const edge of compact.edges) {
+      assert.ok((edge.data?.elkPoints?.length ?? 0) >= 2, `Expected ELK points on ${edge.id}`);
+      assert.ok(edge.data?.elkLabel, `Expected ELK label box on ${edge.id}`);
+    }
+
+    const e4Label = compact.edges.find((e) => e.id === 'e4')?.data?.elkLabel;
+    const e5Label = compact.edges.find((e) => e.id === 'e5')?.data?.elkLabel;
+    assert.ok(e4Label && e5Label);
+
+    const separatedVertically =
+      e4Label.y + e4Label.height <= e5Label.y || e5Label.y + e5Label.height <= e4Label.y;
+    const separatedHorizontally =
+      e4Label.x + e4Label.width <= e5Label.x || e5Label.x + e5Label.width <= e4Label.x;
+    assert.ok(
+      separatedVertically || separatedHorizontally,
+      `Expected parallel edge labels e4 and e5 not to overlap: e4=${JSON.stringify(e4Label)} e5=${JSON.stringify(e5Label)}`,
+    );
+
+    const maxX = (nodes) => Math.max(...nodes.map((n) => n.position.x + (n.width ?? 0)));
+    assert.ok(
+      maxX(compact.nodes) < maxX(wide.nodes),
+      `Expected compact width (${maxX(compact.nodes)}) < wide width (${maxX(wide.nodes)})`,
+    );
   });
 });
 

@@ -25,6 +25,7 @@ import { DecisionLog } from './DecisionLog.tsx';
 import { DiagramCanvas, type SelectionTarget } from './DiagramCanvas.tsx';
 import { DiffDrawer } from './DiffDrawer.tsx';
 import { FlowWalkthrough } from './FlowWalkthrough.tsx';
+import type { LayoutDensity } from './layout.ts';
 
 type DrawerTab = 'flow' | 'diff' | 'decisions';
 
@@ -53,6 +54,7 @@ function PageApp({ host }: { host: HostClient }) {
   const [snippetError, setSnippetError] = useState<string | null>(null);
   const [explainOpen, setExplainOpen] = useState(false);
   const [flowTopic, setFlowTopic] = useState('');
+  const [layoutDensity, setLayoutDensity] = useState<LayoutDensity>('compact');
 
   const dirRef = useRef<string | null>(null);
   const activeReviewIdRef = useRef<string | null>(null);
@@ -138,6 +140,15 @@ function PageApp({ host }: { host: HostClient }) {
   );
 
   useEffect(() => {
+    void host.storage
+      .get('layoutDensity')
+      .then((val) => {
+        if (val === 'compact' || val === 'wide') {
+          setLayoutDensity(val);
+        }
+      })
+      .catch(() => {});
+
     const unsubReady = host.onReady((ctx) => {
       applyHostReady(ctx, document.documentElement);
       if (ctx.directory !== dirRef.current) {
@@ -302,6 +313,11 @@ function PageApp({ host }: { host: HostClient }) {
       kind: 'info',
       message: 'Inserted branch review prompt into chat composer.',
     });
+  };
+
+  const handleSetDensity = (next: LayoutDensity) => {
+    setLayoutDensity(next);
+    void host.storage.set('layoutDensity', next).catch(() => {});
   };
 
   const handleAskExplainFlow = async (e?: React.FormEvent) => {
@@ -572,6 +588,43 @@ function PageApp({ host }: { host: HostClient }) {
             </div>
 
             <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexShrink: 0 }}>
+              <div
+                style={{
+                  display: 'inline-flex',
+                  borderRadius: 'var(--oc-radius, 6px)',
+                  border: '1px solid var(--oc-border, #2b303a)',
+                  overflow: 'hidden',
+                }}
+                title="Switch diagram spacing density"
+              >
+                {(['compact', 'wide'] as const).map((mode) => {
+                  const active = layoutDensity === mode;
+                  return (
+                    <button
+                      key={mode}
+                      type="button"
+                      onClick={() => handleSetDensity(mode)}
+                      style={{
+                        padding: '4px 8px',
+                        border: 'none',
+                        background: active
+                          ? 'var(--oc-selection, rgba(59,130,246,0.22))'
+                          : 'transparent',
+                        color: active
+                          ? 'var(--oc-primary-text, #60a5fa)'
+                          : 'var(--oc-muted, #9aa3b2)',
+                        cursor: 'pointer',
+                        fontSize: '11px',
+                        fontWeight: active ? 600 : 400,
+                        textTransform: 'capitalize',
+                      }}
+                    >
+                      {mode}
+                    </button>
+                  );
+                })}
+              </div>
+
               <button
                 type="button"
                 onClick={() => {
@@ -802,6 +855,7 @@ function PageApp({ host }: { host: HostClient }) {
             >
               <DiagramCanvas
                 diagram={activeDiagram}
+                density={layoutDensity}
                 selectedId={selectedTargetId}
                 onSelectTarget={(target) => void handleSelectTarget(target)}
                 onChallengeNode={handleChallengeNode}

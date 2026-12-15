@@ -27,7 +27,8 @@ import type {
 } from '../shared/schema.ts';
 import {
   layoutDiagram,
-  NODE_WIDTH,
+  type LayoutDensity,
+  type Point,
   type WhiteboardEdgeData,
   type WhiteboardNodeData,
 } from './layout.ts';
@@ -41,6 +42,7 @@ export interface SelectionTarget {
 
 interface DiagramCanvasProps {
   diagram: DiagramSpec | null;
+  density?: LayoutDensity;
   selectedId: string | null;
   onSelectTarget: (target: SelectionTarget) => void;
   onChallengeNode?: (node: DiagramNode) => void;
@@ -51,12 +53,14 @@ interface CanvasCallbacks {
   onSelectTarget: (target: SelectionTarget) => void;
   selectedId: string | null;
   activeStepEdgeId: string | null;
+  draggedNodeIds: Set<string>;
 }
 
 const CanvasCallbacksContext = createContext<CanvasCallbacks>({
   onSelectTarget: () => {},
   selectedId: null,
   activeStepEdgeId: null,
+  draggedNodeIds: new Set(),
 });
 
 const KIND_META: Record<NodeKind, { label: string; color: string; bg: string }> = {
@@ -78,20 +82,84 @@ const STATUS_COLORS: Record<ChangeStatus, string> = {
 function formatAnchorPath(anchor: CodeAnchor): string {
   const normalized = anchor.filePath.replace(/\\/g, '/').replace(/^\.\//, '');
   const full = `${normalized}:${anchor.startLine}`;
-  if (full.length <= 34) return full;
+  if (full.length <= 32) return full;
 
   const parts = normalized.split('/');
   if (parts.length >= 2) {
     const tail = `${parts[parts.length - 2]}/${parts[parts.length - 1]}:${anchor.startLine}`;
-    if (tail.length <= 34) return `…/${tail}`;
+    if (tail.length <= 32) return `…/${tail}`;
   }
   const file = parts[parts.length - 1] ?? normalized;
   const shortFile = `${file}:${anchor.startLine}`;
-  return shortFile.length <= 34 ? `…/${shortFile}` : `…${shortFile.slice(-33)}`;
+  return shortFile.length <= 32 ? `…/${shortFile}` : `…${shortFile.slice(-31)}`;
+}
+
+function buildRoundedPolylinePath(rawPoints: Point[], radius = 10): string {
+  const points: Point[] = [];
+  for (const pt of rawPoints) {
+    const prev = points[points.length - 1];
+    if (!prev || Math.hypot(pt.x - prev.x, pt.y - prev.y) > 0.5) {
+      points.push(pt);
+    }
+  }
+  if (points.length === 0) return '';
+  if (points.length === 1) return `M ${points[0]!.x} ${points[0]!.y}`;
+  if (points.length === 2) {
+    return `M ${points[0]!.x} ${points[0]!.y} L ${points[1]!.x} ${points[1]!.y}`;
+  }
+
+  let d = `M ${points[0]!.x} ${points[0]!.y}`;
+  for (let i = 1; i < points.length - 1; i++) {
+    const prev = points[i - 1]!;
+    const curr = points[i]!;
+    const next = points[i + 1]!;
+    const d1 = Math.hypot(curr.x - prev.x, curr.y - prev.y);
+    const d2 = Math.hypot(next.x - curr.x, next.y - curr.y);
+    const r = Math.min(radius, d1 / 2, d2 / 2);
+
+    if (r < 0.5) {
+      d += ` L ${curr.x} ${curr.y}`;
+      continue;
+    }
+
+    const ax = curr.x - ((curr.x - prev.x) / d1) * r;
+    const ay = curr.y - ((curr.y - prev.y) / d1) * r;
+    const bx = curr.x + ((next.x - curr.x) / d2) * r;
+    const by = curr.y + ((next.y - curr.y) / d2) * r;
+    d += ` L ${ax} ${ay} Q ${curr.x} ${curr.y} ${bx} ${by}`;
+  }
+
+  const last = points[points.length - 1]!;
+  d += ` L ${last.x} ${last.y}`;
+  return d;
+}
+
+function buildCurvedParallelPath(
+  sourceX: number,
+  sourceY: number,
+  targetX: number,
+  targetY: number,
+  parallelIndex: number,
+  parallelCount: number,
+): { path: string; labelX: number; labelY: number } {
+  const offset = (parallelIndex - (parallelCount - 1) / 2) * 44;
+  const dx = targetX - sourceX;
+  const dy = targetY - sourceY;
+  const len = Math.max(1, Math.hypot(dx, dy));
+  const nx = -dy / len;
+  const ny = dx / len;
+  const cx = (sourceX + targetX) / 2 + nx * offset;
+  const cy = (sourceY + targetY) / 2 + ny * offset;
+
+  return {
+    path: `M ${sourceX} ${sourceY} Q ${cx} ${cy} ${targetX} ${targetY}`,
+    labelX: (sourceX + 2 * cx + targetX) / 4,
+    labelY: (sourceY + 2 * cy + targetY) / 4,
+  };
 }
 
 function WhiteboardNodeCard({ data }: NodeProps<Node<WhiteboardNodeData>>) {
-  const { node, selected, estimatedHeight } = data;
+  const { node, selected, estimatedHeight, width } = data;
   const { onChallengeNode } = useContext(CanvasCallbacksContext);
   const status: ChangeStatus = node.changeStatus ?? 'unchanged';
   const borderColor = selected ? 'var(--oc-primary, #3b82f6)' : STATUS_COLORS[status];
@@ -104,7 +172,7 @@ function WhiteboardNodeCard({ data }: NodeProps<Node<WhiteboardNodeData>>) {
   return (
     <div
       style={{
-        width: `${NODE_WIDTH}px`,
+        width: `${width}px`,
         minHeight: `${estimatedHeight}px`,
         padding: '10px 12px',
         borderRadius: 'var(--oc-radius, 8px)',
@@ -153,7 +221,8 @@ function WhiteboardNodeCard({ data }: NodeProps<Node<WhiteboardNodeData>>) {
           fontWeight: 600,
           fontSize: '13px',
           lineHeight: 1.3,
-          wordBreak: 'break-word',
+          wordBreak: 'normal',
+          overflowWrap: 'break-word',
         }}
       >
         {node.label}
@@ -164,7 +233,8 @@ function WhiteboardNodeCard({ data }: NodeProps<Node<WhiteboardNodeData>>) {
           fontSize: '11.5px',
           lineHeight: 1.4,
           color: 'var(--oc-muted, #9aa3b2)',
-          wordBreak: 'break-word',
+          wordBreak: 'normal',
+          overflowWrap: 'break-word',
           display: '-webkit-box',
           WebkitLineClamp: 5,
           WebkitBoxOrient: 'vertical',
@@ -237,6 +307,8 @@ function WhiteboardNodeCard({ data }: NodeProps<Node<WhiteboardNodeData>>) {
 
 function WhiteboardEdgeLine({
   id,
+  source,
+  target,
   sourceX,
   sourceY,
   targetX,
@@ -247,16 +319,54 @@ function WhiteboardEdgeLine({
   markerEnd,
   data,
 }: EdgeProps<Edge<WhiteboardEdgeData>>) {
-  const { onSelectTarget, selectedId, activeStepEdgeId } = useContext(CanvasCallbacksContext);
-  const [edgePath, labelX, labelY] = getSmoothStepPath({
-    sourceX,
-    sourceY,
-    targetX,
-    targetY,
-    sourcePosition,
-    targetPosition,
-    borderRadius: 12,
-  });
+  const { onSelectTarget, selectedId, activeStepEdgeId, draggedNodeIds } =
+    useContext(CanvasCallbacksContext);
+
+  const endpointDragged = draggedNodeIds.has(source) || draggedNodeIds.has(target);
+  const elkPoints = data?.elkPoints ?? [];
+  const elkLabel = data?.elkLabel;
+  const labelMaxWidth = data?.labelMaxWidth ?? 184;
+
+  let edgePath: string;
+  let labelX: number;
+  let labelY: number;
+
+  if (!endpointDragged && elkPoints.length >= 2) {
+    edgePath = buildRoundedPolylinePath(elkPoints, 10);
+    if (elkLabel) {
+      labelX = elkLabel.x + elkLabel.width / 2;
+      labelY = elkLabel.y + elkLabel.height / 2;
+    } else {
+      const mid = elkPoints[Math.floor(elkPoints.length / 2)]!;
+      labelX = mid.x;
+      labelY = mid.y;
+    }
+  } else if ((data?.parallelCount ?? 1) > 1) {
+    const curved = buildCurvedParallelPath(
+      sourceX,
+      sourceY,
+      targetX,
+      targetY,
+      data?.parallelIndex ?? 0,
+      data?.parallelCount ?? 1,
+    );
+    edgePath = curved.path;
+    labelX = curved.labelX;
+    labelY = curved.labelY;
+  } else {
+    const [smoothPath, sx, sy] = getSmoothStepPath({
+      sourceX,
+      sourceY,
+      targetX,
+      targetY,
+      sourcePosition,
+      targetPosition,
+      borderRadius: 12,
+    });
+    edgePath = smoothPath;
+    labelX = sx;
+    labelY = sy;
+  }
 
   const edgeItem = data?.edge;
   const labelText = data?.labelText;
@@ -295,9 +405,10 @@ function WhiteboardEdgeLine({
             style={{
               position: 'absolute',
               transform: `translate(-50%, -50%) translate(${labelX}px, ${labelY}px)`,
-              maxWidth: '170px',
+              maxWidth: `${labelMaxWidth}px`,
               whiteSpace: 'normal',
-              wordBreak: 'break-word',
+              wordBreak: 'normal',
+              overflowWrap: 'break-word',
               textAlign: 'center',
               padding: '3px 7px',
               borderRadius: '5px',
@@ -312,7 +423,7 @@ function WhiteboardEdgeLine({
                 : 'var(--oc-fg, #e6e8ec)',
               fontSize: '11px',
               fontWeight: isHighlighted ? 600 : 500,
-              lineHeight: 1.25,
+              lineHeight: 1.3,
               boxShadow: '0 2px 6px rgba(0, 0, 0, 0.35)',
               zIndex: isHighlighted ? 15 : 10,
               pointerEvents: 'all',
@@ -346,7 +457,7 @@ function ViewportController({
   useEffect(() => {
     if (layoutVersion === 0) return;
     const raf = requestAnimationFrame(() => {
-      void fitView({ padding: 0.16, maxZoom: 1.05, duration: 220 });
+      void fitView({ padding: 0.14, maxZoom: 1.05, duration: 220 });
     });
     return () => cancelAnimationFrame(raf);
   }, [diagramId, layoutVersion, fitView]);
@@ -377,6 +488,7 @@ const EDGE_TYPES = {
 
 export function DiagramCanvas({
   diagram,
+  density = 'compact',
   selectedId,
   onSelectTarget,
   onChallengeNode,
@@ -387,6 +499,7 @@ export function DiagramCanvas({
   const [layoutError, setLayoutError] = useState<string | null>(null);
   const [stepIndex, setStepIndex] = useState<number | null>(null);
   const [focusNodeIds, setFocusNodeIds] = useState<string[] | null>(null);
+  const [draggedNodeIds, setDraggedNodeIds] = useState<Set<string>>(() => new Set());
 
   useEffect(() => {
     setStepIndex(null);
@@ -398,14 +511,16 @@ export function DiagramCanvas({
     if (!diagram) {
       setNodes([]);
       setEdges([]);
+      setDraggedNodeIds(new Set());
       setLayoutError(null);
       return;
     }
 
     setLayoutError(null);
-    void layoutDiagram(diagram)
+    void layoutDiagram(diagram, density)
       .then((result) => {
         if (!cancelled) {
+          setDraggedNodeIds(new Set());
           setNodes(result.nodes);
           setEdges(result.edges);
           setLayoutVersion((v) => v + 1);
@@ -420,7 +535,7 @@ export function DiagramCanvas({
     return () => {
       cancelled = true;
     };
-  }, [diagram, setNodes, setEdges]);
+  }, [diagram, density, setNodes, setEdges]);
 
   const orderedSteps = useMemo<DiagramEdge[]>(() => {
     if (!diagram) return [];
@@ -478,8 +593,9 @@ export function DiagramCanvas({
       onSelectTarget,
       selectedId,
       activeStepEdgeId: activeStepEdge?.id ?? null,
+      draggedNodeIds,
     }),
-    [onChallengeNode, onSelectTarget, selectedId, activeStepEdge],
+    [onChallengeNode, onSelectTarget, selectedId, activeStepEdge, draggedNodeIds],
   );
 
   if (!diagram) {
@@ -516,10 +632,18 @@ export function DiagramCanvas({
           edges={edges}
           onNodesChange={onNodesChange}
           onEdgesChange={onEdgesChange}
+          onNodeDragStart={(_ev, rfNode) => {
+            setDraggedNodeIds((prev) => {
+              if (prev.has(rfNode.id)) return prev;
+              const next = new Set(prev);
+              next.add(rfNode.id);
+              return next;
+            });
+          }}
           nodeTypes={NODE_TYPES}
           edgeTypes={EDGE_TYPES}
           fitView
-          fitViewOptions={{ padding: 0.16, maxZoom: 1.05 }}
+          fitViewOptions={{ padding: 0.14, maxZoom: 1.05 }}
           minZoom={0.2}
           maxZoom={2}
           nodesDraggable
