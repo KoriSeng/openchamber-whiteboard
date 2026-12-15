@@ -1,35 +1,88 @@
+<div align="center">
+
 # openchamber-whiteboard
 
-Native [OpenChamber](https://openchamber.dev) extension (`@openchamber/sdk`) providing a read-only visual review canvas, code-anchored architecture/sequence/ER diagrams, `web-tree-sitter` AST-aware semantic diffs, pseudocode folding, and an autonomous decision log for reviewing AI-generated changes inside local or remote Coder workspaces.
+**Code-anchored visual review canvas, data-flow walkthroughs, and Tree-sitter semantic diffs — natively inside OpenChamber.**
 
-Inspired by [`devdotfast/whiteboard`](https://github.com/devdotfast/whiteboard) and built for [`openchamber/openchamber`](https://github.com/openchamber/openchamber).
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
+[![Version](https://img.shields.io/badge/version-0.4.1-green.svg)](./package.json)
+[![OpenChamber](https://img.shields.io/badge/OpenChamber-%3E%3D%202.7.0-3b82f6.svg)](https://openchamber.dev)
+[![OpenCode](https://img.shields.io/badge/OpenCode-%3E%3D%202.2.0-8b5cf6.svg)](https://opencode.ai)
 
-## Core Principles
+<p>
+  <img src="./docs/demo.gif" alt="openchamber-whiteboard interactive walkthrough demo" width="100%" />
+</p>
 
-- **Read-Only Claim Verification:** Every diagram node, edge, and decision entry carries `CodeAnchor`s (`filePath`, `startLine`, `endLine`, `symbol`) so reviewers can click any element to inspect the real code diff and line-numbered source snippet.
-- **Coder-Safe Proxy Architecture:** The UI never fetches loopback `127.0.0.1` URLs directly. All UI ↔ service requests route through OpenChamber's authenticated `host.serviceRequest` proxy.
-- **Zero-Config Agent Integration:** Bundles a native `contributes.opencodePlugin` (`plugin/index.js`) with zero external runtime dependencies, exposing `whiteboard_create_review`, `whiteboard_add_diagram`, `whiteboard_annotate_diff`, `whiteboard_add_decision`, and `whiteboard_list_reviews`.
-- **Pre-Bundled Delivery:** Committed bundles (`panel/main.js`, `page/main.js`, `page/main.css`, `service/main.js`, `service/wasm/*.wasm`, `plugin/index.js`) load directly without runtime compilation.
+[Static screenshot](./docs/hero.png) · [Technical Design Doc](./OPENCHAMBER_WHITEBOARD_TDD.md) · [Report Issue](https://github.com/KoriSeng/openchamber-whiteboard/issues)
+
+</div>
+
+---
+
+## Why `openchamber-whiteboard`?
+
+Reviewing large AI-generated changes or unfamiliar modules inside remote **Coder workspaces** shouldn't require reverse SSH tunnels or trusting walls of prose. `openchamber-whiteboard` brings the visual verification workflow of [`devdotfast/whiteboard`](https://github.com/devdotfast/whiteboard) natively into [`openchamber/openchamber`](https://github.com/openchamber/openchamber):
+
+- **Verify Claims Against Real Code:** Every node, edge, and decision carries a `CodeAnchor` (`filePath`, `startLine`, `endLine`, `symbol`). Click any element to jump straight to its Git diff and line-numbered source snippet.
+- **Zero Direct Loopback URLs (Coder-Safe):** All UI ↔ service calls route through OpenChamber's authenticated `host.serviceRequest` proxy—works out of the box behind Coder HTTPS web proxies.
+- **Zero-Config OpenCode Plugin:** Installing one extension automatically registers all five `whiteboard_*` agent tools via `contributes.opencodePlugin` (zero external runtime npm dependencies).
+- **Pre-Bundled Delivery:** Committed bundles (`panel/main.js`, `page/main.js`, `page/main.css`, `service/main.js`, `service/wasm/*.wasm`, `plugin/index.js`) load immediately with no runtime compile step.
+
+---
+
+## Key Features
+
+| Feature | What It Does |
+| :--- | :--- |
+| **ELK + React Flow Canvas** | Deterministic auto-layout with true ELK orthogonal routing for parallel & back-edges, plain-English node kind badges (`Component`, `Service`, `Database`, `Actor`, `Function`, `Entity`), **Compact \| Wide** density toggle, MiniMap, and full OpenChamber theme sync. |
+| **Review Branch Diff & Explain Data Flow** | Use **Review Branch** for `<baseRef>...<headRef>` PR/branch reviews, or **Explain Flow…** on any clean branch to watch the agent draw a diagram live via `fs.watch` and step through `1 → 2 → 3` with the **Prev / Next** Walkthrough bar. |
+| **Tree-sitter AST Semantic Diffs** | `web-tree-sitter` WASMs map diff hunks to enclosing symbols (TypeScript, TSX, JavaScript, Python, Go + heuristic fallback). Filter by `All`, `Logic Only`, `Tests`, `Docs`, and fold large functions into **Pseudocode Summaries** with a **Show Raw Diff** toggle. |
+| **Decision Log & Claim Challenge** | Surfaces `agent-autonomous` vs `user-directed` choices, rejected alternatives, and anchor chips. Click **Ask Agent** on any node or **Ask Agent About This** on any decision to push context straight back into the chat composer. |
+
+---
 
 ## Architecture
 
-| Component | Path | Bundle Format | Role |
-| :--- | :--- | :--- | :--- |
-| **OpenCode Plugin** | `plugin/index.js` | Bare ESM (Node built-ins only) | Registers all 5 `whiteboard_*` tools for reviews, diagrams, pseudocode gists, and decisions |
-| **Background Service** | `service/main.js` + `service/wasm/*.wasm` | ESM Node bundle + WASM | Loopback HTTP server (`127.0.0.1`, Bearer auth), safe `execFile` Git diffs, `web-tree-sitter` AST hunk symbol mapping, hunk classification |
-| **Rail Panel** | `panel/main.js` | Browser IIFE | Sidebar review list, session action handler, attachment chip & selection persistence |
-| **Full-Screen Page** | `page/main.js` + `page/main.css` | Browser IIFE + CSS | Resizable split-pane React Flow + ELK.js canvas (wrapped edge labels, dynamic node cards), Diff Drawer (filter pills, pseudocode folding, AST chips), Decision Log, and one-click "Ask Agent About This" |
+```mermaid
+flowchart LR
+  Agent["OpenCode Agent<br/>(whiteboard_* tools)"] --> Plugin["OpenCode Plugin<br/>plugin/index.js"]
+  Plugin --> Store[("Project JSON Store<br/>~/.config/openchamber/whiteboard/<hash>/")]
+  Store <-->|"fs.watch + atomic JSON"| Service["Loopback Service<br/>127.0.0.1 + Bearer Auth<br/>git diff + web-tree-sitter"]
+  Service <-->|"Authenticated Proxy"| Host["OpenChamber Host<br/>(Coder / Desktop / Web)"]
+  Host <-->|"serviceRequest + postMessage"| UI["Sandboxed Guest UI<br/>Rail Panel + Full-Screen Page"]
+```
 
-Reviews are stored per project hash at `~/.config/openchamber/whiteboard/<sha256(projectDir).slice(0,16)>/<reviewId>.json`.
+---
 
-## Installation in OpenChamber
+## Quick Start (Install in OpenChamber)
 
-1. Open OpenChamber (`>= 2.7.0`) and go to **Settings → Extensions → Add**.
-2. Select this repository folder (or install from its Git URL / ZIP).
+1. Open OpenChamber (`>= 2.7.0`) → **Settings → Extensions → Add**.
+2. Install directly from Git URL:
+   ```text
+   https://github.com/KoriSeng/openchamber-whiteboard.git
+   ```
+   *(Or select your local cloned folder.)*
 3. Approve the requested capabilities (`files`, `service`, `opencodePlugin`).
-4. Use **"Explain changes in Whiteboard"** from a session menu or inside the Whiteboard panel/page, select a review, and open **Whiteboard Review** from the Extension pages menu.
+4. In any workspace:
+   - Click **Explain Flow…** (in the **Whiteboard** rail panel or **Whiteboard Review** page) to ask your agent how a subsystem works, or
+   - Click **Review Branch** / **"Explain changes in Whiteboard"** from a session menu to inspect branch changes.
+5. Open **Whiteboard Review** from OpenChamber's **Extension pages** menu to explore the interactive canvas, Walkthrough, Diff Drawer, and Decision Log.
 
-## Development
+---
+
+## Agent Tools (`whiteboard_*`)
+
+| Tool | Purpose |
+| :--- | :--- |
+| `whiteboard_create_review` | Creates a `diff` (`baseRef` → `headRef`) or `explain` (data-flow exploration, no `baseRef` needed) review. |
+| `whiteboard_add_diagram` | Adds an `architecture`, `sequence`, or `er` diagram with validated node/edge IDs, sequence `order`, and `CodeAnchor`s. |
+| `whiteboard_annotate_diff` | Attaches or upserts readable `pseudocode` summaries (`high` / `medium` / `low` importance) per modified symbol. |
+| `whiteboard_add_decision` | Records `agent-autonomous` or `user-directed` decisions with `rationale`, `alternativesConsidered`, and code `anchors`. |
+| `whiteboard_list_reviews` | Lists saved reviews for the active project directory. |
+
+---
+
+## Development & Verification
 
 ```bash
 npm install
@@ -39,13 +92,10 @@ npm run check
 npm test
 ```
 
-## Implemented Milestones
+See [OPENCHAMBER_WHITEBOARD_TDD.md](./OPENCHAMBER_WHITEBOARD_TDD.md) for the full technical design specification.
 
-- **v0.1 (MVP):** End-to-end plugin tools, authenticated loopback Git diff service, rail panel, and split-pane React Flow + ELK.js canvas with click-to-verify code snippets.
-- **v0.2:** Semantic diff pseudocode folding (`whiteboard_annotate_diff` + **"Show Raw Diff"** toggle), category filter pills (`All`, `Logic Only`, `Tests`, `Docs`), and `web-tree-sitter` AST symbol mapping (TypeScript, TSX, JavaScript, Python, Go, plus heuristic fallback).
-- **v0.3:** Autonomous Decision Log (`whiteboard_add_decision` + `DecisionLog` tab with clickable `CodeAnchor` chips) and **"Ask Agent About This"** claim challenge loop via `host.attach` + `host.compose`.
-- **v0.4:** **Explain Data Flow** mode (no Git diff required), live `fs.watch` mid-turn canvas refresh, step-by-step **Prev/Next** flow walkthrough, full plain-English node labels (`Component`, `Service`, `Entity`, etc.), and fixed MiniMap, auto-fit, and themed React Flow controls.
+## Credits & License
 
-## License
-
-MIT — see [LICENSE](./LICENSE).
+- Built for [`openchamber/openchamber`](https://github.com/openchamber/openchamber) (`@openchamber/sdk`)
+- Inspired by [`devdotfast/whiteboard`](https://github.com/devdotfast/whiteboard)
+- Released under the [MIT License](./LICENSE)

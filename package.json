@@ -1,8 +1,29 @@
 {
   "name": "openchamber-whiteboard",
   "version": "0.4.1",
-  "description": "Native OpenChamber extension for code-anchored visual review canvases and classified Git diffs",
+  "description": "Native OpenChamber extension for code-anchored visual reviews, data-flow walkthroughs, Tree-sitter semantic diffs, and autonomous decision logs",
+  "author": "Seng Yi Ping <kori.seng@icloud.com>",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/KoriSeng/openchamber-whiteboard.git"
+  },
+  "homepage": "https://github.com/KoriSeng/openchamber-whiteboard#readme",
+  "bugs": {
+    "url": "https://github.com/KoriSeng/openchamber-whiteboard/issues"
+  },
+  "keywords": [
+    "openchamber",
+    "opencode",
+    "extension",
+    "whiteboard",
+    "code-review",
+    "diagrams",
+    "react-flow",
+    "elkjs",
+    "tree-sitter",
+    "coder"
+  ],
   "type": "module",
   "private": true,
   "scripts": {
