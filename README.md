@@ -99,3 +99,4 @@ See [OPENCHAMBER_WHITEBOARD_TDD.md](./OPENCHAMBER_WHITEBOARD_TDD.md) for the ful
 - Built for [`openchamber/openchamber`](https://github.com/openchamber/openchamber) (`@openchamber/sdk`)
 - Inspired by [`devdotfast/whiteboard`](https://github.com/devdotfast/whiteboard)
 - Released under the [MIT License](./LICENSE)
+- Third-party runtime dependencies bundled into pre-built artifacts (React Flow, ELK.js under EPL-2.0, React, D3 modules, `@openchamber/sdk`, `web-tree-sitter`, and Tree-sitter grammar WASMs) are attributed in [THIRD_PARTY_NOTICES.md](./THIRD_PARTY_NOTICES.md)
