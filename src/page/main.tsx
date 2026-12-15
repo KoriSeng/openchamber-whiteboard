@@ -4,7 +4,12 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client';
 import { connectHost, isGuestAttachItem, type HostClient, type JsonValue } from '@openchamber/sdk';
 import { applyHostReady } from '@openchamber/sdk/ui';
-import { findUnexplainedLogicFiles, normalizeRelPath } from '../shared/coverage.ts';
+import {
+  findUnexplainedLogicFiles,
+  normalizeRelPath,
+  orderStackedReviews,
+} from '../shared/coverage.ts';
+import { exportReviewToMarkdown } from '../shared/exporter.ts';
 import {
   buildDecisionChallengePrompt,
   buildExplainFlowPrompt,
@@ -764,6 +769,64 @@ function PageApp({ host }: { host: HostClient }) {
     [review, explainMode, files],
   );
 
+  const stackedSummaries = useMemo(() => orderStackedReviews(summaries), [summaries]);
+
+  const handleCopyMarkdown = useCallback(async () => {
+    if (!review) return;
+    const md = exportReviewToMarkdown(review, explainMode ? undefined : files);
+    let copied = false;
+    try {
+      await host.writeClipboard(md);
+      copied = true;
+    } catch {
+      // Fallback to browser Clipboard API / textarea when running standalone or under older hosts
+    }
+    if (!copied && typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+      try {
+        await navigator.clipboard.writeText(md);
+        copied = true;
+      } catch {
+        // Fallback below
+      }
+    }
+    if (!copied && typeof document !== 'undefined') {
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = md;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        copied = document.execCommand('copy');
+        document.body.removeChild(ta);
+      } catch {
+        copied = false;
+      }
+    }
+    await host
+      .toast({
+        kind: copied ? 'info' : 'error',
+        message: copied
+          ? 'Copied Markdown + Mermaid review to clipboard.'
+          : 'Could not access clipboard — try Export .md instead.',
+      })
+      .catch(() => {});
+  }, [host, review, files, explainMode]);
+
+  const handleExportMarkdown = useCallback(() => {
+    if (!review || typeof document === 'undefined') return;
+    const md = exportReviewToMarkdown(review, explainMode ? undefined : files);
+    const blob = new Blob([md], { type: 'text/markdown;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `${review.id}.md`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+  }, [review, files, explainMode]);
+
   const renderCanvas = () => {
     if (!activeDiagram) {
       return (
@@ -1040,7 +1103,7 @@ function PageApp({ host }: { host: HostClient }) {
             </div>
           )}
 
-          {summaries.map((item) => {
+          {stackedSummaries.map(({ summary: item, depth }) => {
             const isSelected = item.id === activeReviewId;
             const isExplain = isExplainReview(item);
             return (
@@ -1049,12 +1112,15 @@ function PageApp({ host }: { host: HostClient }) {
                 type="button"
                 onClick={() => void handleSelectReviewChange(item.id, true)}
                 style={{
+                  marginLeft: depth > 0 ? `${depth * 12}px` : undefined,
                   textAlign: 'left',
                   padding: '10px',
                   borderRadius: 'var(--oc-radius, 6px)',
                   border: isSelected
                     ? '1px solid var(--oc-primary, #3b82f6)'
                     : '1px solid var(--oc-border, #2b303a)',
+                  borderLeft:
+                    depth > 0 && !isSelected ? '3px solid var(--oc-primary, #3b82f6)' : undefined,
                   background: isSelected
                     ? 'var(--oc-selection, rgba(59,130,246,0.14))'
                     : 'var(--oc-elevated, #1a1d24)',
@@ -1074,6 +1140,7 @@ function PageApp({ host }: { host: HostClient }) {
                       color: 'var(--oc-primary-text, #60a5fa)',
                     }}
                   >
+                    {depth > 0 ? '↳ ' : ''}
                     {isExplain ? 'Explain' : `${item.baseRef} → ${item.headRef}`}
                   </span>
                   <span style={{ fontSize: '11px', color: 'var(--oc-muted, #8e96a4)' }}>
@@ -1187,13 +1254,14 @@ function PageApp({ host }: { host: HostClient }) {
                   fontSize: '12px',
                 }}
               >
-                {summaries.map((item) => {
+                {stackedSummaries.map(({ summary: item, depth }) => {
                   const prefix = isExplainReview(item)
                     ? 'Explain'
                     : `${item.baseRef} → ${item.headRef}`;
+                  const indent = depth > 0 ? `${'  '.repeat(depth)}↳ ` : '';
                   return (
                     <option key={item.id} value={item.id}>
-                      {prefix}: {item.summary.slice(0, 64)}
+                      {indent}{prefix}: {item.summary.slice(0, 64)}
                     </option>
                   );
                 })}
@@ -1280,6 +1348,44 @@ function PageApp({ host }: { host: HostClient }) {
                 >
                   Review Branch
                 </button>
+                {review && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => void handleCopyMarkdown()}
+                      style={{
+                        padding: '5px 9px',
+                        borderRadius: 'var(--oc-radius, 6px)',
+                        border: '1px solid var(--oc-border, #2b303a)',
+                        background: 'var(--oc-muted-surface, #242933)',
+                        color: 'var(--oc-fg, #e6e8ec)',
+                        cursor: 'pointer',
+                        fontSize: '12px',
+                        whiteSpace: 'nowrap',
+                      }}
+                      title="Copy Markdown + Mermaid diagrams for any PR or doc"
+                    >
+                      Copy MD
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleExportMarkdown}
+                      style={{
+                        padding: '5px 9px',
+                        borderRadius: 'var(--oc-radius, 6px)',
+                        border: '1px solid var(--oc-border, #2b303a)',
+                        background: 'transparent',
+                        color: 'var(--oc-fg, #e6e8ec)',
+                        cursor: 'pointer',
+                        fontSize: '12px',
+                        whiteSpace: 'nowrap',
+                      }}
+                      title="Download review as a .md file"
+                    >
+                      Export .md
+                    </button>
+                  </>
+                )}
               </>
             )}
             <button

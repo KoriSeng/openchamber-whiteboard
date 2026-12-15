@@ -2,11 +2,13 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { orderStackedReviews, type StackedReviewItem } from './coverage.ts';
 import type {
   WhiteboardProjectSummary,
   WhiteboardReview,
   WhiteboardReviewSummary,
 } from './schema.ts';
+export { orderStackedReviews, type StackedReviewItem };
 
 const REVIEW_ID_PATTERN = /^[a-zA-Z0-9_-]{1,80}$/;
 
@@ -84,6 +86,8 @@ export function toReviewSummary(review: WhiteboardReview): WhiteboardReviewSumma
     decisionCount: Array.isArray(review.decisions) ? review.decisions.length : 0,
     createdAt: review.createdAt,
     updatedAt: review.updatedAt,
+    ...(review.parentReviewId ? { parentReviewId: review.parentReviewId } : {}),
+    ...(typeof review.stackOrder === 'number' ? { stackOrder: review.stackOrder } : {}),
   };
 }
 

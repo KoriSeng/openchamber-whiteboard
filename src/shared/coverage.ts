@@ -1,4 +1,4 @@
-import type { ClassifiedFileDiff, WhiteboardReview } from './schema.ts';
+import type { ClassifiedFileDiff, WhiteboardReview, WhiteboardReviewSummary } from './schema.ts';
 
 /** Normalizes a project-relative path to forward slashes without leading "./". */
 export function normalizeRelPath(filePath: string): string {
@@ -162,4 +162,65 @@ export function computeVerificationProgress(
     verifiedAll,
     foldedNonLogic,
   };
+}
+
+export interface StackedReviewItem {
+  summary: WhiteboardReviewSummary;
+  depth: number;
+}
+
+/** Groups child stacked reviews under their parent ordered by stackOrder/createdAt while guarding cycles. */
+export function orderStackedReviews(summaries: WhiteboardReviewSummary[]): StackedReviewItem[] {
+  const byId = new Map<string, WhiteboardReviewSummary>();
+  for (const s of summaries) {
+    byId.set(s.id, s);
+  }
+
+  const childrenByParent = new Map<string, WhiteboardReviewSummary[]>();
+  const roots: WhiteboardReviewSummary[] = [];
+
+  for (const s of summaries) {
+    if (s.parentReviewId && s.parentReviewId !== s.id && byId.has(s.parentReviewId)) {
+      const list = childrenByParent.get(s.parentReviewId) ?? [];
+      list.push(s);
+      childrenByParent.set(s.parentReviewId, list);
+    } else {
+      roots.push(s);
+    }
+  }
+
+  for (const list of childrenByParent.values()) {
+    list.sort((a, b) => {
+      const ao = a.stackOrder ?? Number.POSITIVE_INFINITY;
+      const bo = b.stackOrder ?? Number.POSITIVE_INFINITY;
+      if (ao !== bo) return ao - bo;
+      return Date.parse(a.createdAt) - Date.parse(b.createdAt);
+    });
+  }
+
+  const ordered: StackedReviewItem[] = [];
+  const visited = new Set<string>();
+
+  const visit = (item: WhiteboardReviewSummary, depth: number) => {
+    if (visited.has(item.id)) return;
+    visited.add(item.id);
+    ordered.push({ summary: item, depth });
+    const children = childrenByParent.get(item.id) ?? [];
+    for (const child of children) {
+      visit(child, Math.min(depth + 1, 4));
+    }
+  };
+
+  for (const root of roots) {
+    visit(root, 0);
+  }
+
+  // Fallback for any disconnected mutual cycle (none should exist after roots check, but safe)
+  for (const s of summaries) {
+    if (!visited.has(s.id)) {
+      visit(s, 0);
+    }
+  }
+
+  return ordered;
 }

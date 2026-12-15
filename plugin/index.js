@@ -64,7 +64,9 @@ function toReviewSummary(review) {
     diagramCount: Array.isArray(review.diagrams) ? review.diagrams.length : 0,
     decisionCount: Array.isArray(review.decisions) ? review.decisions.length : 0,
     createdAt: review.createdAt,
-    updatedAt: review.updatedAt
+    updatedAt: review.updatedAt,
+    ...review.parentReviewId ? { parentReviewId: review.parentReviewId } : {},
+    ...typeof review.stackOrder === "number" ? { stackOrder: review.stackOrder } : {}
   };
 }
 function listReviews(projectDir) {
@@ -230,6 +232,15 @@ var whiteboardPlugin = {
             baseRef: { type: "string", description: "Base git ref (e.g. main). Required for diff mode." },
             headRef: { type: "string", description: "Head git ref (defaults to HEAD)" },
             summary: { type: "string", description: "High-level summary of the changes or data flow" },
+            parentReviewId: {
+              type: "string",
+              description: "Optional parent review ID when creating a stacked child review"
+            },
+            stackOrder: {
+              type: "integer",
+              minimum: 0,
+              description: "Optional position inside a parent review stack"
+            },
             projectDir: { type: "string", description: "Optional absolute project directory override" }
           },
           required: ["summary"],
@@ -239,10 +250,15 @@ var whiteboardPlugin = {
           const baseRef = typeof args.baseRef === "string" ? args.baseRef.trim() : "";
           const headRef = typeof args.headRef === "string" && args.headRef.trim() ? args.headRef.trim() : "HEAD";
           const summary = typeof args.summary === "string" ? args.summary.trim() : "";
+          const parentReviewId = typeof args.parentReviewId === "string" && args.parentReviewId.trim() ? args.parentReviewId.trim() : void 0;
+          const stackOrder = typeof args.stackOrder === "number" && Number.isInteger(args.stackOrder) && args.stackOrder >= 0 ? args.stackOrder : void 0;
           const rawMode = args.mode;
           const mode = rawMode === "explain" || rawMode === "diff" ? rawMode : baseRef ? "diff" : "explain";
           if (!summary) {
             return jsonResult({ error: "summary is a required non-empty string." });
+          }
+          if (parentReviewId && !isValidReviewId(parentReviewId)) {
+            return jsonResult({ error: `Invalid parentReviewId "${parentReviewId}".` });
           }
           if (mode === "diff" && !baseRef) {
             return jsonResult({
@@ -260,6 +276,8 @@ var whiteboardPlugin = {
             baseRef,
             headRef,
             ...headSha ? { headSha } : {},
+            ...parentReviewId ? { parentReviewId } : {},
+            ...stackOrder !== void 0 ? { stackOrder } : {},
             createdAt: now,
             updatedAt: now,
             summary,
@@ -274,7 +292,9 @@ var whiteboardPlugin = {
             projectDir,
             baseRef,
             headRef,
-            ...headSha ? { headSha } : {}
+            ...headSha ? { headSha } : {},
+            ...parentReviewId ? { parentReviewId } : {},
+            ...stackOrder !== void 0 ? { stackOrder } : {}
           });
         }
       });

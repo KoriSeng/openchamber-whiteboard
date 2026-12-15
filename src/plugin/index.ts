@@ -15,7 +15,7 @@ import type {
   SemanticHunkOverride,
   WhiteboardReview,
 } from '../shared/schema.ts';
-import { listReviews, readReview, writeReview } from '../shared/storage.ts';
+import { isValidReviewId, listReviews, readReview, writeReview } from '../shared/storage.ts';
 
 interface ToolExecutionContext {
   directory?: string;
@@ -192,6 +192,15 @@ const whiteboardPlugin = {
             baseRef: { type: 'string', description: 'Base git ref (e.g. main). Required for diff mode.' },
             headRef: { type: 'string', description: 'Head git ref (defaults to HEAD)' },
             summary: { type: 'string', description: 'High-level summary of the changes or data flow' },
+            parentReviewId: {
+              type: 'string',
+              description: 'Optional parent review ID when creating a stacked child review',
+            },
+            stackOrder: {
+              type: 'integer',
+              minimum: 0,
+              description: 'Optional position inside a parent review stack',
+            },
             projectDir: { type: 'string', description: 'Optional absolute project directory override' },
           },
           required: ['summary'],
@@ -202,6 +211,14 @@ const whiteboardPlugin = {
           const headRef =
             typeof args.headRef === 'string' && args.headRef.trim() ? args.headRef.trim() : 'HEAD';
           const summary = typeof args.summary === 'string' ? args.summary.trim() : '';
+          const parentReviewId =
+            typeof args.parentReviewId === 'string' && args.parentReviewId.trim()
+              ? args.parentReviewId.trim()
+              : undefined;
+          const stackOrder =
+            typeof args.stackOrder === 'number' && Number.isInteger(args.stackOrder) && args.stackOrder >= 0
+              ? args.stackOrder
+              : undefined;
           const rawMode = args.mode;
           const mode: ReviewMode =
             rawMode === 'explain' || rawMode === 'diff'
@@ -212,6 +229,9 @@ const whiteboardPlugin = {
 
           if (!summary) {
             return jsonResult({ error: 'summary is a required non-empty string.' });
+          }
+          if (parentReviewId && !isValidReviewId(parentReviewId)) {
+            return jsonResult({ error: `Invalid parentReviewId "${parentReviewId}".` });
           }
           if (mode === 'diff' && !baseRef) {
             return jsonResult({
@@ -232,6 +252,8 @@ const whiteboardPlugin = {
             baseRef,
             headRef,
             ...(headSha ? { headSha } : {}),
+            ...(parentReviewId ? { parentReviewId } : {}),
+            ...(stackOrder !== undefined ? { stackOrder } : {}),
             createdAt: now,
             updatedAt: now,
             summary,
@@ -248,6 +270,8 @@ const whiteboardPlugin = {
             baseRef,
             headRef,
             ...(headSha ? { headSha } : {}),
+            ...(parentReviewId ? { parentReviewId } : {}),
+            ...(stackOrder !== undefined ? { stackOrder } : {}),
           });
         },
       });

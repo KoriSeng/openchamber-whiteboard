@@ -4,8 +4,9 @@
 
 | Version | Supported |
 | :--- | :--- |
-| `0.4.x` | Yes |
-| `< 0.4.0` | No — please upgrade to the latest `0.4.x` release |
+| `0.7.x` | Yes |
+| `0.5.x – 0.6.x` | Security fixes only |
+| `< 0.5.0` | No — please upgrade to the latest `0.7.x` release |
 
 ## Reporting a Vulnerability
 

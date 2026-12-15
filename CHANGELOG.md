@@ -5,6 +5,13 @@ All notable changes to `openchamber-whiteboard` are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.7.0] - 2026-12-15
+
+### Added
+- **Forge-Agnostic Markdown + Mermaid Export:** Added `exportReviewToMarkdown` (`src/shared/exporter.ts`) plus **Copy MD** and **Export .md** header actions rendering fenced Mermaid `flowchart` / `sequenceDiagram` blocks, callouts, decisions, and lens-grouped file diff summaries ready for any Git forge or doc.
+- **Stacked Reviews:** Added `parentReviewId` and `stackOrder` on `whiteboard_create_review`, cycle-safe `orderStackedReviews` helper in storage, and indented stack hierarchy rendering in both the rail list view and review selector.
+- **Marketplace Readiness & Updated Visuals:** Updated `README.md`, `SECURITY.md`, `docs/hero.png`, and `docs/demo.gif` for full `v0.7.0` OpenChamber Marketplace release readiness.
+
 ## [0.6.0] - 2026-12-15
 
 ### Added

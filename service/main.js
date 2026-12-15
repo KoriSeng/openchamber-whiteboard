@@ -279,6 +279,68 @@ import crypto from "node:crypto";
 import fs2 from "node:fs";
 import os from "node:os";
 import path from "node:path";
+
+// src/shared/coverage.ts
+function normalizeRelPath(filePath) {
+  return filePath.replace(/\\/g, "/").replace(/^\.\//, "").trim();
+}
+function matchSegmentWildcard(segment, pattern) {
+  if (pattern === "*") return true;
+  if (!pattern.includes("*")) return segment === pattern;
+  const parts2 = pattern.split("*");
+  let cursor = 0;
+  if (parts2[0] && !segment.startsWith(parts2[0])) return false;
+  cursor = parts2[0]?.length ?? 0;
+  for (let i2 = 1; i2 < parts2.length - 1; i2++) {
+    const part = parts2[i2] ?? "";
+    if (!part) continue;
+    const idx = segment.indexOf(part, cursor);
+    if (idx === -1) return false;
+    cursor = idx + part.length;
+  }
+  const tail = parts2[parts2.length - 1] ?? "";
+  if (tail) {
+    return segment.length - tail.length >= cursor && segment.endsWith(tail);
+  }
+  return true;
+}
+function matchesLensPath(filePath, pattern) {
+  const normFile = normalizeRelPath(filePath);
+  const normPattern = normalizeRelPath(pattern);
+  if (!normFile || !normPattern) return false;
+  if (normPattern.endsWith("/")) {
+    return normFile.startsWith(normPattern);
+  }
+  if (!normPattern.includes("*")) {
+    return normFile === normPattern || normFile.startsWith(`${normPattern}/`);
+  }
+  const fileSegs = normFile.split("/");
+  const patSegs = normPattern.split("/");
+  const dp = new Array(fileSegs.length + 1).fill(false);
+  dp[0] = true;
+  for (const pat of patSegs) {
+    const next = new Array(fileSegs.length + 1).fill(false);
+    if (pat === "**") {
+      let seen = false;
+      for (let i2 = 0; i2 <= fileSegs.length; i2++) {
+        seen = seen || Boolean(dp[i2]);
+        next[i2] = seen;
+      }
+    } else {
+      for (let i2 = 1; i2 <= fileSegs.length; i2++) {
+        if (dp[i2 - 1] && matchSegmentWildcard(fileSegs[i2 - 1] ?? "", pat)) {
+          next[i2] = true;
+        }
+      }
+    }
+    for (let i2 = 0; i2 <= fileSegs.length; i2++) {
+      dp[i2] = next[i2] ?? false;
+    }
+  }
+  return Boolean(dp[fileSegs.length]);
+}
+
+// src/shared/storage.ts
 var REVIEW_ID_PATTERN = /^[a-zA-Z0-9_-]{1,80}$/;
 function getStoreRoot() {
   const override = process.env.OPENCHAMBER_WHITEBOARD_DIR?.trim();
@@ -326,7 +388,9 @@ function toReviewSummary(review) {
     diagramCount: Array.isArray(review.diagrams) ? review.diagrams.length : 0,
     decisionCount: Array.isArray(review.decisions) ? review.decisions.length : 0,
     createdAt: review.createdAt,
-    updatedAt: review.updatedAt
+    updatedAt: review.updatedAt,
+    ...review.parentReviewId ? { parentReviewId: review.parentReviewId } : {},
+    ...typeof review.stackOrder === "number" ? { stackOrder: review.stackOrder } : {}
   };
 }
 function listReviews(projectDir) {
@@ -4963,66 +5027,6 @@ async function mapDiffHunksToSymbols(projectDir, relPath, rawDiff) {
     tree?.delete();
     parser?.delete();
   }
-}
-
-// src/shared/coverage.ts
-function normalizeRelPath(filePath) {
-  return filePath.replace(/\\/g, "/").replace(/^\.\//, "").trim();
-}
-function matchSegmentWildcard(segment, pattern) {
-  if (pattern === "*") return true;
-  if (!pattern.includes("*")) return segment === pattern;
-  const parts2 = pattern.split("*");
-  let cursor = 0;
-  if (parts2[0] && !segment.startsWith(parts2[0])) return false;
-  cursor = parts2[0]?.length ?? 0;
-  for (let i2 = 1; i2 < parts2.length - 1; i2++) {
-    const part = parts2[i2] ?? "";
-    if (!part) continue;
-    const idx = segment.indexOf(part, cursor);
-    if (idx === -1) return false;
-    cursor = idx + part.length;
-  }
-  const tail = parts2[parts2.length - 1] ?? "";
-  if (tail) {
-    return segment.length - tail.length >= cursor && segment.endsWith(tail);
-  }
-  return true;
-}
-function matchesLensPath(filePath, pattern) {
-  const normFile = normalizeRelPath(filePath);
-  const normPattern = normalizeRelPath(pattern);
-  if (!normFile || !normPattern) return false;
-  if (normPattern.endsWith("/")) {
-    return normFile.startsWith(normPattern);
-  }
-  if (!normPattern.includes("*")) {
-    return normFile === normPattern || normFile.startsWith(`${normPattern}/`);
-  }
-  const fileSegs = normFile.split("/");
-  const patSegs = normPattern.split("/");
-  const dp = new Array(fileSegs.length + 1).fill(false);
-  dp[0] = true;
-  for (const pat of patSegs) {
-    const next = new Array(fileSegs.length + 1).fill(false);
-    if (pat === "**") {
-      let seen = false;
-      for (let i2 = 0; i2 <= fileSegs.length; i2++) {
-        seen = seen || Boolean(dp[i2]);
-        next[i2] = seen;
-      }
-    } else {
-      for (let i2 = 1; i2 <= fileSegs.length; i2++) {
-        if (dp[i2 - 1] && matchSegmentWildcard(fileSegs[i2 - 1] ?? "", pat)) {
-          next[i2] = true;
-        }
-      }
-    }
-    for (let i2 = 0; i2 <= fileSegs.length; i2++) {
-      dp[i2] = next[i2] ?? false;
-    }
-  }
-  return Boolean(dp[fileSegs.length]);
 }
 
 // src/service/classifier.ts

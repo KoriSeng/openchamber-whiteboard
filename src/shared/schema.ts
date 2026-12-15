@@ -101,6 +101,8 @@ export interface WhiteboardReview {
   decisions: DecisionEntry[];
   lenses?: DiffLens[];
   callouts?: ReviewCallout[];
+  parentReviewId?: string;
+  stackOrder?: number;
 }
 
 export type HunkCategory = 'logic' | 'test' | 'docs' | 'config' | 'generated';
@@ -138,6 +140,8 @@ export interface WhiteboardReviewSummary {
   decisionCount: number;
   createdAt: string;
   updatedAt: string;
+  parentReviewId?: string;
+  stackOrder?: number;
 }
 
 export interface WhiteboardProjectSummary {
