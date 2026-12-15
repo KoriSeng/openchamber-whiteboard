@@ -36,16 +36,17 @@ export function describeServiceError(err: unknown): ServiceCallError {
   };
 }
 
-/** Performs a GET request to the Whiteboard background service via OpenChamber's proxy. */
-export async function fetchServiceJson<T>(
+async function requestServiceJson<T>(
   host: HostClient,
+  method: 'GET' | 'POST',
   path: string,
-  query?: Record<string, string>,
+  options?: { query?: Record<string, string>; body?: unknown },
 ): Promise<T> {
   const result = await host.serviceRequest({
-    method: 'GET',
+    method,
     path,
-    query,
+    ...(options?.query ? { query: options.query } : {}),
+    ...(options?.body !== undefined ? { body: JSON.stringify(options.body) } : {}),
   });
 
   let parsed: unknown;
@@ -64,4 +65,23 @@ export async function fetchServiceJson<T>(
   }
 
   return parsed as T;
+}
+
+/** Performs a GET request to the Whiteboard background service via OpenChamber's proxy. */
+export async function fetchServiceJson<T>(
+  host: HostClient,
+  path: string,
+  query?: Record<string, string>,
+): Promise<T> {
+  return await requestServiceJson<T>(host, 'GET', path, { query });
+}
+
+/** Performs a POST JSON request to the Whiteboard background service via OpenChamber's proxy. */
+export async function postServiceJson<T>(
+  host: HostClient,
+  path: string,
+  body: unknown,
+  query?: Record<string, string>,
+): Promise<T> {
+  return await requestServiceJson<T>(host, 'POST', path, { query, body });
 }

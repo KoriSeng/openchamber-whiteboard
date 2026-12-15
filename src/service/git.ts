@@ -233,6 +233,79 @@ export async function getReviewDiff(
   return files;
 }
 
+async function tryResolveCommitSha(projectDir: string, ref: string): Promise<string | undefined> {
+  if (!isValidGitRef(ref)) return undefined;
+  try {
+    const sha = (await execGit(projectDir, ['rev-parse', '--verify', `${ref}^{commit}`])).trim();
+    return /^[0-9a-f]{7,40}$/i.test(sha) ? sha : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** Resolves baseRef, headRef, and headSha safely for quick branch diff previews. */
+export async function resolveDefaultDiffRefs(
+  projectDir: string,
+  requestedBase?: string,
+  requestedHead?: string,
+): Promise<{ baseRef: string; headRef: string; headSha?: string }> {
+  const trimmedHead = requestedHead?.trim();
+  if (trimmedHead && !isValidGitRef(trimmedHead)) {
+    throw new BadRequestError(`Invalid headRef "${trimmedHead}".`);
+  }
+  const headRef = trimmedHead || 'HEAD';
+
+  const trimmedBase = requestedBase?.trim();
+  if (trimmedBase && !isValidGitRef(trimmedBase)) {
+    throw new BadRequestError(`Invalid baseRef "${trimmedBase}".`);
+  }
+
+  const headSha = await tryResolveCommitSha(projectDir, headRef);
+  if (trimmedBase) {
+    return { baseRef: trimmedBase, headRef, ...(headSha ? { headSha } : {}) };
+  }
+
+  const candidates: string[] = [];
+  try {
+    const originSym = (
+      await execGit(projectDir, ['symbolic-ref', '--short', 'refs/remotes/origin/HEAD'])
+    ).trim();
+    if (originSym && isValidGitRef(originSym)) {
+      if (originSym.startsWith('origin/')) {
+        candidates.push(originSym.slice('origin/'.length));
+      }
+      candidates.push(originSym);
+    }
+  } catch {
+    // origin/HEAD may not be configured; fall through to standard branch names
+  }
+  candidates.push('main', 'master', 'develop');
+
+  let baseRef: string | undefined;
+  let baseSha: string | undefined;
+  for (const candidate of candidates) {
+    const resolved = await tryResolveCommitSha(projectDir, candidate);
+    if (resolved) {
+      baseRef = candidate;
+      baseSha = resolved;
+      break;
+    }
+  }
+
+  if (!baseRef || (headSha && baseSha === headSha && headRef === 'HEAD')) {
+    const parentSha = await tryResolveCommitSha(projectDir, 'HEAD~1');
+    if (parentSha) {
+      baseRef = 'HEAD~1';
+    }
+  }
+
+  return {
+    baseRef: baseRef ?? 'main',
+    headRef,
+    ...(headSha ? { headSha } : {}),
+  };
+}
+
 /** Checks whether headRef has moved since recordedHeadSha and counts commits behind. */
 export async function getReviewFreshness(
   projectDir: string,

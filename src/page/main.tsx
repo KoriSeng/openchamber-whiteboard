@@ -29,7 +29,18 @@ import type {
   WhiteboardReview,
   WhiteboardReviewSummary,
 } from '../shared/schema.ts';
-import { describeServiceError, fetchServiceJson } from '../shared/serviceClient.ts';
+import { describeServiceError, fetchServiceJson, postServiceJson } from '../shared/serviceClient.ts';
+import {
+  SMALL_MODEL_HUNK_SYSTEM,
+  SMALL_MODEL_MAX_TOKENS_HUNK,
+  SMALL_MODEL_MAX_TOKENS_REVIEW,
+  SMALL_MODEL_REVIEW_SYSTEM,
+  buildSmallModelHunkPrompt,
+  buildSmallModelReviewPrompt,
+  describeGenerateError,
+  parseSmallModelHunkResponse,
+  parseSmallModelReviewResponse,
+} from '../shared/smallModel.ts';
 import { CalloutsBanner } from './CalloutsBanner.tsx';
 import { CodeSnippetCard } from './CodeSnippetCard.tsx';
 import { DecisionLog } from './DecisionLog.tsx';
@@ -107,6 +118,8 @@ function PageApp({ host }: { host: HostClient }) {
   const [explainOpen, setExplainOpen] = useState(false);
   const [flowTopic, setFlowTopic] = useState('');
   const [layoutDensity, setLayoutDensity] = useState<LayoutDensity>('compact');
+  const [quickDraftBusy, setQuickDraftBusy] = useState(false);
+  const [summarizingFile, setSummarizingFile] = useState<string | null>(null);
 
   const hostDirRef = useRef<string | null>(null);
   const selectedDirRef = useRef<string | null>(null);
@@ -427,13 +440,100 @@ function PageApp({ host }: { host: HostClient }) {
       }
     });
 
+    const unsubLate =
+      typeof host.onLateGenerateResult === 'function'
+        ? host.onLateGenerateResult((late) => {
+            void (async () => {
+              const stored = await host.storage.get('pendingSmallModelJob').catch(() => null);
+              const job =
+                stored && typeof stored === 'object' && !Array.isArray(stored)
+                  ? (stored as Record<string, unknown>)
+                  : null;
+              if (!job || job.prompt !== late.request.prompt) return;
+              await host.storage.delete('pendingSmallModelJob').catch(() => {});
+
+              if (!late.ok) {
+                await host.toast({
+                  kind: 'error',
+                  message: `Small Model failed: ${late.error}`,
+                });
+                return;
+              }
+
+              const targetDir = typeof job.projectDir === 'string' ? job.projectDir : null;
+              if (!targetDir) return;
+
+              try {
+                if (job.kind === 'draft') {
+                  const baseRef = typeof job.baseRef === 'string' ? job.baseRef : 'main';
+                  const headRef = typeof job.headRef === 'string' ? job.headRef : 'HEAD';
+                  const headSha = typeof job.headSha === 'string' ? job.headSha : undefined;
+                  const validFilePaths = Array.isArray(job.validFilePaths)
+                    ? job.validFilePaths.filter((p): p is string => typeof p === 'string')
+                    : [];
+                  const parsed = parseSmallModelReviewResponse(late.result.text, validFilePaths);
+                  const created = await postServiceJson<{ review: WhiteboardReview }>(
+                    host,
+                    '/reviews',
+                    {
+                      baseRef,
+                      headRef,
+                      ...(headSha ? { headSha } : {}),
+                      summary: parsed.summary,
+                      diagrams: parsed.diagrams,
+                      hunkOverrides: parsed.hunkOverrides,
+                      callouts: parsed.callouts,
+                    },
+                    { dir: targetDir },
+                  );
+                  selectedDirRef.current = targetDir;
+                  setSelectedProjectDir(targetDir);
+                  persistSelectedReview(targetDir, created.review.id);
+                  setPanelView('review');
+                  await Promise.all([
+                    loadProjectsIndex(),
+                    loadWorkspaceReviews(targetDir, created.review.id),
+                  ]);
+                  await host.toast({
+                    kind: 'success',
+                    message: 'Quick Draft review saved from Small Model.',
+                  });
+                } else if (
+                  job.kind === 'hunk' &&
+                  typeof job.reviewId === 'string' &&
+                  typeof job.filePath === 'string'
+                ) {
+                  const overrides = parseSmallModelHunkResponse(late.result.text, job.filePath);
+                  await postServiceJson<{ review: WhiteboardReview }>(
+                    host,
+                    `/reviews/${encodeURIComponent(job.reviewId)}/overrides`,
+                    { overrides },
+                    { dir: targetDir },
+                  );
+                  await loadReviewDetail(targetDir, job.reviewId, false);
+                  await host.toast({
+                    kind: 'success',
+                    message: `Saved Small Model summary for ${job.filePath}.`,
+                  });
+                }
+              } catch (err) {
+                await host.toast({
+                  kind: 'error',
+                  message: describeGenerateError(err),
+                });
+              }
+            })();
+          })
+        : () => {};
+
     return () => {
       unsubReady();
       unsubDir();
       unsubEvent();
       unsubItem();
+      unsubLate();
     };
-  }, [host, loadProjectsIndex, loadWorkspaceReviews, persistSelectedReview]);
+  }, [host, loadProjectsIndex, loadReviewDetail, loadWorkspaceReviews, persistSelectedReview]);
 
   // Global keyboard shortcuts: "/" focuses diff filter, "Escape" clears search + canvas file highlight
   useEffect(() => {
@@ -636,6 +736,143 @@ function PageApp({ host }: { host: HostClient }) {
       message: 'Inserted branch review prompt into chat composer.',
     });
   };
+
+  const handleQuickDraft = useCallback(async () => {
+    if (!activeDirectory || quickDraftBusy) return;
+    setQuickDraftBusy(true);
+    try {
+      const preview = await fetchServiceJson<{
+        baseRef: string;
+        headRef: string;
+        headSha?: string;
+        files: ClassifiedFileDiff[];
+      }>(host, '/diff-preview', { dir: activeDirectory });
+
+      if (!preview.files || preview.files.length === 0) {
+        await host.toast({
+          kind: 'info',
+          message: `No changed files found between ${preview.baseRef} and ${preview.headRef}.`,
+        });
+        return;
+      }
+
+      const built = buildSmallModelReviewPrompt(preview.baseRef, preview.headRef, preview.files);
+      const validFilePaths = preview.files.map((f) => f.filePath);
+
+      await host.storage
+        .set('pendingSmallModelJob', {
+          kind: 'draft',
+          projectDir: activeDirectory,
+          baseRef: preview.baseRef,
+          headRef: preview.headRef,
+          ...(preview.headSha ? { headSha: preview.headSha } : {}),
+          validFilePaths,
+          prompt: built.prompt,
+        })
+        .catch(() => {});
+
+      const generated = await host.generate({
+        system: SMALL_MODEL_REVIEW_SYSTEM,
+        prompt: built.prompt,
+        maxOutputTokens: SMALL_MODEL_MAX_TOKENS_REVIEW,
+      });
+
+      await host.storage.delete('pendingSmallModelJob').catch(() => {});
+
+      const parsed = parseSmallModelReviewResponse(generated.text, validFilePaths);
+      const created = await postServiceJson<{ review: WhiteboardReview }>(
+        host,
+        '/reviews',
+        {
+          baseRef: preview.baseRef,
+          headRef: preview.headRef,
+          ...(preview.headSha ? { headSha: preview.headSha } : {}),
+          summary: parsed.summary,
+          diagrams: parsed.diagrams,
+          hunkOverrides: parsed.hunkOverrides,
+          callouts: parsed.callouts,
+        },
+        { dir: activeDirectory },
+      );
+
+      persistSelectedReview(activeDirectory, created.review.id);
+      setPanelView('review');
+      await Promise.all([
+        loadProjectsIndex(),
+        loadWorkspaceReviews(activeDirectory, created.review.id),
+      ]);
+      await host.toast({
+        kind: 'success',
+        message: built.truncated
+          ? `Quick Draft created (${built.includedFiles}/${built.totalFiles} files fit Small Model budget).`
+          : `Quick Draft created from ${preview.baseRef}...${preview.headRef}.`,
+      });
+    } catch (err) {
+      await host.storage.delete('pendingSmallModelJob').catch(() => {});
+      await host.toast({
+        kind: 'error',
+        message: describeGenerateError(err),
+      });
+    } finally {
+      setQuickDraftBusy(false);
+    }
+  }, [
+    activeDirectory,
+    host,
+    loadProjectsIndex,
+    loadWorkspaceReviews,
+    persistSelectedReview,
+    quickDraftBusy,
+  ]);
+
+  const handleSummarizeFile = useCallback(
+    async (file: ClassifiedFileDiff) => {
+      if (!activeDirectory || !review || summarizingFile) return;
+      setSummarizingFile(file.filePath);
+      try {
+        const prompt = buildSmallModelHunkPrompt(file);
+        await host.storage
+          .set('pendingSmallModelJob', {
+            kind: 'hunk',
+            projectDir: activeDirectory,
+            reviewId: review.id,
+            filePath: file.filePath,
+            prompt,
+          })
+          .catch(() => {});
+
+        const generated = await host.generate({
+          system: SMALL_MODEL_HUNK_SYSTEM,
+          prompt,
+          maxOutputTokens: SMALL_MODEL_MAX_TOKENS_HUNK,
+        });
+
+        await host.storage.delete('pendingSmallModelJob').catch(() => {});
+
+        const overrides = parseSmallModelHunkResponse(generated.text, file.filePath);
+        await postServiceJson<{ review: WhiteboardReview }>(
+          host,
+          `/reviews/${encodeURIComponent(review.id)}/overrides`,
+          { overrides },
+          { dir: activeDirectory },
+        );
+        await loadReviewDetail(activeDirectory, review.id, false);
+        await host.toast({
+          kind: 'success',
+          message: `Added ${overrides.length} pseudocode summary item(s) for ${file.filePath}.`,
+        });
+      } catch (err) {
+        await host.storage.delete('pendingSmallModelJob').catch(() => {});
+        await host.toast({
+          kind: 'error',
+          message: describeGenerateError(err),
+        });
+      } finally {
+        setSummarizingFile(null);
+      }
+    },
+    [activeDirectory, host, loadReviewDetail, review, summarizingFile],
+  );
 
   const handleSetDensity = (next: LayoutDensity) => {
     setLayoutDensity(next);
@@ -924,6 +1161,8 @@ function PageApp({ host }: { host: HostClient }) {
           searchInputRef={searchInputRef}
           highlightedFilePath={highlightedFilePath}
           onHighlightFile={setHighlightedFilePath}
+          onSummarizeFile={explainMode ? undefined : (file) => void handleSummarizeFile(file)}
+          summarizingFile={summarizingFile}
         />
       ) : (
         <DecisionLog
@@ -971,6 +1210,23 @@ function PageApp({ host }: { host: HostClient }) {
             </div>
           </div>
           <div style={{ display: 'flex', gap: '6px', flexShrink: 0 }}>
+            <button
+              type="button"
+              onClick={() => void handleQuickDraft()}
+              disabled={!activeDirectory || quickDraftBusy}
+              style={{
+                padding: '4px 8px',
+                borderRadius: 'var(--oc-radius, 6px)',
+                border: '1px solid var(--oc-border, #2b303a)',
+                background: 'var(--oc-elevated, #1a1d24)',
+                color: 'var(--oc-primary-text, #60a5fa)',
+                cursor: activeDirectory && !quickDraftBusy ? 'pointer' : 'not-allowed',
+                fontSize: '12px',
+              }}
+              title="Draft a branch review directly using OpenChamber's Small Model"
+            >
+              {quickDraftBusy ? 'Drafting…' : 'Quick Draft'}
+            </button>
             <button
               type="button"
               onClick={() => void handleAskCreateReview()}
@@ -1330,6 +1586,24 @@ function PageApp({ host }: { host: HostClient }) {
                   }}
                 >
                   Explain Flow…
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void handleQuickDraft()}
+                  disabled={!activeDirectory || quickDraftBusy}
+                  style={{
+                    padding: '5px 10px',
+                    borderRadius: 'var(--oc-radius, 6px)',
+                    border: '1px solid var(--oc-border, #2b303a)',
+                    background: 'var(--oc-muted-surface, #242933)',
+                    color: 'var(--oc-primary-text, #60a5fa)',
+                    cursor: activeDirectory && !quickDraftBusy ? 'pointer' : 'not-allowed',
+                    fontSize: '12px',
+                    whiteSpace: 'nowrap',
+                  }}
+                  title="Generate a quick Whiteboard draft from git diff using OpenChamber's Small Model"
+                >
+                  {quickDraftBusy ? 'Drafting…' : 'Quick Draft'}
                 </button>
                 <button
                   type="button"
@@ -1823,7 +2097,25 @@ function PageApp({ host }: { host: HostClient }) {
                       Explain Data Flow
                     </button>
                   </form>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                    <button
+                      type="button"
+                      onClick={() => void handleQuickDraft()}
+                      disabled={quickDraftBusy}
+                      style={{
+                        padding: '6px 12px',
+                        borderRadius: 'var(--oc-radius, 6px)',
+                        border: '1px solid var(--oc-border, #2b303a)',
+                        background: 'var(--oc-muted-surface, #242933)',
+                        color: 'var(--oc-primary-text, #60a5fa)',
+                        cursor: quickDraftBusy ? 'wait' : 'pointer',
+                        fontSize: '12px',
+                        fontWeight: 500,
+                      }}
+                      title="Generate a draft review directly using OpenChamber's Small Model"
+                    >
+                      {quickDraftBusy ? 'Drafting Review…' : 'Quick Draft (Small Model)'}
+                    </button>
                     <button
                       type="button"
                       onClick={() => void handleAskCreateReview()}
@@ -1838,7 +2130,7 @@ function PageApp({ host }: { host: HostClient }) {
                         fontWeight: 500,
                       }}
                     >
-                      Review Branch Diff
+                      Review Branch Diff (Chat)
                     </button>
                   </div>
                 </>

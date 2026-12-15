@@ -3,12 +3,22 @@ import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import { createServiceHost, readSessionEventRequest } from '@openchamber/sdk';
+import { normalizeRelPath } from '../shared/coverage.ts';
+import type {
+  ClassifiedFileDiff,
+  DecisionEntry,
+  DiagramSpec,
+  ReviewCallout,
+  SemanticHunkOverride,
+  WhiteboardReview,
+} from '../shared/schema.ts';
 import {
   getProjectStoreDir,
   isValidReviewId,
   listProjects,
   listReviews,
   readReview,
+  writeReview,
 } from '../shared/storage.ts';
 import { mapDiffHunksToSymbols } from './ast.ts';
 import { buildClassifiedDiffs, loadGitAttributeOverrides } from './classifier.ts';
@@ -18,7 +28,9 @@ import {
   PathTraversalError,
   getReviewDiff,
   getReviewFreshness,
+  isValidGitRef,
   readFileSnippet,
+  resolveDefaultDiffRefs,
 } from './git.ts';
 
 const MAX_BODY_BYTES = 1024 * 1024;
@@ -158,6 +170,97 @@ function parseOptionalInt(value: string | null): number | undefined {
   return parsed;
 }
 
+async function computeEnrichedDiff(
+  projectDir: string,
+  baseRef: string,
+  headRef: string,
+  overrides: SemanticHunkOverride[],
+  fileFilter?: string,
+): Promise<ClassifiedFileDiff[]> {
+  const parsedFiles = await getReviewDiff(projectDir, baseRef, headRef, fileFilter);
+  const gitAttributes = loadGitAttributeOverrides(projectDir);
+  const files = buildClassifiedDiffs(parsedFiles, overrides, gitAttributes);
+  await Promise.all(
+    files.map(async (file) => {
+      if (file.status === 'deleted') return;
+      if (file.category !== 'logic' && file.category !== 'test') return;
+      try {
+        const symbols = await mapDiffHunksToSymbols(projectDir, file.filePath, file.rawDiff);
+        if (symbols.length > 0) {
+          file.hunkSymbols = symbols;
+        }
+      } catch {
+        // AST enrichment is best-effort; never fail diff response
+      }
+    }),
+  );
+  return files;
+}
+
+function parseJsonBody(raw: string): Record<string, unknown> {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    throw new BadRequestError('Request body must be valid JSON.');
+  }
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    throw new BadRequestError('Request body must be a JSON object.');
+  }
+  return parsed as Record<string, unknown>;
+}
+
+function sanitizeIncomingOverrides(raw: unknown): SemanticHunkOverride[] {
+  if (!Array.isArray(raw)) {
+    throw new BadRequestError('"overrides" must be an array.');
+  }
+  const result: SemanticHunkOverride[] = [];
+  for (const item of raw) {
+    if (!item || typeof item !== 'object' || Array.isArray(item)) continue;
+    const obj = item as Record<string, unknown>;
+    const filePath = typeof obj.filePath === 'string' ? normalizeRelPath(obj.filePath) : '';
+    const symbol = typeof obj.symbol === 'string' ? obj.symbol.trim() : '';
+    const pseudocode = typeof obj.pseudocode === 'string' ? obj.pseudocode.trim() : '';
+    const imp =
+      obj.importance === 'high' || obj.importance === 'medium' || obj.importance === 'low'
+        ? obj.importance
+        : 'medium';
+    if (!filePath || !symbol || !pseudocode) continue;
+    result.push({
+      filePath,
+      symbol,
+      pseudocode,
+      importance: imp,
+      ...(typeof obj.collapsedByDefault === 'boolean'
+        ? { collapsedByDefault: obj.collapsedByDefault }
+        : {}),
+    });
+  }
+  return result;
+}
+
+function upsertOverrides(
+  existing: SemanticHunkOverride[],
+  incoming: SemanticHunkOverride[],
+): SemanticHunkOverride[] {
+  const merged = [...existing];
+  const keyIndex = new Map<string, number>();
+  merged.forEach((entry, idx) => {
+    keyIndex.set(`${normalizeRelPath(entry.filePath)}::${entry.symbol}`, idx);
+  });
+  for (const entry of incoming) {
+    const key = `${normalizeRelPath(entry.filePath)}::${entry.symbol}`;
+    const existingIdx = keyIndex.get(key);
+    if (existingIdx !== undefined) {
+      merged[existingIdx] = entry;
+    } else {
+      keyIndex.set(key, merged.length);
+      merged.push(entry);
+    }
+  }
+  return merged;
+}
+
 const server = http.createServer(async (req, res) => {
   try {
     if (!isAuthorized(req)) {
@@ -202,11 +305,107 @@ const server = http.createServer(async (req, res) => {
       return;
     }
 
+    if (method === 'GET' && pathname === '/diff-preview') {
+      const projectDir = requireProjectDir(url);
+      requireExistingDir(projectDir);
+      const { baseRef, headRef, headSha } = await resolveDefaultDiffRefs(
+        projectDir,
+        url.searchParams.get('base') ?? undefined,
+        url.searchParams.get('head') ?? undefined,
+      );
+      const files = await computeEnrichedDiff(projectDir, baseRef, headRef, []);
+      sendJson(res, 200, {
+        baseRef,
+        headRef,
+        ...(headSha ? { headSha } : {}),
+        files,
+      });
+      return;
+    }
+
     if (method === 'GET' && pathname === '/reviews') {
       const projectDir = requireProjectDir(url);
       watchProjectStore(projectDir);
       const reviews = listReviews(projectDir);
       sendJson(res, 200, { reviews });
+      return;
+    }
+
+    if (method === 'POST' && pathname === '/reviews') {
+      const projectDir = requireProjectDir(url);
+      requireExistingDir(projectDir);
+      const body = parseJsonBody(await readBody(req));
+
+      const baseRef = typeof body.baseRef === 'string' ? body.baseRef.trim() : '';
+      const headRef = typeof body.headRef === 'string' && body.headRef.trim() ? body.headRef.trim() : 'HEAD';
+      const summary = typeof body.summary === 'string' ? body.summary.trim() : '';
+
+      if (!isValidGitRef(baseRef)) {
+        throw new BadRequestError(`Invalid baseRef "${baseRef}".`);
+      }
+      if (!isValidGitRef(headRef)) {
+        throw new BadRequestError(`Invalid headRef "${headRef}".`);
+      }
+      if (!summary) {
+        throw new BadRequestError('Review "summary" is required.');
+      }
+
+      const rawHeadSha = typeof body.headSha === 'string' ? body.headSha.trim() : '';
+      const headSha = /^[0-9a-f]{7,40}$/i.test(rawHeadSha) ? rawHeadSha : undefined;
+
+      const diagrams = Array.isArray(body.diagrams) ? (body.diagrams as DiagramSpec[]) : [];
+      const hunkOverrides = Array.isArray(body.hunkOverrides)
+        ? sanitizeIncomingOverrides(body.hunkOverrides)
+        : [];
+      const decisions = Array.isArray(body.decisions) ? (body.decisions as DecisionEntry[]) : [];
+      const callouts = Array.isArray(body.callouts) ? (body.callouts as ReviewCallout[]) : undefined;
+
+      const now = new Date().toISOString();
+      const review: WhiteboardReview = {
+        id: `rev_${Date.now().toString(36)}_${crypto.randomBytes(4).toString('hex')}`,
+        projectDir,
+        mode: 'diff',
+        baseRef,
+        headRef,
+        ...(headSha ? { headSha } : {}),
+        createdAt: now,
+        updatedAt: now,
+        summary,
+        diagrams,
+        hunkOverrides,
+        decisions,
+        ...(callouts && callouts.length > 0 ? { callouts } : {}),
+      };
+
+      writeReview(review);
+      watchProjectStore(projectDir);
+      emitRefreshBestEffort(projectDir);
+      sendJson(res, 201, { review });
+      return;
+    }
+
+    const overridesMatch = pathname.match(/^\/reviews\/([^/]+)\/overrides$/);
+    if (method === 'POST' && overridesMatch) {
+      const reviewId = decodeURIComponent(overridesMatch[1] ?? '');
+      if (!isValidReviewId(reviewId)) {
+        throw new BadRequestError(`Invalid reviewId "${reviewId}".`);
+      }
+      const projectDir = requireProjectDir(url);
+      requireExistingDir(projectDir);
+      const review = readReview(projectDir, reviewId);
+      if (!review) {
+        throw new NotFoundError(`Review "${reviewId}" not found.`);
+      }
+      const body = parseJsonBody(await readBody(req));
+      const incoming = sanitizeIncomingOverrides(body.overrides);
+      if (incoming.length === 0) {
+        throw new BadRequestError('No valid hunk overrides provided.');
+      }
+      review.hunkOverrides = upsertOverrides(review.hunkOverrides ?? [], incoming);
+      review.updatedAt = new Date().toISOString();
+      writeReview(review);
+      emitRefreshBestEffort(projectDir);
+      sendJson(res, 200, { review });
       return;
     }
 
@@ -243,26 +442,10 @@ const server = http.createServer(async (req, res) => {
         return;
       }
       const fileFilter = url.searchParams.get('file') ?? undefined;
-      const [parsedFiles, freshness] = await Promise.all([
-        getReviewDiff(projectDir, review.baseRef, review.headRef, fileFilter),
+      const [files, freshness] = await Promise.all([
+        computeEnrichedDiff(projectDir, review.baseRef, review.headRef, review.hunkOverrides, fileFilter),
         getReviewFreshness(projectDir, review.headRef, review.headSha).catch(() => undefined),
       ]);
-      const gitAttributes = loadGitAttributeOverrides(projectDir);
-      const files = buildClassifiedDiffs(parsedFiles, review.hunkOverrides, gitAttributes);
-      await Promise.all(
-        files.map(async (file) => {
-          if (file.status === 'deleted') return;
-          if (file.category !== 'logic' && file.category !== 'test') return;
-          try {
-            const symbols = await mapDiffHunksToSymbols(projectDir, file.filePath, file.rawDiff);
-            if (symbols.length > 0) {
-              file.hunkSymbols = symbols;
-            }
-          } catch {
-            // AST enrichment is best-effort; never fail diff response
-          }
-        }),
-      );
       sendJson(res, 200, { files, ...(freshness ? { freshness } : {}) });
       return;
     }

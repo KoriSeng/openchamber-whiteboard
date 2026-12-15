@@ -32,6 +32,8 @@ interface DiffDrawerProps {
   searchInputRef?: React.RefObject<HTMLInputElement | null>;
   highlightedFilePath?: string | null;
   onHighlightFile?: (filePath: string | null) => void;
+  onSummarizeFile?: (file: ClassifiedFileDiff) => void;
+  summarizingFile?: string | null;
 }
 
 const CATEGORY_COLORS: Record<HunkCategory, string> = {
@@ -94,6 +96,8 @@ export function DiffDrawer({
   searchInputRef,
   highlightedFilePath = null,
   onHighlightFile,
+  onSummarizeFile,
+  summarizingFile = null,
 }: DiffDrawerProps) {
   const [filter, setFilter] = useState<DiffFilter>('all');
   const [activeLensId, setActiveLensId] = useState<string>('all');
@@ -738,25 +742,46 @@ export function DiffDrawer({
                       background: 'var(--oc-elevated, #1a1d24)',
                     }}
                   >
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
                       <span style={{ fontSize: '11px', fontWeight: 600, color: 'var(--oc-muted, #9aa3b2)' }}>
                         PSEUDOCODE SUMMARY
                       </span>
-                      <button
-                        type="button"
-                        onClick={() => toggleRawDiff(file.filePath)}
-                        style={{
-                          padding: '3px 8px',
-                          borderRadius: '4px',
-                          border: '1px solid var(--oc-border, #2b303a)',
-                          background: 'var(--oc-bg, #111317)',
-                          color: 'var(--oc-fg, #e6e8ec)',
-                          cursor: 'pointer',
-                          fontSize: '11px',
-                        }}
-                      >
-                        {showRawDiff ? 'Hide Raw Diff' : 'Show Raw Diff'}
-                      </button>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                        {onSummarizeFile && file.category !== 'generated' && file.rawDiff.trim().length > 0 && (
+                          <button
+                            type="button"
+                            onClick={() => onSummarizeFile(file)}
+                            disabled={Boolean(summarizingFile)}
+                            style={{
+                              padding: '3px 8px',
+                              borderRadius: '4px',
+                              border: '1px solid var(--oc-border, #2b303a)',
+                              background: 'var(--oc-bg, #111317)',
+                              color: 'var(--oc-primary-text, #60a5fa)',
+                              cursor: summarizingFile ? 'wait' : 'pointer',
+                              fontSize: '11px',
+                            }}
+                            title="Re-generate pseudocode summary using OpenChamber's Small Model"
+                          >
+                            {summarizingFile === file.filePath ? 'Summarizing…' : 'Re-summarize'}
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => toggleRawDiff(file.filePath)}
+                          style={{
+                            padding: '3px 8px',
+                            borderRadius: '4px',
+                            border: '1px solid var(--oc-border, #2b303a)',
+                            background: 'var(--oc-bg, #111317)',
+                            color: 'var(--oc-fg, #e6e8ec)',
+                            cursor: 'pointer',
+                            fontSize: '11px',
+                          }}
+                        >
+                          {showRawDiff ? 'Hide Raw Diff' : 'Show Raw Diff'}
+                        </button>
+                      </div>
                     </div>
 
                     {file.overrides.map((override) => {
@@ -869,6 +894,47 @@ export function DiffDrawer({
                     })}
                   </div>
                 )}
+
+                {!hasOverrides &&
+                  onSummarizeFile &&
+                  file.category !== 'generated' &&
+                  file.rawDiff.trim().length > 0 && (
+                    <div
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        gap: '8px',
+                        padding: '6px 10px',
+                        borderBottom: '1px solid var(--oc-border, #2b303a)',
+                        background: 'var(--oc-elevated, #1a1d24)',
+                        fontSize: '11px',
+                      }}
+                    >
+                      <span style={{ color: 'var(--oc-muted, #9aa3b2)' }}>
+                        No pseudocode summary yet.
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => onSummarizeFile(file)}
+                        disabled={Boolean(summarizingFile)}
+                        style={{
+                          flexShrink: 0,
+                          padding: '2px 8px',
+                          borderRadius: '4px',
+                          border: '1px solid var(--oc-border, #2b303a)',
+                          background: 'var(--oc-bg, #111317)',
+                          color: 'var(--oc-primary-text, #60a5fa)',
+                          cursor: summarizingFile ? 'wait' : 'pointer',
+                          fontSize: '10.5px',
+                          fontWeight: 500,
+                        }}
+                        title="Summarize changed functions/hunks using OpenChamber's Small Model"
+                      >
+                        {summarizingFile === file.filePath ? 'Summarizing…' : 'Summarize (Small Model)'}
+                      </button>
+                    </div>
+                  )}
 
                 {showRawDiff && (
                   <div

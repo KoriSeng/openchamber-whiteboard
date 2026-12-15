@@ -72,7 +72,8 @@
       },
       "attach": "panel",
       "capabilities": [
-        "files"
+        "files",
+        "model"
       ],
       "service": {
         "entry": "service/main.js",
