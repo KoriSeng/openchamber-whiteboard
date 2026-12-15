@@ -3,7 +3,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Language, Parser, type Node as SyntaxNode } from 'web-tree-sitter';
 import type { DiffHunkSymbol } from '../shared/schema.ts';
-import { resolveSafeProjectPath } from './git.ts';
+import { readSafeProjectFile } from './git.ts';
 
 export interface DiffHunkRange {
   startLine: number;
@@ -297,10 +297,7 @@ export async function mapDiffHunksToSymbols(
 
   let sourceText: string | null = null;
   try {
-    const safePath = resolveSafeProjectPath(projectDir, relPath);
-    if (fs.existsSync(safePath) && fs.statSync(safePath).isFile()) {
-      sourceText = fs.readFileSync(safePath, 'utf8');
-    }
+    sourceText = readSafeProjectFile(projectDir, relPath);
   } catch {
     sourceText = null;
   }

@@ -46,12 +46,16 @@ export function resolveSafeProjectPath(projectDir: string, relPath: string): str
     throw new PathTraversalError('Path escapes project directory.');
   }
 
-  if (fs.existsSync(resolved)) {
+  try {
     const realRoot = fs.realpathSync(root);
     const realTarget = fs.realpathSync(resolved);
     const realPrefix = realRoot.endsWith(path.sep) ? realRoot : `${realRoot}${path.sep}`;
     if (!realTarget.startsWith(realPrefix)) {
       throw new PathTraversalError('Symlink target escapes project directory.');
+    }
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException)?.code !== 'ENOENT') {
+      throw err;
     }
   }
 
@@ -229,6 +233,34 @@ export async function getReviewDiff(
   return files;
 }
 
+/** Safely opens and reads a regular file inside projectDir using a single file descriptor (no TOCTOU). */
+export function readSafeProjectFile(projectDir: string, relPath: string): string {
+  const safePath = resolveSafeProjectPath(projectDir, relPath);
+  let fd: number;
+  try {
+    fd = fs.openSync(safePath, 'r');
+  } catch (err) {
+    const code = (err as NodeJS.ErrnoException)?.code;
+    if (code === 'ENOENT') {
+      throw new NotFoundError(`File not found: ${relPath}`);
+    }
+    if (code === 'EISDIR') {
+      throw new BadRequestError(`Target is not a regular file: ${relPath}`);
+    }
+    throw err;
+  }
+
+  try {
+    const stat = fs.fstatSync(fd);
+    if (!stat.isFile()) {
+      throw new BadRequestError(`Target is not a regular file: ${relPath}`);
+    }
+    return fs.readFileSync(fd, 'utf8');
+  } finally {
+    fs.closeSync(fd);
+  }
+}
+
 /** Reads a clamped line-numbered snippet from a file inside projectDir. */
 export function readFileSnippet(
   projectDir: string,
@@ -236,16 +268,7 @@ export function readFileSnippet(
   requestedStart?: number,
   requestedEnd?: number,
 ): FileSnippetResponse {
-  const safePath = resolveSafeProjectPath(projectDir, relPath);
-  if (!fs.existsSync(safePath)) {
-    throw new NotFoundError(`File not found: ${relPath}`);
-  }
-  const stat = fs.statSync(safePath);
-  if (!stat.isFile()) {
-    throw new BadRequestError(`Target is not a regular file: ${relPath}`);
-  }
-
-  const content = fs.readFileSync(safePath, 'utf8');
+  const content = readSafeProjectFile(projectDir, relPath);
   const allLines = content.split(/\r?\n/);
   const totalLines = allLines.length;
 

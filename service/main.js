@@ -4347,12 +4347,16 @@ function resolveSafeProjectPath(projectDir, relPath) {
   if (!resolved.startsWith(rootPrefix)) {
     throw new PathTraversalError("Path escapes project directory.");
   }
-  if (fs3.existsSync(resolved)) {
+  try {
     const realRoot = fs3.realpathSync(root);
     const realTarget = fs3.realpathSync(resolved);
     const realPrefix = realRoot.endsWith(path2.sep) ? realRoot : `${realRoot}${path2.sep}`;
     if (!realTarget.startsWith(realPrefix)) {
       throw new PathTraversalError("Symlink target escapes project directory.");
+    }
+  } catch (err2) {
+    if (err2?.code !== "ENOENT") {
+      throw err2;
     }
   }
   return resolved;
@@ -4498,16 +4502,33 @@ async function getReviewDiff(projectDir, baseRef, headRef, fileFilter) {
   }
   return files;
 }
-function readFileSnippet(projectDir, relPath, requestedStart, requestedEnd) {
+function readSafeProjectFile(projectDir, relPath) {
   const safePath = resolveSafeProjectPath(projectDir, relPath);
-  if (!fs3.existsSync(safePath)) {
-    throw new NotFoundError(`File not found: ${relPath}`);
+  let fd;
+  try {
+    fd = fs3.openSync(safePath, "r");
+  } catch (err2) {
+    const code = err2?.code;
+    if (code === "ENOENT") {
+      throw new NotFoundError(`File not found: ${relPath}`);
+    }
+    if (code === "EISDIR") {
+      throw new BadRequestError(`Target is not a regular file: ${relPath}`);
+    }
+    throw err2;
   }
-  const stat = fs3.statSync(safePath);
-  if (!stat.isFile()) {
-    throw new BadRequestError(`Target is not a regular file: ${relPath}`);
+  try {
+    const stat = fs3.fstatSync(fd);
+    if (!stat.isFile()) {
+      throw new BadRequestError(`Target is not a regular file: ${relPath}`);
+    }
+    return fs3.readFileSync(fd, "utf8");
+  } finally {
+    fs3.closeSync(fd);
   }
-  const content = fs3.readFileSync(safePath, "utf8");
+}
+function readFileSnippet(projectDir, relPath, requestedStart, requestedEnd) {
+  const content = readSafeProjectFile(projectDir, relPath);
   const allLines = content.split(/\r?\n/);
   const totalLines = allLines.length;
   const startLine = Math.max(1, Math.min(totalLines, Number.isFinite(requestedStart) ? Math.floor(requestedStart) : 1));
@@ -4745,10 +4766,7 @@ async function mapDiffHunksToSymbols(projectDir, relPath, rawDiff) {
   if (hunks.length === 0) return [];
   let sourceText = null;
   try {
-    const safePath = resolveSafeProjectPath(projectDir, relPath);
-    if (fs4.existsSync(safePath) && fs4.statSync(safePath).isFile()) {
-      sourceText = fs4.readFileSync(safePath, "utf8");
-    }
+    sourceText = readSafeProjectFile(projectDir, relPath);
   } catch {
     sourceText = null;
   }
