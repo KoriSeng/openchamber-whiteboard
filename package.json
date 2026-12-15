@@ -52,7 +52,7 @@
     "@types/react-dom": "^19.0.0",
     "@vscode/tree-sitter-wasm": "^0.3.1",
     "esbuild": "^0.25.0",
-    "typescript": "^5.8.0"
+    "typescript": "^7.0.2"
   },
   "openchamber": {
     "apiVersion": 1,
