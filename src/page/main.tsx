@@ -1,18 +1,29 @@
 import '@xyflow/react/dist/style.css';
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { connectHost, type HostClient } from '@openchamber/sdk';
+import { connectHost, type HostClient, type JsonValue } from '@openchamber/sdk';
 import { applyHostReady } from '@openchamber/sdk/ui';
+import {
+  buildDecisionChallengePrompt,
+  buildNodeChallengePrompt,
+  buildWhiteboardReviewPrompt,
+} from '../shared/prompts.ts';
 import type {
   ClassifiedFileDiff,
   CodeAnchor,
+  DecisionEntry,
+  DiagramNode,
   FileSnippetResponse,
   WhiteboardReview,
   WhiteboardReviewSummary,
 } from '../shared/schema.ts';
 import { describeServiceError, fetchServiceJson } from '../shared/serviceClient.ts';
+import { CodeSnippetCard } from './CodeSnippetCard.tsx';
+import { DecisionLog } from './DecisionLog.tsx';
 import { DiagramCanvas, type SelectionTarget } from './DiagramCanvas.tsx';
 import { DiffDrawer } from './DiffDrawer.tsx';
+
+type DrawerTab = 'diff' | 'decisions';
 
 function PageApp({ host }: { host: HostClient }) {
   const [directory, setDirectory] = useState<string | null>(null);
@@ -20,6 +31,9 @@ function PageApp({ host }: { host: HostClient }) {
   const [activeReviewId, setActiveReviewId] = useState<string | null>(null);
   const [review, setReview] = useState<WhiteboardReview | null>(null);
   const [activeDiagramId, setActiveDiagramId] = useState<string | null>(null);
+  const [drawerTab, setDrawerTab] = useState<DrawerTab>('diff');
+  const [drawerOpen, setDrawerOpen] = useState(true);
+  const [canvasPercent, setCanvasPercent] = useState(56);
   const [files, setFiles] = useState<ClassifiedFileDiff[]>([]);
   const [diffLoading, setDiffLoading] = useState(false);
   const [diffError, setDiffError] = useState<string | null>(null);
@@ -33,6 +47,7 @@ function PageApp({ host }: { host: HostClient }) {
   const dirRef = useRef<string | null>(null);
   const activeReviewIdRef = useRef<string | null>(null);
   activeReviewIdRef.current = activeReviewId;
+  const mainContainerRef = useRef<HTMLElement | null>(null);
 
   const loadReviewDetail = useCallback(
     async (targetDir: string, reviewId: string) => {
@@ -139,40 +154,24 @@ function PageApp({ host }: { host: HostClient }) {
     };
   }, [host, loadWorkspaceReviews]);
 
-  const handleSelectReviewChange = async (nextReviewId: string) => {
-    setActiveReviewId(nextReviewId);
-    setSelectedAnchor(null);
-    setSelectedTargetId(null);
-    setSnippet(null);
-    setActiveDiagramId(null);
-    void host.storage.set('selectedReviewId', nextReviewId).catch(() => {});
-    if (directory) {
-      await loadReviewDetail(directory, nextReviewId);
-    }
-  };
+  const inspectAnchor = useCallback(
+    async (anchor: CodeAnchor, label: string) => {
+      setSelectedLabel(label);
+      setSelectedAnchor(anchor);
+      setDrawerOpen(true);
 
-  const handleSelectTarget = useCallback(
-    async (target: SelectionTarget) => {
-      setSelectedTargetId(target.id);
-      setSelectedLabel(target.label);
-      if (!target.anchor || !directory) {
-        setSelectedAnchor(null);
-        setSnippet(null);
-        setSnippetError(null);
-        return;
-      }
+      if (!directory) return;
 
-      setSelectedAnchor(target.anchor);
       setSnippetLoading(true);
       setSnippetError(null);
 
-      const start = Math.max(1, target.anchor.startLine - 5);
-      const end = (target.anchor.endLine ?? target.anchor.startLine) + 5;
+      const start = Math.max(1, anchor.startLine - 5);
+      const end = (anchor.endLine ?? anchor.startLine) + 5;
 
       try {
         const resp = await fetchServiceJson<FileSnippetResponse>(host, '/file', {
           dir: directory,
-          path: target.anchor.filePath,
+          path: anchor.filePath,
           start: String(start),
           end: String(end),
         });
@@ -187,130 +186,511 @@ function PageApp({ host }: { host: HostClient }) {
     [directory, host],
   );
 
+  const handleSelectTarget = useCallback(
+    async (target: SelectionTarget) => {
+      setSelectedTargetId(target.id);
+      setSelectedLabel(target.label);
+      if (!target.anchor) {
+        setSelectedAnchor(null);
+        setSnippet(null);
+        setSnippetError(null);
+        return;
+      }
+      setDrawerTab('diff');
+      await inspectAnchor(target.anchor, target.label);
+    },
+    [inspectAnchor],
+  );
+
+  const handleSelectReviewChange = async (nextReviewId: string) => {
+    setActiveReviewId(nextReviewId);
+    setSelectedAnchor(null);
+    setSelectedTargetId(null);
+    setSnippet(null);
+    setActiveDiagramId(null);
+    void host.storage.set('selectedReviewId', nextReviewId).catch(() => {});
+    if (directory) {
+      await loadReviewDetail(directory, nextReviewId);
+    }
+  };
+
+  const sendChallengeToAgent = useCallback(
+    async (kind: 'node' | 'decision', targetId: string, title: string, prompt: string, anchor?: CodeAnchor) => {
+      if (!review) return;
+
+      const data: Record<string, JsonValue> = {
+        reviewId: review.id,
+        kind,
+        targetId,
+      };
+      if (anchor) {
+        data.filePath = anchor.filePath;
+        data.startLine = anchor.startLine;
+      }
+
+      try {
+        await host.attach({
+          providerId: 'openchamber-whiteboard',
+          id: `${review.id}:${kind}:${targetId}`.slice(0, 128),
+          title: title.slice(0, 200),
+          url: `whiteboard://review/${encodeURIComponent(review.id)}/${kind}/${encodeURIComponent(targetId)}`,
+          text: prompt,
+          data,
+        });
+      } catch {
+        // Older host versions or strict attach validators shouldn't block compose
+      }
+
+      await host.compose({ text: prompt, mode: 'replace' });
+      await host.toast({
+        kind: 'info',
+        message: 'Sent context to chat composer — review and press Send.',
+      });
+    },
+    [host, review],
+  );
+
+  const handleChallengeNode = useCallback(
+    (node: DiagramNode) => {
+      if (!review) return;
+      const prompt = buildNodeChallengePrompt(review, node);
+      void sendChallengeToAgent('node', node.id, `Verify ${node.label}`, prompt, node.anchor);
+    },
+    [review, sendChallengeToAgent],
+  );
+
+  const handleChallengeDecision = useCallback(
+    (decision: DecisionEntry) => {
+      if (!review) return;
+      const prompt = buildDecisionChallengePrompt(review, decision);
+      void sendChallengeToAgent(
+        'decision',
+        decision.id,
+        `Decision: ${decision.title}`,
+        prompt,
+        decision.anchors[0],
+      );
+    },
+    [review, sendChallengeToAgent],
+  );
+
+  const handleAskCreateReview = async () => {
+    await host.compose({
+      text: buildWhiteboardReviewPrompt(directory),
+      mode: 'replace',
+    });
+    await host.toast({
+      kind: 'info',
+      message: 'Inserted Whiteboard review prompt into chat composer.',
+    });
+  };
+
+  const handleStartResize = (e: React.MouseEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    const container = mainContainerRef.current;
+    if (!container) return;
+
+    const onMove = (moveEvent: MouseEvent) => {
+      const rect = container.getBoundingClientRect();
+      if (rect.width <= 0) return;
+      const pct = ((moveEvent.clientX - rect.left) / rect.width) * 100;
+      setCanvasPercent(Math.min(75, Math.max(30, pct)));
+    };
+
+    const onUp = () => {
+      window.removeEventListener('mousemove', onMove);
+      window.removeEventListener('mouseup', onUp);
+    };
+
+    window.addEventListener('mousemove', onMove);
+    window.addEventListener('mouseup', onUp);
+  };
+
   const activeDiagram =
     review?.diagrams.find((d) => d.id === activeDiagramId) ?? review?.diagrams[0] ?? null;
+
+  const decisions = review?.decisions ?? [];
+  const autonomousCount = useMemo(
+    () => decisions.filter((d) => d.autonomy === 'agent-autonomous').length,
+    [decisions],
+  );
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', width: '100%', height: '100%' }}>
       <header
         style={{
           display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: '12px',
-          padding: '10px 14px',
+          flexDirection: 'column',
           borderBottom: '1px solid var(--oc-border, #2b303a)',
           background: 'var(--oc-elevated, #1a1d24)',
           flexShrink: 0,
         }}
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0 }}>
-          <span style={{ fontWeight: 700, fontSize: '14px' }}>Whiteboard Review</span>
-          {summaries.length > 0 && (
-            <select
-              value={activeReviewId ?? ''}
-              onChange={(e) => void handleSelectReviewChange(e.target.value)}
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: '10px',
+            padding: '8px 14px',
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flex: 1, minWidth: 0 }}>
+            <span style={{ fontWeight: 700, fontSize: '14px', whiteSpace: 'nowrap' }}>
+              Whiteboard Review
+            </span>
+            {summaries.length > 0 && (
+              <select
+                value={activeReviewId ?? ''}
+                onChange={(e) => void handleSelectReviewChange(e.target.value)}
+                style={{
+                  flex: 1,
+                  maxWidth: '420px',
+                  minWidth: '160px',
+                  padding: '4px 8px',
+                  borderRadius: 'var(--oc-radius, 6px)',
+                  border: '1px solid var(--oc-border, #2b303a)',
+                  background: 'var(--oc-bg, #111317)',
+                  color: 'var(--oc-fg, #e6e8ec)',
+                  fontSize: '12px',
+                }}
+              >
+                {summaries.map((item) => (
+                  <option key={item.id} value={item.id}>
+                    {item.baseRef} → {item.headRef}: {item.summary.slice(0, 64)}
+                  </option>
+                ))}
+              </select>
+            )}
+            {review && (
+              <span
+                style={{
+                  fontFamily: 'var(--oc-mono, monospace)',
+                  fontSize: '11px',
+                  padding: '2px 8px',
+                  borderRadius: '999px',
+                  background: 'var(--oc-muted-surface, #242933)',
+                  color: 'var(--oc-primary-text, #60a5fa)',
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                {review.baseRef}...{review.headRef}
+              </span>
+            )}
+          </div>
+
+          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexShrink: 0 }}>
+            <button
+              type="button"
+              onClick={() => void handleAskCreateReview()}
+              disabled={!directory}
               style={{
-                maxWidth: '320px',
-                padding: '4px 8px',
+                padding: '5px 10px',
                 borderRadius: 'var(--oc-radius, 6px)',
                 border: '1px solid var(--oc-border, #2b303a)',
-                background: 'var(--oc-bg, #111317)',
-                color: 'var(--oc-fg, #e6e8ec)',
-                fontSize: '12px',
-              }}
-            >
-              {summaries.map((item) => (
-                <option key={item.id} value={item.id}>
-                  {item.baseRef} → {item.headRef}: {item.summary.slice(0, 48)}
-                </option>
-              ))}
-            </select>
-          )}
-          {review && (
-            <span
-              style={{
-                fontFamily: 'var(--oc-mono, monospace)',
-                fontSize: '11px',
-                padding: '2px 8px',
-                borderRadius: '999px',
                 background: 'var(--oc-muted-surface, #242933)',
-                color: 'var(--oc-primary-text, #60a5fa)',
+                color: 'var(--oc-fg, #e6e8ec)',
+                cursor: directory ? 'pointer' : 'not-allowed',
+                fontSize: '12px',
+                whiteSpace: 'nowrap',
               }}
             >
-              {review.baseRef}...{review.headRef}
-            </span>
-          )}
+              New Review
+            </button>
+            <button
+              type="button"
+              onClick={() => void loadWorkspaceReviews(directory, activeReviewId)}
+              style={{
+                padding: '5px 10px',
+                borderRadius: 'var(--oc-radius, 6px)',
+                border: '1px solid var(--oc-border, #2b303a)',
+                background: 'transparent',
+                color: 'var(--oc-fg, #e6e8ec)',
+                cursor: 'pointer',
+                fontSize: '12px',
+                whiteSpace: 'nowrap',
+              }}
+            >
+              Refresh
+            </button>
+          </div>
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-          {review?.diagrams.map((diag) => {
-            const isActive = diag.id === activeDiagram?.id;
-            return (
+        {review && (
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: '12px',
+              padding: '6px 14px',
+              borderTop: '1px solid var(--oc-border, #2b303a)',
+              background: 'var(--oc-bg, #111317)',
+            }}
+          >
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '6px',
+                overflowX: 'auto',
+                minWidth: 0,
+                paddingBottom: '1px',
+              }}
+            >
+              {review.diagrams.map((diag) => {
+                const isActive = diag.id === activeDiagram?.id;
+                return (
+                  <button
+                    key={diag.id}
+                    type="button"
+                    onClick={() => setActiveDiagramId(diag.id)}
+                    style={{
+                      padding: '4px 10px',
+                      borderRadius: 'var(--oc-radius, 6px)',
+                      border: isActive
+                        ? '1px solid var(--oc-primary, #3b82f6)'
+                        : '1px solid var(--oc-border, #2b303a)',
+                      background: isActive ? 'var(--oc-primary, #3b82f6)' : 'var(--oc-elevated, #1a1d24)',
+                      color: isActive ? 'var(--oc-primary-fg, #ffffff)' : 'var(--oc-fg, #e6e8ec)',
+                      cursor: 'pointer',
+                      fontSize: '12px',
+                      fontWeight: 500,
+                      whiteSpace: 'nowrap',
+                      flexShrink: 0,
+                    }}
+                  >
+                    {diag.title} <span style={{ opacity: 0.78 }}>({diag.type})</span>
+                  </button>
+                );
+              })}
+            </div>
+
+            <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexShrink: 0 }}>
               <button
-                key={diag.id}
                 type="button"
-                onClick={() => setActiveDiagramId(diag.id)}
+                onClick={() => {
+                  setDrawerTab('diff');
+                  setDrawerOpen(true);
+                }}
                 style={{
-                  padding: '5px 10px',
+                  padding: '4px 10px',
                   borderRadius: 'var(--oc-radius, 6px)',
-                  border: isActive
-                    ? '1px solid var(--oc-primary, #3b82f6)'
-                    : '1px solid var(--oc-border, #2b303a)',
-                  background: isActive ? 'var(--oc-primary, #3b82f6)' : 'transparent',
-                  color: isActive ? 'var(--oc-primary-fg, #ffffff)' : 'var(--oc-fg, #e6e8ec)',
+                  border:
+                    drawerOpen && drawerTab === 'diff'
+                      ? '1px solid var(--oc-primary, #3b82f6)'
+                      : '1px solid var(--oc-border, #2b303a)',
+                  background:
+                    drawerOpen && drawerTab === 'diff'
+                      ? 'var(--oc-selection, rgba(59,130,246,0.18))'
+                      : 'transparent',
+                  color:
+                    drawerOpen && drawerTab === 'diff'
+                      ? 'var(--oc-primary-text, #60a5fa)'
+                      : 'var(--oc-fg, #e6e8ec)',
                   cursor: 'pointer',
                   fontSize: '12px',
                   fontWeight: 500,
+                  whiteSpace: 'nowrap',
                 }}
               >
-                {diag.title} ({diag.type})
+                Diff ({files.length})
               </button>
-            );
-          })}
-          <button
-            type="button"
-            onClick={() => void loadWorkspaceReviews(directory, activeReviewId)}
-            style={{
-              padding: '5px 10px',
-              borderRadius: 'var(--oc-radius, 6px)',
-              border: '1px solid var(--oc-border, #2b303a)',
-              background: 'transparent',
-              color: 'var(--oc-fg, #e6e8ec)',
-              cursor: 'pointer',
-              fontSize: '12px',
-            }}
-          >
-            Refresh
-          </button>
-        </div>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setDrawerTab('decisions');
+                  setDrawerOpen(true);
+                }}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '6px',
+                  padding: '4px 10px',
+                  borderRadius: 'var(--oc-radius, 6px)',
+                  border:
+                    drawerOpen && drawerTab === 'decisions'
+                      ? '1px solid var(--oc-primary, #3b82f6)'
+                      : '1px solid var(--oc-border, #2b303a)',
+                  background:
+                    drawerOpen && drawerTab === 'decisions'
+                      ? 'var(--oc-selection, rgba(59,130,246,0.18))'
+                      : 'transparent',
+                  color:
+                    drawerOpen && drawerTab === 'decisions'
+                      ? 'var(--oc-primary-text, #60a5fa)'
+                      : 'var(--oc-fg, #e6e8ec)',
+                  cursor: 'pointer',
+                  fontSize: '12px',
+                  fontWeight: 500,
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                <span>Decisions ({decisions.length})</span>
+                {autonomousCount > 0 && (
+                  <span
+                    style={{
+                      width: '7px',
+                      height: '7px',
+                      borderRadius: '999px',
+                      background: 'var(--oc-warning, #f59e0b)',
+                    }}
+                    title={`${autonomousCount} agent-autonomous decision(s)`}
+                  />
+                )}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setDrawerOpen((prev) => !prev)}
+                style={{
+                  padding: '4px 8px',
+                  borderRadius: 'var(--oc-radius, 6px)',
+                  border: '1px solid var(--oc-border, #2b303a)',
+                  background: 'transparent',
+                  color: 'var(--oc-muted, #9aa3b2)',
+                  cursor: 'pointer',
+                  fontSize: '11px',
+                  whiteSpace: 'nowrap',
+                }}
+                title={drawerOpen ? 'Expand diagram to full width' : 'Show side drawer'}
+              >
+                {drawerOpen ? 'Hide Drawer' : 'Show Drawer'}
+              </button>
+            </div>
+          </div>
+        )}
       </header>
 
-      <main style={{ flex: 1, display: 'flex', minHeight: 0 }}>
-        <section style={{ width: '55%', height: '100%', position: 'relative' }}>
-          <DiagramCanvas
-            diagram={activeDiagram}
-            selectedId={selectedTargetId}
-            onSelectTarget={(target) => void handleSelectTarget(target)}
-          />
-        </section>
-        <section style={{ width: '45%', height: '100%' }}>
-          <DiffDrawer
-            files={files}
-            diffLoading={diffLoading}
-            diffError={diffError}
-            selectedAnchor={selectedAnchor}
-            selectedLabel={selectedLabel}
-            snippet={snippet}
-            snippetLoading={snippetLoading}
-            snippetError={snippetError}
-            onClearAnchor={() => {
-              setSelectedAnchor(null);
-              setSelectedTargetId(null);
-              setSnippet(null);
+      <main ref={mainContainerRef} style={{ flex: 1, display: 'flex', minHeight: 0 }}>
+        {summaries.length === 0 && !diffLoading && !diffError ? (
+          <div
+            style={{
+              flex: 1,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              padding: '24px',
             }}
-          />
-        </section>
+          >
+            <div
+              style={{
+                maxWidth: '460px',
+                padding: '20px',
+                borderRadius: 'var(--oc-radius, 8px)',
+                border: '1px solid var(--oc-border, #2b303a)',
+                background: 'var(--oc-elevated, #1a1d24)',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '10px',
+              }}
+            >
+              <div style={{ fontWeight: 600, fontSize: '15px' }}>No Whiteboard reviews yet</div>
+              <div style={{ fontSize: '13px', lineHeight: 1.5, color: 'var(--oc-muted, #9aa3b2)' }}>
+                {directory
+                  ? 'Ask your OpenCode agent to analyze this branch and generate code-anchored architecture diagrams, pseudocode summaries, and an autonomous decision log.'
+                  : 'Open a project workspace in OpenChamber to inspect Whiteboard reviews.'}
+              </div>
+              {directory && (
+                <button
+                  type="button"
+                  onClick={() => void handleAskCreateReview()}
+                  style={{
+                    alignSelf: 'flex-start',
+                    padding: '7px 12px',
+                    borderRadius: 'var(--oc-radius, 6px)',
+                    border: 'none',
+                    background: 'var(--oc-primary, #3b82f6)',
+                    color: 'var(--oc-primary-fg, #ffffff)',
+                    cursor: 'pointer',
+                    fontSize: '12px',
+                    fontWeight: 600,
+                  }}
+                >
+                  Explain changes in Whiteboard
+                </button>
+              )}
+            </div>
+          </div>
+        ) : (
+          <>
+            <section
+              style={{
+                width: drawerOpen ? `${canvasPercent}%` : '100%',
+                height: '100%',
+                position: 'relative',
+                minWidth: 0,
+              }}
+            >
+              <DiagramCanvas
+                diagram={activeDiagram}
+                selectedId={selectedTargetId}
+                onSelectTarget={(target) => void handleSelectTarget(target)}
+                onChallengeNode={handleChallengeNode}
+              />
+            </section>
+
+            {drawerOpen && (
+              <>
+                <div
+                  onMouseDown={handleStartResize}
+                  style={{
+                    width: '5px',
+                    cursor: 'col-resize',
+                    background: 'var(--oc-border, #2b303a)',
+                    flexShrink: 0,
+                  }}
+                  title="Drag to resize canvas and drawer"
+                />
+                <section
+                  style={{
+                    flex: 1,
+                    minWidth: 0,
+                    height: '100%',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    background: 'var(--oc-bg, #111317)',
+                    overflow: 'hidden',
+                  }}
+                >
+                  {selectedAnchor && (
+                    <CodeSnippetCard
+                      anchor={selectedAnchor}
+                      label={selectedLabel}
+                      snippet={snippet}
+                      loading={snippetLoading}
+                      error={snippetError}
+                      showJumpToDiff={drawerTab !== 'diff'}
+                      onJumpToDiff={() => setDrawerTab('diff')}
+                      onClose={() => {
+                        setSelectedAnchor(null);
+                        setSelectedTargetId(null);
+                        setSnippet(null);
+                      }}
+                    />
+                  )}
+
+                  {drawerTab === 'diff' ? (
+                    <DiffDrawer
+                      files={files}
+                      diffLoading={diffLoading}
+                      diffError={diffError}
+                      selectedAnchor={selectedAnchor}
+                      onInspectAnchor={(anchor, label) => void inspectAnchor(anchor, label)}
+                    />
+                  ) : (
+                    <DecisionLog
+                      decisions={decisions}
+                      onInspectAnchor={(anchor, label) => void inspectAnchor(anchor, label)}
+                      onChallengeDecision={handleChallengeDecision}
+                    />
+                  )}
+                </section>
+              </>
+            )}
+          </>
+        )}
       </main>
     </div>
   );

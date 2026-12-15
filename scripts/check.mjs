@@ -6,6 +6,15 @@ import { parseManifestJson } from '@openchamber/sdk/schemas';
 const root = resolve(import.meta.dirname, '..');
 const problems = [];
 
+const REQUIRED_SERVICE_WASMS = [
+  'tree-sitter.wasm',
+  'tree-sitter-typescript.wasm',
+  'tree-sitter-tsx.wasm',
+  'tree-sitter-javascript.wasm',
+  'tree-sitter-python.wasm',
+  'tree-sitter-go.wasm',
+];
+
 const exists = (filePath) => access(filePath).then(() => true, () => false);
 
 const pagesIn = (manifestText) => [
@@ -49,6 +58,12 @@ const checkService = async (entry) => {
   }
   if (!code.includes('OPENCHAMBER_SERVICE_PORT')) {
     problems.push(`${entry} never reads OPENCHAMBER_SERVICE_PORT, so the host cannot reach it.`);
+  }
+  for (const wasmName of REQUIRED_SERVICE_WASMS) {
+    const wasmPath = join(dirname(servicePath), 'wasm', wasmName);
+    if (!(await exists(wasmPath))) {
+      problems.push(`service/wasm/${wasmName} is missing. Run npm run build:service.`);
+    }
   }
 };
 

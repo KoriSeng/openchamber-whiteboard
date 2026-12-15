@@ -1,8 +1,33 @@
-import { mkdirSync } from 'node:fs';
-import { dirname, resolve } from 'node:path';
+import { copyFileSync, mkdirSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
 import esbuild from 'esbuild';
 
 const root = resolve(import.meta.dirname, '..');
+
+const GRAMMAR_WASMS = [
+  'tree-sitter-typescript.wasm',
+  'tree-sitter-tsx.wasm',
+  'tree-sitter-javascript.wasm',
+  'tree-sitter-python.wasm',
+  'tree-sitter-go.wasm',
+];
+
+function copyServiceWasmAssets() {
+  const wasmOutDir = resolve(root, 'service/wasm');
+  mkdirSync(wasmOutDir, { recursive: true });
+
+  copyFileSync(
+    resolve(root, 'node_modules/web-tree-sitter/tree-sitter.wasm'),
+    join(wasmOutDir, 'tree-sitter.wasm'),
+  );
+
+  for (const filename of GRAMMAR_WASMS) {
+    copyFileSync(
+      resolve(root, 'node_modules/@vscode/tree-sitter-wasm/wasm', filename),
+      join(wasmOutDir, filename),
+    );
+  }
+}
 
 const TARGETS = {
   panel: {
@@ -34,6 +59,9 @@ const TARGETS = {
     minify: false,
     target: ['node20'],
     external: ['node:*'],
+    banner: {
+      js: "import { createRequire as __ocCreateRequire } from 'node:module'; const require = __ocCreateRequire(import.meta.url);",
+    },
   },
   plugin: {
     entryPoints: [resolve(root, 'src/plugin/index.ts')],
@@ -58,5 +86,8 @@ for (const name of names) {
   }
   mkdirSync(dirname(options.outfile), { recursive: true });
   await esbuild.build(options);
+  if (name === 'service') {
+    copyServiceWasmAssets();
+  }
   console.log(`Built ${name} -> ${options.outfile.slice(root.length + 1)}`);
 }

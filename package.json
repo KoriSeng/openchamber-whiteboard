@@ -1,6 +1,6 @@
 {
   "name": "openchamber-whiteboard",
-  "version": "0.1.0",
+  "version": "0.3.0",
   "description": "Native OpenChamber extension for code-anchored visual review canvases and classified Git diffs",
   "license": "MIT",
   "type": "module",
@@ -20,12 +20,14 @@
     "@xyflow/react": "^12.0.0",
     "elkjs": "^0.9.3",
     "react": "^19.0.0",
-    "react-dom": "^19.0.0"
+    "react-dom": "^19.0.0",
+    "web-tree-sitter": "^0.25.10"
   },
   "devDependencies": {
     "@types/node": "^22.0.0",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
+    "@vscode/tree-sitter-wasm": "^0.3.1",
     "esbuild": "^0.25.0",
     "typescript": "^5.8.0"
   },
@@ -45,6 +47,7 @@
         "entry": "page/index.html",
         "title": "Whiteboard Review"
       },
+      "attach": "panel",
       "capabilities": [
         "files"
       ],

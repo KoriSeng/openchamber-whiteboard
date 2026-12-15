@@ -4,6 +4,7 @@ import http from 'node:http';
 import path from 'node:path';
 import { createServiceHost, readSessionEventRequest } from '@openchamber/sdk';
 import { isValidReviewId, listReviews, readReview } from '../shared/storage.ts';
+import { mapDiffHunksToSymbols } from './ast.ts';
 import { buildClassifiedDiffs } from './classifier.ts';
 import {
   BadRequestError,
@@ -154,6 +155,20 @@ const server = http.createServer(async (req, res) => {
       const fileFilter = url.searchParams.get('file') ?? undefined;
       const parsedFiles = await getReviewDiff(projectDir, review.baseRef, review.headRef, fileFilter);
       const files = buildClassifiedDiffs(parsedFiles, review.hunkOverrides);
+      await Promise.all(
+        files.map(async (file) => {
+          if (file.status === 'deleted') return;
+          if (file.category !== 'logic' && file.category !== 'test') return;
+          try {
+            const symbols = await mapDiffHunksToSymbols(projectDir, file.filePath, file.rawDiff);
+            if (symbols.length > 0) {
+              file.hunkSymbols = symbols;
+            }
+          } catch {
+            // AST enrichment is best-effort; never fail diff response
+          }
+        }),
+      );
       sendJson(res, 200, { files });
       return;
     }

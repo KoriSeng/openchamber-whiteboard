@@ -1,7 +1,8 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { connectHost, type HostClient } from '@openchamber/sdk';
+import { connectHost, isGuestAttachItem, type HostClient } from '@openchamber/sdk';
 import { applyHostReady } from '@openchamber/sdk/ui';
+import { buildWhiteboardReviewPrompt } from '../shared/prompts.ts';
 import type { WhiteboardReviewSummary } from '../shared/schema.ts';
 import { describeServiceError, fetchServiceJson } from '../shared/serviceClient.ts';
 
@@ -22,16 +23,6 @@ function basenameOf(dir: string | null): string {
   if (!dir) return 'No project';
   const parts = dir.replace(/\\/g, '/').split('/').filter(Boolean);
   return parts[parts.length - 1] ?? dir;
-}
-
-function buildReviewPrompt(directory: string | null, sessionTitle?: string): string {
-  const scope = directory ? ` in \`${directory}\`` : '';
-  const titleHint = sessionTitle ? ` (session: "${sessionTitle}")` : '';
-  return [
-    `Create a Whiteboard review${scope}${titleHint} comparing the current branch against its base branch (e.g. \`main\`).`,
-    '1. Call `whiteboard_create_review` with `baseRef`, `headRef`, and a concise `summary`.',
-    '2. Call `whiteboard_add_diagram` for the main architecture and/or request-flow changes, ensuring every modified node and edge includes a valid `anchor` (`filePath`, `startLine`, optional `endLine`, `symbol`).',
-  ].join('\n');
 }
 
 function PanelApp({ host }: { host: HostClient }) {
@@ -105,6 +96,15 @@ function PanelApp({ host }: { host: HostClient }) {
     });
 
     const unsubItem = host.onItem((item) => {
+      if (isGuestAttachItem(item)) {
+        const data = item.data;
+        if (data && typeof data === 'object' && !Array.isArray(data) && typeof data.reviewId === 'string') {
+          setSelectedId(data.reviewId);
+          void host.storage.set('selectedReviewId', data.reviewId).catch(() => {});
+        }
+        return;
+      }
+
       if (
         item &&
         'kind' in item &&
@@ -112,7 +112,7 @@ function PanelApp({ host }: { host: HostClient }) {
         item.action === 'review-branch-whiteboard'
       ) {
         void host.compose({
-          text: buildReviewPrompt(item.directory ?? dirRef.current, item.sessionTitle),
+          text: buildWhiteboardReviewPrompt(item.directory ?? dirRef.current, item.sessionTitle),
           mode: 'replace',
         });
         void host.toast({
@@ -150,7 +150,7 @@ function PanelApp({ host }: { host: HostClient }) {
   const handleAskAgent = async () => {
     try {
       await host.compose({
-        text: buildReviewPrompt(directory),
+        text: buildWhiteboardReviewPrompt(directory),
         mode: 'replace',
       });
       await host.toast({

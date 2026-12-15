@@ -75,6 +75,16 @@ export interface WhiteboardReview {
 
 export type HunkCategory = 'logic' | 'test' | 'docs' | 'config' | 'generated';
 
+export interface DiffHunkSymbol {
+  symbol: string;
+  kind: string;
+  startLine: number;
+  endLine: number;
+  hunkStartLine: number;
+  hunkEndLine: number;
+  source: 'tree-sitter' | 'heuristic';
+}
+
 export interface ClassifiedFileDiff {
   filePath: string;
   status: 'added' | 'modified' | 'deleted' | 'renamed';
@@ -84,6 +94,7 @@ export interface ClassifiedFileDiff {
   deletions: number;
   rawDiff: string;
   overrides: SemanticHunkOverride[];
+  hunkSymbols?: DiffHunkSymbol[];
 }
 
 export interface WhiteboardReviewSummary {

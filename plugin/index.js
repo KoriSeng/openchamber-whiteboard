@@ -152,6 +152,21 @@ function generateId(prefix) {
 function jsonResult(payload) {
   return { content: JSON.stringify(payload) };
 }
+function normalizeRelPath(filePath) {
+  return filePath.replace(/\\/g, "/").replace(/^\.\//, "").trim();
+}
+var HUNK_OVERRIDE_SCHEMA = {
+  type: "object",
+  properties: {
+    filePath: { type: "string", description: "Project-relative file path" },
+    symbol: { type: "string", description: "Enclosing function, method, or class name" },
+    pseudocode: { type: "string", description: "Concise readable gist of the function changes" },
+    importance: { type: "string", enum: ["high", "medium", "low"] },
+    collapsedByDefault: { type: "boolean" }
+  },
+  required: ["filePath", "symbol", "pseudocode", "importance"],
+  additionalProperties: false
+};
 function validateDiagramGraph(nodes, edges) {
   const nodeIds = /* @__PURE__ */ new Set();
   for (const node of nodes) {
@@ -277,6 +292,155 @@ var whiteboardPlugin = {
             type,
             nodeCount: nodes.length,
             edgeCount: edges.length
+          });
+        }
+      });
+      tools.add({
+        name: "whiteboard_annotate_diff",
+        description: "Attach or update readable pseudocode summaries for modified symbols in an existing Whiteboard review.",
+        options: { codemode: false },
+        input: {
+          type: "object",
+          properties: {
+            reviewId: { type: "string", description: "Review ID returned by whiteboard_create_review" },
+            overrides: { type: "array", items: HUNK_OVERRIDE_SCHEMA },
+            projectDir: { type: "string", description: "Optional absolute project directory override" }
+          },
+          required: ["reviewId", "overrides"],
+          additionalProperties: false
+        },
+        async execute(args, execCtx) {
+          const reviewId = typeof args.reviewId === "string" ? args.reviewId.trim() : "";
+          const overrides = Array.isArray(args.overrides) ? args.overrides : [];
+          if (!reviewId) {
+            return jsonResult({ error: "reviewId is required." });
+          }
+          if (overrides.length === 0) {
+            return jsonResult({ error: "overrides must contain at least one entry." });
+          }
+          const normalizedOverrides = [];
+          for (const entry of overrides) {
+            const filePath = typeof entry?.filePath === "string" ? normalizeRelPath(entry.filePath) : "";
+            const symbol = typeof entry?.symbol === "string" ? entry.symbol.trim() : "";
+            const pseudocode = typeof entry?.pseudocode === "string" ? entry.pseudocode.trim() : "";
+            const importance = entry?.importance;
+            if (!filePath || !symbol || !pseudocode) {
+              return jsonResult({
+                error: "Every override requires non-empty filePath, symbol, and pseudocode."
+              });
+            }
+            if (!["high", "medium", "low"].includes(importance)) {
+              return jsonResult({ error: `Invalid importance "${String(importance)}".` });
+            }
+            normalizedOverrides.push({
+              filePath,
+              symbol,
+              pseudocode,
+              importance,
+              ...typeof entry.collapsedByDefault === "boolean" ? { collapsedByDefault: entry.collapsedByDefault } : {}
+            });
+          }
+          const projectDir = resolveProjectDir(args.projectDir, execCtx, ctx);
+          const review = readReview(projectDir, reviewId);
+          if (!review) {
+            return jsonResult({ error: `Review "${reviewId}" not found for project "${projectDir}".` });
+          }
+          let updated = 0;
+          for (const next of normalizedOverrides) {
+            const idx = review.hunkOverrides.findIndex(
+              (existing) => normalizeRelPath(existing.filePath) === next.filePath && existing.symbol === next.symbol
+            );
+            if (idx >= 0) {
+              review.hunkOverrides[idx] = next;
+            } else {
+              review.hunkOverrides.push(next);
+            }
+            updated += 1;
+          }
+          review.updatedAt = (/* @__PURE__ */ new Date()).toISOString();
+          writeReview(review);
+          return jsonResult({
+            reviewId,
+            updated,
+            totalOverrides: review.hunkOverrides.length
+          });
+        }
+      });
+      tools.add({
+        name: "whiteboard_add_decision",
+        description: "Log an architectural or implementation decision (agent-autonomous or user-directed) with code anchors.",
+        options: { codemode: false },
+        input: {
+          type: "object",
+          properties: {
+            reviewId: { type: "string", description: "Review ID returned by whiteboard_create_review" },
+            title: { type: "string", description: "Short decision title" },
+            rationale: { type: "string", description: "Why this choice was made" },
+            alternativesConsidered: {
+              type: "array",
+              items: { type: "string" },
+              description: "Optional rejected alternatives"
+            },
+            autonomy: {
+              type: "string",
+              enum: ["agent-autonomous", "user-directed"]
+            },
+            anchors: { type: "array", items: CODE_ANCHOR_SCHEMA },
+            projectDir: { type: "string", description: "Optional absolute project directory override" }
+          },
+          required: ["reviewId", "title", "rationale", "autonomy", "anchors"],
+          additionalProperties: false
+        },
+        async execute(args, execCtx) {
+          const reviewId = typeof args.reviewId === "string" ? args.reviewId.trim() : "";
+          const title = typeof args.title === "string" ? args.title.trim() : "";
+          const rationale = typeof args.rationale === "string" ? args.rationale.trim() : "";
+          const autonomy = args.autonomy;
+          const rawAnchors = Array.isArray(args.anchors) ? args.anchors : [];
+          const alternatives = Array.isArray(args.alternativesConsidered) ? args.alternativesConsidered.filter((item) => typeof item === "string" && item.trim().length > 0).map((item) => item.trim()) : void 0;
+          if (!reviewId || !title || !rationale) {
+            return jsonResult({ error: "reviewId, title, and rationale are required." });
+          }
+          if (!["agent-autonomous", "user-directed"].includes(autonomy)) {
+            return jsonResult({ error: `Invalid autonomy "${String(autonomy)}".` });
+          }
+          const anchors = [];
+          for (const anchor of rawAnchors) {
+            const filePath = typeof anchor?.filePath === "string" ? normalizeRelPath(anchor.filePath) : "";
+            const startLine = Number(anchor?.startLine);
+            if (!filePath || !Number.isInteger(startLine) || startLine < 1) {
+              return jsonResult({
+                error: "Every anchor requires filePath and a positive integer startLine."
+              });
+            }
+            anchors.push({
+              filePath,
+              startLine,
+              ...Number.isInteger(anchor.endLine) && anchor.endLine >= startLine ? { endLine: anchor.endLine } : {},
+              ...typeof anchor.symbol === "string" && anchor.symbol.trim() ? { symbol: anchor.symbol.trim() } : {}
+            });
+          }
+          const projectDir = resolveProjectDir(args.projectDir, execCtx, ctx);
+          const review = readReview(projectDir, reviewId);
+          if (!review) {
+            return jsonResult({ error: `Review "${reviewId}" not found for project "${projectDir}".` });
+          }
+          const decisionId = generateId("dec");
+          const entry = {
+            id: decisionId,
+            title,
+            rationale,
+            ...alternatives && alternatives.length > 0 ? { alternativesConsidered: alternatives } : {},
+            autonomy,
+            anchors
+          };
+          review.decisions.push(entry);
+          review.updatedAt = (/* @__PURE__ */ new Date()).toISOString();
+          writeReview(review);
+          return jsonResult({
+            reviewId,
+            decisionId,
+            totalDecisions: review.decisions.length
           });
         }
       });
