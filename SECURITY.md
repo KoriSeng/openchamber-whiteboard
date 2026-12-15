@@ -30,7 +30,7 @@ You can expect an acknowledgment within 72 hours and a coordinated fix/advisory 
 
 ## Verifying Release Artifacts
 
-Release ZIP archives (starting after `v0.4.1`) include GitHub SLSA Build Provenance attestations signed via Sigstore alongside `SHA256SUMS.txt`. You can verify any downloaded release ZIP with the GitHub CLI and `shasum`:
+Release ZIP archives (starting with `v0.4.2`) include GitHub SLSA Build Provenance attestations signed via Sigstore alongside `SHA256SUMS.txt`. You can verify any downloaded release ZIP with the GitHub CLI and `shasum`:
 
 ```bash
 gh attestation verify openchamber-whiteboard-vX.Y.Z.zip -R KoriSeng/openchamber-whiteboard

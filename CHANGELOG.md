@@ -5,6 +5,18 @@ All notable changes to `openchamber-whiteboard` are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.4.2] - 2026-12-15
+
+### Added
+- Exact single-pass node card and edge label sizing via `@chenglou/pretext`, with deterministic character-count fallback in non-canvas environments.
+- GitHub SLSA Build Provenance Attestation (`actions/attest@v4`) for release ZIP archives, plus verification instructions in `SECURITY.md`.
+- Grouped Dependabot configuration covering production dependencies, development dependencies, and GitHub Actions.
+
+### Fixed
+- Eliminated TOCTOU file reads in `src/service/git.ts` and `src/service/ast.ts` by introducing single file-descriptor reads (`readSafeProjectFile`).
+- Upgraded CodeQL Action to `@v4` with `paths-ignore` for pre-bundled outputs (resolving all code scanning alerts).
+- Upgraded `@xyflow/react`, `elkjs`, `esbuild`, `typescript`, `@types/node`, and GitHub Actions dependencies.
+
 ## [0.4.1] - 2026-12-15
 
 ### Fixed
