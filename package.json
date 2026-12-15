@@ -40,7 +40,7 @@
   },
   "dependencies": {
     "@openchamber/sdk": "^2.10.1",
-    "@xyflow/react": "^12.0.0",
+    "@xyflow/react": "^13.1.0",
     "elkjs": "^0.9.3",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
