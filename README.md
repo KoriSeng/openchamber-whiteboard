@@ -4,8 +4,10 @@
 
 **Code-anchored visual review canvas, data-flow walkthroughs, and Tree-sitter semantic diffs — natively inside OpenChamber.**
 
+[![CI](https://github.com/KoriSeng/openchamber-whiteboard/actions/workflows/ci.yml/badge.svg)](https://github.com/KoriSeng/openchamber-whiteboard/actions/workflows/ci.yml)
+[![CodeQL](https://github.com/KoriSeng/openchamber-whiteboard/actions/workflows/codeql.yml/badge.svg)](https://github.com/KoriSeng/openchamber-whiteboard/actions/workflows/codeql.yml)
+[![Release](https://img.shields.io/github/v/release/KoriSeng/openchamber-whiteboard)](https://github.com/KoriSeng/openchamber-whiteboard/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
-[![Version](https://img.shields.io/badge/version-0.4.1-green.svg)](./package.json)
 [![OpenChamber](https://img.shields.io/badge/OpenChamber-%3E%3D%202.7.0-3b82f6.svg)](https://openchamber.dev)
 [![OpenCode](https://img.shields.io/badge/OpenCode-%3E%3D%202.2.0-8b5cf6.svg)](https://opencode.ai)
 
@@ -61,7 +63,7 @@ flowchart LR
    ```text
    https://github.com/KoriSeng/openchamber-whiteboard.git
    ```
-   *(Or select your local cloned folder.)*
+   *(Or download `openchamber-whiteboard-v*.zip` from [GitHub Releases](https://github.com/KoriSeng/openchamber-whiteboard/releases), or select your local cloned folder.)*
 3. Approve the requested capabilities (`files`, `service`, `opencodePlugin`).
 4. In any workspace:
    - Click **Explain Flow…** (in the **Whiteboard** rail panel or **Whiteboard Review** page) to ask your agent how a subsystem works, or

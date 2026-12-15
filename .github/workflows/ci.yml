@@ -1,0 +1,60 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        node-version: [22, 24]
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js ${{ matrix.node-version }}
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node-version }}
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Build extension bundles
+        run: npm run build
+
+      - name: Verify committed bundles match source
+        run: git diff --exit-code panel/ page/ service/ plugin/
+
+      - name: Validate OpenChamber manifest and bundle checks
+        run: npm run check
+
+      - name: Verify plugin has no external runtime imports
+        run: |
+          if grep -E "^import " plugin/index.js | grep -v 'node:'; then
+            echo "Disallowed non-node import found in plugin/index.js"
+            exit 1
+          fi
+
+      - name: Run test suite
+        run: npm test
+
+      - name: Audit production dependencies
+        run: npm audit --omit=dev --audit-level=high

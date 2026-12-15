@@ -1,0 +1,60 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*.*.*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Validate tag matches package.json version
+        if: startsWith(github.ref, 'refs/tags/')
+        run: |
+          TAG_VER="${GITHUB_REF_NAME#v}"
+          PKG_VER="$(node -p "require('./package.json').version")"
+          if [ "$TAG_VER" != "$PKG_VER" ]; then
+            echo "Tag version ($TAG_VER) does not match package.json version ($PKG_VER)"
+            exit 1
+          fi
+
+      - name: Typecheck, build, check, and test
+        run: |
+          npm run typecheck
+          npm run build
+          npm run check
+          npm test
+
+      - name: Package OpenChamber extension ZIP
+        run: npm run pack:zip
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          PKG_VER="$(node -p "require('./package.json').version")"
+          TAG="v${PKG_VER}"
+          ZIP_FILE="dist-release/openchamber-whiteboard-${TAG}.zip"
+          SUM_FILE="dist-release/SHA256SUMS.txt"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$ZIP_FILE" "$SUM_FILE" --clobber
+          else
+            gh release create "$TAG" "$ZIP_FILE" "$SUM_FILE" --title "$TAG" --generate-notes
+          fi

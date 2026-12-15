@@ -1,0 +1,43 @@
+# Changelog
+
+All notable changes to `openchamber-whiteboard` are documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [0.4.1] - 2026-12-15
+
+### Fixed
+- Rendered true ELK.js orthogonal edge routes (`sections`) and collision-free label placements (`labels[0]`), fixing overlaps on parallel and back-edges.
+- Switched edge label wrapping to `wordBreak: 'normal'` with `overflowWrap: 'break-word'` so long identifiers do not split trailing letters.
+- Tightened layer margins in ELK to eliminate unnecessarily wide horizontal gaps.
+
+### Added
+- **Compact | Wide** layout density toggle in the review header (persisted via `host.storage`).
+- Parallel-edge label separation and density sizing regression tests in `tests/v04.test.mjs`.
+- `THIRD_PARTY_NOTICES.md` generated from bundled `esbuild` metafiles (`npm run notices`).
+- GitHub Actions CI, CodeQL security scanning, automated release ZIP packaging, Dependabot, issue/PR templates, `CONTRIBUTING.md`, `SECURITY.md`, and `CODE_OF_CONDUCT.md`.
+
+## [0.4.0] - 2026-12-15
+
+### Added
+- **Explain Data Flow** mode (`mode: 'explain'` in `whiteboard_create_review` without requiring `baseRef`), plus **Explain Flow…** prompt inputs in the panel and page.
+- Floating **Walkthrough (Prev / Next / Reset)** bar on the canvas and `FlowWalkthrough` side drawer tab.
+- Live `fs.watch` refresh in `service/main.js` (200 ms debounced) emitting `whiteboard:refresh` mid-turn as the agent writes diagrams.
+
+### Fixed
+- Added explicit top-level numeric `width` / `height` on React Flow nodes and `onNodesChange` wiring so `<MiniMap>` renders color-coded node thumbnails and viewport outline.
+- Added `ViewportController` auto-`fitView` after async ELK layout and themed React Flow zoom controls (`src/page/canvas.css`).
+- Replaced `CMP`/`SVC`/`DB`/`ACT`/`FN`/`ENT` abbreviations with full plain-English kind badges.
+
+## [0.3.0] - 2026-12-15
+
+### Added
+- **v0.2 Semantic Diffs:** `whiteboard_annotate_diff` plugin tool, `web-tree-sitter` WASM AST hunk symbol mapper (`service/wasm/*.wasm` for TypeScript, TSX, JavaScript, Python, Go + heuristic fallback), category filter pills, and **Pseudocode Summary** cards with **Show Raw Diff** toggle.
+- **v0.3 Decision Log & Claim Challenge:** `whiteboard_add_decision` plugin tool, `DecisionLog` drawer tab with autonomy filter pills and clickable anchor chips, and **Ask Agent** / **Ask Agent About This** pushback loop via `host.attach` + `host.compose`.
+- Resizable split-pane divider and two-row scrollable diagram header.
+
+## [0.1.0] - 2026-12-15
+
+### Added
+- Initial OpenChamber extension MVP: `whiteboard_create_review`, `whiteboard_add_diagram`, `whiteboard_list_reviews`, authenticated loopback Git diff service, rail panel, and split-pane React Flow + ELK.js page.

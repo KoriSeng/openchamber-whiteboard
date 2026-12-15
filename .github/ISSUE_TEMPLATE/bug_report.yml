@@ -1,0 +1,51 @@
+name: Bug Report
+description: Report a bug or rendering/integration issue in openchamber-whiteboard
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting an issue! Please fill out the details below so we can reproduce it cleanly.
+  - type: dropdown
+    id: environment
+    attributes:
+      label: OpenChamber Environment
+      options:
+        - Coder remote workspace (HTTPS web proxy)
+        - OpenChamber Web (local/self-hosted)
+        - OpenChamber Desktop (Electron)
+        - Other
+    validations:
+      required: true
+  - type: input
+    id: versions
+    attributes:
+      label: Versions
+      description: Extension, OpenChamber, OpenCode, and Node versions
+      placeholder: "openchamber-whiteboard 0.4.1 | OpenChamber 2.10.x | OpenCode 2.2.x | Node 24"
+    validations:
+      required: true
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: Clear description of the bug and what you expected instead.
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open a project in OpenChamber
+        2. Run ...
+        3. Observe ...
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Console / service logs or screenshots
+      description: Paste relevant browser console errors, service logs, or drag-and-drop screenshots (please redact any private repository details).
+      render: text

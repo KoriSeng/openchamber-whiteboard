@@ -1,0 +1,29 @@
+# Security Policy
+
+## Supported Versions
+
+| Version | Supported |
+| :--- | :--- |
+| `0.4.x` | Yes |
+| `< 0.4.0` | No — please upgrade to the latest `0.4.x` release |
+
+## Reporting a Vulnerability
+
+Please **do not** open a public GitHub issue for security vulnerabilities.
+
+Instead, report vulnerabilities privately via GitHub's **Private Vulnerability Reporting** ("Security → Advisories → Report a vulnerability" on `KoriSeng/openchamber-whiteboard`) or email `kori.seng@icloud.com` with:
+
+- Affected component (`plugin`, `service`, `panel`, `page`, or packaging)
+- Reproduction steps or proof of concept
+- Potential impact
+
+You can expect an acknowledgment within 72 hours and a coordinated fix/advisory plan once verified.
+
+## Extension Security Invariants
+
+`openchamber-whiteboard` enforces the following boundaries:
+
+- **Loopback Isolation:** `service/main.js` binds strictly to `127.0.0.1` and requires timing-safe `Authorization: Bearer <OPENCHAMBER_SERVICE_TOKEN>` verification on every endpoint.
+- **No Shell Interpolation:** Git commands execute exclusively via `child_process.execFile("git", ...)` with strict ref validation (`isValidGitRef` rejects leading `-`, `..`, and control characters).
+- **Path & Symlink Containment:** File snippet and diff filters validate relative paths and `fs.realpathSync` containment inside the active `projectDir`, returning `403 Forbidden` on traversal attempts.
+- **Zero Direct Browser Loopback Access:** Guest iframes communicate solely through OpenChamber's authenticated `host.serviceRequest` bridge.
