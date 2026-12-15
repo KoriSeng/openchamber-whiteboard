@@ -84,6 +84,7 @@
           ]
         }
       },
+      "skills": "skills",
       "opencodePlugin": "plugin",
       "sessionEvents": {
         "events": [

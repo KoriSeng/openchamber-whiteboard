@@ -1,4 +1,4 @@
-import { access, readFile } from 'node:fs/promises';
+import { access, readdir, readFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { parseManifestJson } from '@openchamber/sdk/schemas';
@@ -92,6 +92,26 @@ const checkPlugin = async (pluginDir) => {
   }
 };
 
+const checkSkills = async (skillsDir) => {
+  const skillsPath = join(root, skillsDir);
+  if (!(await exists(skillsPath))) {
+    problems.push(`contributes.skills directory "${skillsDir}" is missing.`);
+    return;
+  }
+  const entries = await readdir(skillsPath, { withFileTypes: true });
+  let foundSkill = false;
+  for (const entry of entries) {
+    if (!entry.isDirectory()) continue;
+    if (await exists(join(skillsPath, entry.name, 'SKILL.md'))) {
+      foundSkill = true;
+      break;
+    }
+  }
+  if (!foundSkill) {
+    problems.push(`${skillsDir} must contain at least one <skill-name>/SKILL.md file.`);
+  }
+};
+
 const manifestPath = join(root, 'package.json');
 if (!(await exists(manifestPath))) {
   console.error(`No package.json in ${root}.`);
@@ -111,6 +131,9 @@ if (contributes.service) {
 }
 if (contributes.opencodePlugin) {
   await checkPlugin(contributes.opencodePlugin);
+}
+if (contributes.skills) {
+  await checkSkills(contributes.skills);
 }
 
 if (problems.length > 0) {

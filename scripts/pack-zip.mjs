@@ -24,6 +24,7 @@ const RUNTIME_ENTRIES = [
   'page',
   'service',
   'plugin',
+  'skills',
 ];
 
 for (const entry of RUNTIME_ENTRIES) {

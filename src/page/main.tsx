@@ -18,6 +18,14 @@ import {
   buildUnexplainedFilePrompt,
   buildWhiteboardReviewPrompt,
 } from '../shared/prompts.ts';
+import {
+  type AutoReviewMode,
+  type AutoReviewSettings,
+  DEFAULT_AUTO_REVIEW_MODE,
+  DEFAULT_MIN_LOGIC_FILES,
+  evaluateReviewNudge,
+  parseAutoReviewSettings,
+} from '../shared/nudge.ts';
 import type {
   ClassifiedFileDiff,
   CodeAnchor,
@@ -28,6 +36,7 @@ import type {
   WhiteboardProjectSummary,
   WhiteboardReview,
   WhiteboardReviewSummary,
+  WorkspaceChangeStatus,
 } from '../shared/schema.ts';
 import { describeServiceError, fetchServiceJson, postServiceJson } from '../shared/serviceClient.ts';
 import {
@@ -120,12 +129,25 @@ function PageApp({ host }: { host: HostClient }) {
   const [layoutDensity, setLayoutDensity] = useState<LayoutDensity>('compact');
   const [quickDraftBusy, setQuickDraftBusy] = useState(false);
   const [summarizingFile, setSummarizingFile] = useState<string | null>(null);
+  const [autoReviewSettings, setAutoReviewSettings] = useState<AutoReviewSettings>({
+    mode: DEFAULT_AUTO_REVIEW_MODE,
+    minLogicFiles: DEFAULT_MIN_LOGIC_FILES,
+  });
+  const [dismissedNudgeByProject, setDismissedNudgeByProject] = useState<Record<string, string>>({});
+  const [changeStatus, setChangeStatus] = useState<WorkspaceChangeStatus | null>(null);
+  const [settingsOpen, setSettingsOpen] = useState(false);
 
   const hostDirRef = useRef<string | null>(null);
   const selectedDirRef = useRef<string | null>(null);
   selectedDirRef.current = selectedProjectDir;
   const activeReviewIdRef = useRef<string | null>(null);
   activeReviewIdRef.current = activeReviewId;
+  const autoReviewSettingsRef = useRef<AutoReviewSettings>(autoReviewSettings);
+  autoReviewSettingsRef.current = autoReviewSettings;
+  const dismissedNudgeRef = useRef<Record<string, string>>(dismissedNudgeByProject);
+  dismissedNudgeRef.current = dismissedNudgeByProject;
+  const autoDraftAttemptedRef = useRef<Set<string>>(new Set());
+  const handleQuickDraftRef = useRef<() => Promise<void>>(async () => {});
   const initializedRef = useRef(false);
 
   const rootContainerRef = useRef<HTMLDivElement | null>(null);
@@ -165,6 +187,30 @@ function PageApp({ host }: { host: HostClient }) {
       return [];
     }
   }, [host]);
+
+  const loadChangeStatus = useCallback(
+    async (targetDir: string | null): Promise<WorkspaceChangeStatus | null> => {
+      if (!targetDir) {
+        setChangeStatus(null);
+        return null;
+      }
+      try {
+        const status = await fetchServiceJson<WorkspaceChangeStatus>(host, '/change-status', {
+          dir: targetDir,
+        });
+        if (normalizeDirPath(selectedDirRef.current) === normalizeDirPath(targetDir)) {
+          setChangeStatus(status);
+        }
+        return status;
+      } catch {
+        if (normalizeDirPath(selectedDirRef.current) === normalizeDirPath(targetDir)) {
+          setChangeStatus(null);
+        }
+        return null;
+      }
+    },
+    [host],
+  );
 
   const loadReviewDetail = useCallback(
     async (targetDir: string, reviewId: string, resetDefaultTab = false) => {
@@ -210,9 +256,11 @@ function PageApp({ host }: { host: HostClient }) {
         setReview(null);
         setFiles([]);
         setFreshness(null);
+        setChangeStatus(null);
         return;
       }
       setDiffError(null);
+      void loadChangeStatus(targetDir);
       try {
         const [{ reviews }, storedMapRaw, legacyId] = await Promise.all([
           fetchServiceJson<{ reviews: WhiteboardReviewSummary[] }>(host, '/reviews', {
@@ -260,7 +308,7 @@ function PageApp({ host }: { host: HostClient }) {
         setDiffError(describeServiceError(err).message);
       }
     },
-    [host, loadReviewDetail],
+    [host, loadChangeStatus, loadReviewDetail],
   );
 
   // Track iframe width for compact rail vs full split-pane adaptation
@@ -300,6 +348,29 @@ function PageApp({ host }: { host: HostClient }) {
             }
           }
           setVerifiedByReview(parsed);
+        }
+      })
+      .catch(() => {});
+
+    void host.storage
+      .get('autoReviewSettings')
+      .then((val) => {
+        const parsed = parseAutoReviewSettings(val);
+        autoReviewSettingsRef.current = parsed;
+        setAutoReviewSettings(parsed);
+      })
+      .catch(() => {});
+
+    void host.storage
+      .get('dismissedNudgeByProject')
+      .then((val) => {
+        if (val && typeof val === 'object' && !Array.isArray(val)) {
+          const parsed: Record<string, string> = {};
+          for (const [dir, key] of Object.entries(val as Record<string, unknown>)) {
+            if (typeof key === 'string') parsed[dir] = key;
+          }
+          dismissedNudgeRef.current = parsed;
+          setDismissedNudgeByProject(parsed);
         }
       })
       .catch(() => {});
@@ -396,9 +467,29 @@ function PageApp({ host }: { host: HostClient }) {
           ? (ev.data as Record<string, unknown>)
           : null;
       const evDir = normalizeDirPath(typeof evData?.directory === 'string' ? evData.directory : null);
+      const trigger = typeof evData?.trigger === 'string' ? evData.trigger : null;
       const currentSelected = selectedDirRef.current;
       if (currentSelected && (!evDir || evDir === normalizeDirPath(currentSelected))) {
         void loadWorkspaceReviews(currentSelected, undefined, true);
+        if (trigger === 'turn-finished') {
+          void (async () => {
+            const status = await loadChangeStatus(currentSelected);
+            const dismissedKey =
+              dismissedNudgeRef.current[normalizeDirPath(currentSelected) ?? currentSelected] ?? null;
+            const evalResult = evaluateReviewNudge(
+              status,
+              autoReviewSettingsRef.current,
+              dismissedKey,
+            );
+            if (evalResult.shouldAutoDraft && evalResult.statusKey) {
+              const attemptKey = `${currentSelected}::${evalResult.statusKey}`;
+              if (!autoDraftAttemptedRef.current.has(attemptKey)) {
+                autoDraftAttemptedRef.current.add(attemptKey);
+                await handleQuickDraftRef.current();
+              }
+            }
+          })();
+        }
       }
     });
 
@@ -533,7 +624,7 @@ function PageApp({ host }: { host: HostClient }) {
       unsubItem();
       unsubLate();
     };
-  }, [host, loadProjectsIndex, loadReviewDetail, loadWorkspaceReviews, persistSelectedReview]);
+  }, [host, loadChangeStatus, loadProjectsIndex, loadReviewDetail, loadWorkspaceReviews, persistSelectedReview]);
 
   // Global keyboard shortcuts: "/" focuses diff filter, "Escape" clears search + canvas file highlight
   useEffect(() => {
@@ -824,6 +915,48 @@ function PageApp({ host }: { host: HostClient }) {
     persistSelectedReview,
     quickDraftBusy,
   ]);
+
+  handleQuickDraftRef.current = handleQuickDraft;
+
+  const updateAutoReviewSettings = useCallback(
+    (patch: Partial<AutoReviewSettings>) => {
+      const next = parseAutoReviewSettings({
+        ...autoReviewSettingsRef.current,
+        ...patch,
+      });
+      autoReviewSettingsRef.current = next;
+      setAutoReviewSettings(next);
+      void host.storage
+        .set('autoReviewSettings', next as unknown as JsonValue)
+        .catch(() => {});
+    },
+    [host],
+  );
+
+  const normalizedActiveDir = normalizeDirPath(activeDirectory);
+  const dismissedKey = normalizedActiveDir ? dismissedNudgeByProject[normalizedActiveDir] ?? null : null;
+  const nudgeEval = useMemo(
+    () => evaluateReviewNudge(changeStatus, autoReviewSettings, dismissedKey),
+    [changeStatus, autoReviewSettings, dismissedKey],
+  );
+
+  useEffect(() => {
+    if (typeof host.setBadge !== 'function') return;
+    void host.setBadge(nudgeEval.badgeCount).catch(() => {});
+  }, [host, nudgeEval.badgeCount]);
+
+  const handleDismissNudge = useCallback(() => {
+    const dirKey = normalizeDirPath(activeDirectory);
+    if (!dirKey || !nudgeEval.statusKey) return;
+    setDismissedNudgeByProject((prev) => {
+      const next = { ...prev, [dirKey]: nudgeEval.statusKey! };
+      dismissedNudgeRef.current = next;
+      void host.storage
+        .set('dismissedNudgeByProject', next as unknown as JsonValue)
+        .catch(() => {});
+      return next;
+    });
+  }, [activeDirectory, host, nudgeEval.statusKey]);
 
   const handleSummarizeFile = useCallback(
     async (file: ClassifiedFileDiff) => {
@@ -1174,6 +1307,191 @@ function PageApp({ host }: { host: HostClient }) {
     </>
   );
 
+  const renderAutoSettingsStrip = () => {
+    if (!settingsOpen) return null;
+    const modes: Array<{ id: AutoReviewMode; label: string }> = [
+      { id: 'off', label: 'Off' },
+      { id: 'nudge', label: 'Nudge' },
+      { id: 'auto-draft', label: 'Auto Draft' },
+    ];
+    return (
+      <div
+        style={{
+          display: 'flex',
+          flexWrap: 'wrap',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: '8px',
+          padding: '8px 12px',
+          borderTop: '1px solid var(--oc-border, #2b303a)',
+          borderBottom: '1px solid var(--oc-border, #2b303a)',
+          background: 'var(--oc-bg, #111317)',
+          fontSize: '11.5px',
+        }}
+      >
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+          <span style={{ color: 'var(--oc-muted, #9aa3b2)', fontWeight: 600 }}>
+            Post-turn auto-review:
+          </span>
+          <div
+            style={{
+              display: 'inline-flex',
+              borderRadius: 'var(--oc-radius, 6px)',
+              border: '1px solid var(--oc-border, #2b303a)',
+              overflow: 'hidden',
+            }}
+          >
+            {modes.map((m) => {
+              const active = autoReviewSettings.mode === m.id;
+              return (
+                <button
+                  key={m.id}
+                  type="button"
+                  onClick={() => updateAutoReviewSettings({ mode: m.id })}
+                  style={{
+                    padding: '3px 8px',
+                    border: 'none',
+                    background: active
+                      ? 'var(--oc-selection, rgba(59,130,246,0.22))'
+                      : 'transparent',
+                    color: active
+                      ? 'var(--oc-primary-text, #60a5fa)'
+                      : 'var(--oc-muted, #9aa3b2)',
+                    cursor: 'pointer',
+                    fontSize: '11px',
+                    fontWeight: active ? 600 : 400,
+                  }}
+                >
+                  {m.label}
+                </button>
+              );
+            })}
+          </div>
+          <label
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '5px',
+              color: 'var(--oc-muted, #9aa3b2)',
+            }}
+          >
+            <span>Min logic files:</span>
+            <select
+              value={autoReviewSettings.minLogicFiles}
+              onChange={(e) =>
+                updateAutoReviewSettings({ minLogicFiles: Number.parseInt(e.target.value, 10) || 3 })
+              }
+              style={{
+                padding: '2px 5px',
+                borderRadius: '4px',
+                border: '1px solid var(--oc-border, #2b303a)',
+                background: 'var(--oc-elevated, #1a1d24)',
+                color: 'var(--oc-fg, #e6e8ec)',
+                fontSize: '11px',
+              }}
+            >
+              {[1, 2, 3, 5, 10].map((n) => (
+                <option key={n} value={n}>
+                  {n}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+        <span style={{ color: 'var(--oc-muted, #8e96a4)', fontSize: '11px' }}>
+          {autoReviewSettings.mode === 'auto-draft'
+            ? 'Auto Draft runs OpenChamber Small Model after turn-finished.'
+            : autoReviewSettings.mode === 'nudge'
+              ? 'Highlights rail badge + banner when threshold is reached.'
+              : 'Manual Whiteboard triggers only.'}
+        </span>
+      </div>
+    );
+  };
+
+  const renderNudgeBanner = () => {
+    if (!nudgeEval.shouldNudge || !changeStatus) return null;
+    return (
+      <div
+        style={{
+          display: 'flex',
+          flexWrap: 'wrap',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: '8px',
+          padding: '7px 12px',
+          borderRadius: isPanelCompact && panelView === 'list' ? 'var(--oc-radius, 6px)' : 0,
+          border: isPanelCompact && panelView === 'list'
+            ? '1px solid rgba(59, 130, 246, 0.35)'
+            : undefined,
+          borderTop: isPanelCompact && panelView === 'list'
+            ? undefined
+            : '1px solid var(--oc-border, #2b303a)',
+          background: 'rgba(59, 130, 246, 0.1)',
+          fontSize: '11.5px',
+        }}
+      >
+        <span style={{ color: 'var(--oc-fg, #e6e8ec)', minWidth: 0, flex: 1 }}>
+          <strong>{changeStatus.logicFiles}</strong> logic file
+          {changeStatus.logicFiles === 1 ? '' : 's'} changed (+{changeStatus.totalAdditions}/-
+          {changeStatus.totalDeletions} vs{' '}
+          <code style={{ fontFamily: 'var(--oc-mono, monospace)' }}>{changeStatus.baseRef}</code>)
+          with no Whiteboard review for this commit.
+        </span>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexShrink: 0 }}>
+          <button
+            type="button"
+            onClick={() => void handleQuickDraft()}
+            disabled={quickDraftBusy}
+            style={{
+              padding: '3px 8px',
+              borderRadius: '4px',
+              border: '1px solid var(--oc-primary, #3b82f6)',
+              background: 'var(--oc-selection, rgba(59,130,246,0.18))',
+              color: 'var(--oc-primary-text, #60a5fa)',
+              cursor: quickDraftBusy ? 'wait' : 'pointer',
+              fontSize: '11px',
+              fontWeight: 600,
+            }}
+          >
+            {quickDraftBusy ? 'Drafting…' : 'Quick Draft'}
+          </button>
+          <button
+            type="button"
+            onClick={() => void handleAskCreateReview()}
+            style={{
+              padding: '3px 8px',
+              borderRadius: '4px',
+              border: '1px solid var(--oc-border, #2b303a)',
+              background: 'var(--oc-elevated, #1a1d24)',
+              color: 'var(--oc-fg, #e6e8ec)',
+              cursor: 'pointer',
+              fontSize: '11px',
+            }}
+          >
+            Review in Chat
+          </button>
+          <button
+            type="button"
+            onClick={handleDismissNudge}
+            style={{
+              padding: '3px 7px',
+              borderRadius: '4px',
+              border: '1px solid transparent',
+              background: 'transparent',
+              color: 'var(--oc-muted, #9aa3b2)',
+              cursor: 'pointer',
+              fontSize: '11px',
+            }}
+            title="Dismiss nudge for this commit"
+          >
+            Dismiss
+          </button>
+        </div>
+      </div>
+    );
+  };
+
   // Compact rail panel list view: renders review list directly and opens diagram in place on click
   return (
     <div
@@ -1245,6 +1563,28 @@ function PageApp({ host }: { host: HostClient }) {
             </button>
             <button
               type="button"
+              onClick={() => setSettingsOpen((prev) => !prev)}
+              style={{
+                padding: '4px 8px',
+                borderRadius: 'var(--oc-radius, 6px)',
+                border: settingsOpen
+                  ? '1px solid var(--oc-primary, #3b82f6)'
+                  : '1px solid var(--oc-border, #2b303a)',
+                background: settingsOpen
+                  ? 'var(--oc-selection, rgba(59,130,246,0.18))'
+                  : 'transparent',
+                color: settingsOpen
+                  ? 'var(--oc-primary-text, #60a5fa)'
+                  : 'var(--oc-fg, #e6e8ec)',
+                cursor: 'pointer',
+                fontSize: '12px',
+              }}
+              title="Configure post-turn auto-review nudge or Small Model auto-draft"
+            >
+              Auto
+            </button>
+            <button
+              type="button"
               onClick={() => {
                 void loadProjectsIndex();
                 void loadWorkspaceReviews(activeDirectory, activeReviewId, true);
@@ -1264,6 +1604,9 @@ function PageApp({ host }: { host: HostClient }) {
             </button>
           </div>
         </div>
+
+        {renderAutoSettingsStrip()}
+        {renderNudgeBanner()}
 
         {activeDirectory && (
           <form onSubmit={(e) => void handleAskExplainFlow(e)} style={{ display: 'flex', gap: '6px' }}>
@@ -1664,6 +2007,29 @@ function PageApp({ host }: { host: HostClient }) {
             )}
             <button
               type="button"
+              onClick={() => setSettingsOpen((prev) => !prev)}
+              style={{
+                padding: '5px 9px',
+                borderRadius: 'var(--oc-radius, 6px)',
+                border: settingsOpen
+                  ? '1px solid var(--oc-primary, #3b82f6)'
+                  : '1px solid var(--oc-border, #2b303a)',
+                background: settingsOpen
+                  ? 'var(--oc-selection, rgba(59,130,246,0.18))'
+                  : 'transparent',
+                color: settingsOpen
+                  ? 'var(--oc-primary-text, #60a5fa)'
+                  : 'var(--oc-fg, #e6e8ec)',
+                cursor: 'pointer',
+                fontSize: '12px',
+                whiteSpace: 'nowrap',
+              }}
+              title="Configure post-turn auto-review nudge or Small Model auto-draft"
+            >
+              Auto
+            </button>
+            <button
+              type="button"
               onClick={() => {
                 void loadProjectsIndex();
                 void loadWorkspaceReviews(activeDirectory, activeReviewId, true);
@@ -1683,6 +2049,9 @@ function PageApp({ host }: { host: HostClient }) {
             </button>
           </div>
         </div>
+
+        {renderAutoSettingsStrip()}
+        {renderNudgeBanner()}
 
         {explainOpen && (
           <form

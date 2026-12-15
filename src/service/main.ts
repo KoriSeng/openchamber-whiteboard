@@ -21,7 +21,7 @@ import {
   writeReview,
 } from '../shared/storage.ts';
 import { mapDiffHunksToSymbols } from './ast.ts';
-import { buildClassifiedDiffs, loadGitAttributeOverrides } from './classifier.ts';
+import { buildClassifiedDiffs, getWorkspaceChangeStatus, loadGitAttributeOverrides } from './classifier.ts';
 import {
   BadRequestError,
   NotFoundError,
@@ -290,6 +290,7 @@ const server = http.createServer(async (req, res) => {
           await host.emit('whiteboard:refresh', {
             directory: parsed.event.project.directory,
             sessionId: parsed.event.session.id,
+            trigger: parsed.event.type,
           });
         } catch {
           // Best-effort panel refresh notification; do not fail session-events delivery
@@ -302,6 +303,23 @@ const server = http.createServer(async (req, res) => {
     if (method === 'GET' && pathname === '/projects') {
       const projects = listProjects();
       sendJson(res, 200, { projects });
+      return;
+    }
+
+    if (method === 'GET' && pathname === '/change-status') {
+      const projectDir = requireProjectDir(url);
+      requireExistingDir(projectDir);
+      const summaries = listReviews(projectDir);
+      const existingHeadShas = new Set<string>();
+      for (const item of summaries) {
+        if (item.mode === 'explain' || !item.baseRef.trim()) continue;
+        const full = readReview(projectDir, item.id);
+        if (full?.headSha) {
+          existingHeadShas.add(full.headSha.toLowerCase());
+        }
+      }
+      const status = await getWorkspaceChangeStatus(projectDir, existingHeadShas);
+      sendJson(res, 200, status);
       return;
     }
 

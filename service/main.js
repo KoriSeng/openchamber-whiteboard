@@ -4695,6 +4695,35 @@ async function resolveDefaultDiffRefs(projectDir, requestedBase, requestedHead) 
     ...headSha ? { headSha } : {}
   };
 }
+async function getDiffStatSummary(projectDir, requestedBase, requestedHead) {
+  const { baseRef, headRef, headSha } = await resolveDefaultDiffRefs(
+    projectDir,
+    requestedBase,
+    requestedHead
+  );
+  const baseSha = await tryResolveCommitSha(projectDir, baseRef);
+  if (!headSha || !baseSha || baseSha === headSha) {
+    return { baseRef, headRef, ...headSha ? { headSha } : {}, entries: [] };
+  }
+  const range = `${baseRef}...${headRef}`;
+  const [nameStatusOut, numstatOut] = await Promise.all([
+    execGit(projectDir, ["diff", "--name-status", "-z", range]),
+    execGit(projectDir, ["diff", "--numstat", "-z", range])
+  ]);
+  const statuses = parseNameStatusZ(nameStatusOut);
+  const stats = parseNumstatZ(numstatOut);
+  const entries = [];
+  const seen = /* @__PURE__ */ new Set();
+  for (const stat of stats) {
+    seen.add(stat.filePath);
+    entries.push(stat);
+  }
+  for (const filePath of statuses.keys()) {
+    if (seen.has(filePath)) continue;
+    entries.push({ filePath, additions: 0, deletions: 0 });
+  }
+  return { baseRef, headRef, headSha, entries };
+}
 async function getReviewFreshness(projectDir, headRef, recordedHeadSha) {
   if (!recordedHeadSha || !/^[0-9a-f]{7,40}$/i.test(recordedHeadSha) || !isValidGitRef(headRef)) {
     return void 0;
@@ -5205,6 +5234,32 @@ function buildClassifiedDiffs(parsedFiles, overrides = [], gitAttributes = []) {
   });
   return classified;
 }
+async function getWorkspaceChangeStatus(projectDir, existingHeadShas) {
+  const { baseRef, headRef, headSha, entries } = await getDiffStatSummary(projectDir);
+  const gitAttributes = loadGitAttributeOverrides(projectDir);
+  let logicFiles = 0;
+  let totalAdditions = 0;
+  let totalDeletions = 0;
+  for (const entry of entries) {
+    const normalizedPath = normalizeRelPath(entry.filePath);
+    const { category } = classifyFilePath(normalizedPath, gitAttributes);
+    if (category === "logic") {
+      logicFiles += 1;
+    }
+    totalAdditions += entry.additions;
+    totalDeletions += entry.deletions;
+  }
+  return {
+    baseRef,
+    headRef,
+    ...headSha ? { headSha } : {},
+    totalFiles: entries.length,
+    logicFiles,
+    totalAdditions,
+    totalDeletions,
+    hasFreshReview: Boolean(headSha && existingHeadShas.has(headSha.toLowerCase()))
+  };
+}
 
 // src/service/main.ts
 var MAX_BODY_BYTES = 1024 * 1024;
@@ -5421,7 +5476,8 @@ var server = http.createServer(async (req, res) => {
           const host = createServiceHost({ env: process.env });
           await host.emit("whiteboard:refresh", {
             directory: parsed.event.project.directory,
-            sessionId: parsed.event.session.id
+            sessionId: parsed.event.session.id,
+            trigger: parsed.event.type
           });
         } catch {
         }
@@ -5432,6 +5488,22 @@ var server = http.createServer(async (req, res) => {
     if (method === "GET" && pathname === "/projects") {
       const projects = listProjects();
       sendJson(res, 200, { projects });
+      return;
+    }
+    if (method === "GET" && pathname === "/change-status") {
+      const projectDir = requireProjectDir(url);
+      requireExistingDir(projectDir);
+      const summaries = listReviews(projectDir);
+      const existingHeadShas = /* @__PURE__ */ new Set();
+      for (const item of summaries) {
+        if (item.mode === "explain" || !item.baseRef.trim()) continue;
+        const full = readReview(projectDir, item.id);
+        if (full?.headSha) {
+          existingHeadShas.add(full.headSha.toLowerCase());
+        }
+      }
+      const status = await getWorkspaceChangeStatus(projectDir, existingHeadShas);
+      sendJson(res, 200, status);
       return;
     }
     if (method === "GET" && pathname === "/diff-preview") {

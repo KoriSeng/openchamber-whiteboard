@@ -306,6 +306,51 @@ export async function resolveDefaultDiffRefs(
   };
 }
 
+export interface DiffStatEntry {
+  filePath: string;
+  additions: number;
+  deletions: number;
+}
+
+/** Collects lightweight diff file counts and line stats without reading full patch bodies. */
+export async function getDiffStatSummary(
+  projectDir: string,
+  requestedBase?: string,
+  requestedHead?: string,
+): Promise<{ baseRef: string; headRef: string; headSha?: string; entries: DiffStatEntry[] }> {
+  const { baseRef, headRef, headSha } = await resolveDefaultDiffRefs(
+    projectDir,
+    requestedBase,
+    requestedHead,
+  );
+  const baseSha = await tryResolveCommitSha(projectDir, baseRef);
+  if (!headSha || !baseSha || baseSha === headSha) {
+    return { baseRef, headRef, ...(headSha ? { headSha } : {}), entries: [] };
+  }
+
+  const range = `${baseRef}...${headRef}`;
+  const [nameStatusOut, numstatOut] = await Promise.all([
+    execGit(projectDir, ['diff', '--name-status', '-z', range]),
+    execGit(projectDir, ['diff', '--numstat', '-z', range]),
+  ]);
+
+  const statuses = parseNameStatusZ(nameStatusOut);
+  const stats = parseNumstatZ(numstatOut);
+  const entries: DiffStatEntry[] = [];
+  const seen = new Set<string>();
+
+  for (const stat of stats) {
+    seen.add(stat.filePath);
+    entries.push(stat);
+  }
+  for (const filePath of statuses.keys()) {
+    if (seen.has(filePath)) continue;
+    entries.push({ filePath, additions: 0, deletions: 0 });
+  }
+
+  return { baseRef, headRef, headSha, entries };
+}
+
 /** Checks whether headRef has moved since recordedHeadSha and counts commits behind. */
 export async function getReviewFreshness(
   projectDir: string,

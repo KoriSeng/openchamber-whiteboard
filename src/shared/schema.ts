@@ -163,3 +163,14 @@ export interface FileSnippetResponse {
   totalLines: number;
   lines: FileSnippetLine[];
 }
+
+export interface WorkspaceChangeStatus {
+  baseRef: string;
+  headRef: string;
+  headSha?: string;
+  totalFiles: number;
+  logicFiles: number;
+  totalAdditions: number;
+  totalDeletions: number;
+  hasFreshReview: boolean;
+}

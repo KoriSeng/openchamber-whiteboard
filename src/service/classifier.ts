@@ -3,8 +3,9 @@ import type {
   ClassifiedFileDiff,
   HunkCategory,
   SemanticHunkOverride,
+  WorkspaceChangeStatus,
 } from '../shared/schema.ts';
-import { readSafeProjectFile } from './git.ts';
+import { getDiffStatSummary, readSafeProjectFile } from './git.ts';
 
 export interface GitAttributeRule {
   pattern: string;
@@ -180,4 +181,38 @@ export function buildClassifiedDiffs(
   });
 
   return classified;
+}
+
+/** Summarizes current workspace branch changes for post-turn nudge and auto-draft evaluation. */
+export async function getWorkspaceChangeStatus(
+  projectDir: string,
+  existingHeadShas: ReadonlySet<string>,
+): Promise<WorkspaceChangeStatus> {
+  const { baseRef, headRef, headSha, entries } = await getDiffStatSummary(projectDir);
+  const gitAttributes = loadGitAttributeOverrides(projectDir);
+
+  let logicFiles = 0;
+  let totalAdditions = 0;
+  let totalDeletions = 0;
+
+  for (const entry of entries) {
+    const normalizedPath = normalizeRelPath(entry.filePath);
+    const { category } = classifyFilePath(normalizedPath, gitAttributes);
+    if (category === 'logic') {
+      logicFiles += 1;
+    }
+    totalAdditions += entry.additions;
+    totalDeletions += entry.deletions;
+  }
+
+  return {
+    baseRef,
+    headRef,
+    ...(headSha ? { headSha } : {}),
+    totalFiles: entries.length,
+    logicFiles,
+    totalAdditions,
+    totalDeletions,
+    hasFreshReview: Boolean(headSha && existingHeadShas.has(headSha.toLowerCase())),
+  };
 }
