@@ -40,19 +40,19 @@
   },
   "dependencies": {
     "@openchamber/sdk": "^2.10.1",
-    "@xyflow/react": "^12.0.0",
+    "@xyflow/react": "^13.1.0",
     "elkjs": "^0.9.3",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
-    "web-tree-sitter": "^0.25.10"
+    "web-tree-sitter": "0.25.10"
   },
   "devDependencies": {
-    "@types/node": "^22.0.0",
+    "@types/node": "^26.6.12",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
     "@vscode/tree-sitter-wasm": "^0.3.1",
-    "esbuild": "^0.25.0",
-    "typescript": "^5.8.0"
+    "esbuild": "^0.28.2",
+    "typescript": "^7.0.2"
   },
   "openchamber": {
     "apiVersion": 1,

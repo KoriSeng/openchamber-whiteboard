@@ -89,11 +89,13 @@ for (const pkgDir of packageDirs) {
     files.find((f) => /^licen[sc]e(\.(md|txt))?$/i.test(f)) ??
     files.find((f) => /licen[sc]e/i.test(f));
 
-  if (!licenseFile) {
-    throw new Error(`Missing LICENSE file in ${pkg.name} (${pkgDir})`);
+  if (!licenseFile && !pkg.license) {
+    throw new Error(`Missing LICENSE file and license field in ${pkg.name} (${pkgDir})`);
   }
 
-  const licenseText = fs.readFileSync(path.join(pkgDir, licenseFile), 'utf8').trim();
+  const licenseText = licenseFile
+    ? fs.readFileSync(path.join(pkgDir, licenseFile), 'utf8').trim()
+    : `License declared in package.json: ${String(pkg.license)}\nSee upstream repository for the full license text: ${normalizeRepoUrl(pkg)}`;
   packages.push({
     name: pkg.name,
     version: pkg.version ?? 'unknown',

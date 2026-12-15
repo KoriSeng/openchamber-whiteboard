@@ -13,8 +13,8 @@ This repository ships pre-bundled runtime artifacts (`panel/main.js`, `page/main
 | :--- | :--- | :--- | :--- |
 | `@openchamber/sdk` | `2.10.1` | MIT | https://github.com/openchamber/openchamber |
 | `@vscode/tree-sitter-wasm` | `0.3.1` | MIT | https://github.com/Microsoft/vscode-tree-sitter-wasm |
-| `@xyflow/react` | `12.12.1` | MIT | https://github.com/xyflow/xyflow |
-| `@xyflow/system` | `0.0.84` | MIT | https://github.com/xyflow/xyflow |
+| `@xyflow/react` | `13.1.0` | MIT | https://github.com/xyflow/xyflow |
+| `@xyflow/system` | `1.0.2` | MIT | https://github.com/xyflow/xyflow |
 | `classcat` | `5.0.5` | MIT | jorgebucaran/classcat |
 | `d3-color` | `3.1.1` | ISC | https://github.com/d3/d3-color |
 | `d3-dispatch` | `3.0.2` | ISC | https://github.com/d3/d3-dispatch |
@@ -27,11 +27,11 @@ This repository ships pre-bundled runtime artifacts (`panel/main.js`, `page/main
 | `d3-zoom` | `3.0.1` | ISC | https://github.com/d3/d3-zoom |
 | `elkjs` | `0.9.3` | EPL-2.0 | https://github.com/kieler/elkjs |
 | `react` | `19.3.1` | MIT | https://github.com/react/react |
+| `react-compiler-runtime` | `1.0.0` | MIT | https://github.com/facebook/react |
 | `react-dom` | `19.3.1` | MIT | https://github.com/react/react |
 | `scheduler` | `0.28.0` | MIT | https://github.com/react/react |
-| `use-sync-external-store` | `1.7.0` | MIT | https://github.com/react/react |
 | `web-tree-sitter` | `0.25.10` | MIT | https://github.com/tree-sitter/tree-sitter |
-| `zustand` | `4.5.7` | MIT | https://github.com/pmndrs/zustand |
+| `zustand` | `5.1.0` | MIT | https://github.com/pmndrs/zustand |
 
 ---
 
@@ -93,7 +93,7 @@ MIT License
     SOFTWARE
 ```
 
-### @xyflow/react (12.12.1) — MIT
+### @xyflow/react (13.1.0) — MIT
 
 Source: https://github.com/xyflow/xyflow
 
@@ -121,7 +121,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-### @xyflow/system (0.0.84) — MIT
+### @xyflow/system (1.0.2) — MIT
 
 Source: https://github.com/xyflow/xyflow
 
@@ -657,6 +657,15 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
+### react-compiler-runtime (1.0.0) — MIT
+
+Source: https://github.com/facebook/react
+
+```text
+License declared in package.json: MIT
+See upstream repository for the full license text: https://github.com/facebook/react
+```
+
 ### react-dom (19.3.1) — MIT
 
 Source: https://github.com/react/react
@@ -713,34 +722,6 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-### use-sync-external-store (1.7.0) — MIT
-
-Source: https://github.com/react/react
-
-```text
-MIT License
-
-Copyright (c) Meta Platforms, Inc. and affiliates.
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
-```
-
 ### web-tree-sitter (0.25.10) — MIT
 
 Source: https://github.com/tree-sitter/tree-sitter
@@ -769,7 +750,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-### zustand (4.5.7) — MIT
+### zustand (5.1.0) — MIT
 
 Source: https://github.com/pmndrs/zustand
 
