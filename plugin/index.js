@@ -56,6 +56,7 @@ function toReviewSummary(review) {
   return {
     id: review.id,
     projectDir: review.projectDir,
+    mode: review.mode ?? (review.baseRef ? "diff" : "explain"),
     baseRef: review.baseRef,
     headRef: review.headRef,
     summary: review.summary,
@@ -197,25 +198,37 @@ var whiteboardPlugin = {
     await ctx.tool.transform((tools) => {
       tools.add({
         name: "whiteboard_create_review",
-        description: "Create a new Whiteboard visual review for a Git branch or diff range in the current project.",
+        description: "Create a new Whiteboard visual review (branch diff or codebase data-flow explanation) in the current project.",
         options: { codemode: false },
         input: {
           type: "object",
           properties: {
-            baseRef: { type: "string", description: "Base git ref (e.g. main)" },
+            mode: {
+              type: "string",
+              enum: ["diff", "explain"],
+              description: 'Use "explain" for codebase/data-flow exploration without a git diff, or "diff" for branch review.'
+            },
+            baseRef: { type: "string", description: "Base git ref (e.g. main). Required for diff mode." },
             headRef: { type: "string", description: "Head git ref (defaults to HEAD)" },
-            summary: { type: "string", description: "High-level summary of the changes under review" },
+            summary: { type: "string", description: "High-level summary of the changes or data flow" },
             projectDir: { type: "string", description: "Optional absolute project directory override" }
           },
-          required: ["baseRef", "summary"],
+          required: ["summary"],
           additionalProperties: false
         },
         async execute(args, execCtx) {
           const baseRef = typeof args.baseRef === "string" ? args.baseRef.trim() : "";
           const headRef = typeof args.headRef === "string" && args.headRef.trim() ? args.headRef.trim() : "HEAD";
           const summary = typeof args.summary === "string" ? args.summary.trim() : "";
-          if (!baseRef || !summary) {
-            return jsonResult({ error: "baseRef and summary are required non-empty strings." });
+          const rawMode = args.mode;
+          const mode = rawMode === "explain" || rawMode === "diff" ? rawMode : baseRef ? "diff" : "explain";
+          if (!summary) {
+            return jsonResult({ error: "summary is a required non-empty string." });
+          }
+          if (mode === "diff" && !baseRef) {
+            return jsonResult({
+              error: 'baseRef is required when mode is "diff". Pass mode: "explain" for a data-flow explanation without a git diff.'
+            });
           }
           const projectDir = resolveProjectDir(args.projectDir, execCtx, ctx);
           const now = (/* @__PURE__ */ new Date()).toISOString();
@@ -223,6 +236,7 @@ var whiteboardPlugin = {
           const review = {
             id: reviewId,
             projectDir,
+            mode,
             baseRef,
             headRef,
             createdAt: now,
@@ -233,7 +247,7 @@ var whiteboardPlugin = {
             decisions: []
           };
           writeReview(review);
-          return jsonResult({ reviewId, projectDir, baseRef, headRef });
+          return jsonResult({ reviewId, mode, projectDir, baseRef, headRef });
         }
       });
       tools.add({

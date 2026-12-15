@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { connectHost, isGuestAttachItem, type HostClient } from '@openchamber/sdk';
 import { applyHostReady } from '@openchamber/sdk/ui';
-import { buildWhiteboardReviewPrompt } from '../shared/prompts.ts';
+import { buildExplainFlowPrompt, buildWhiteboardReviewPrompt } from '../shared/prompts.ts';
 import type { WhiteboardReviewSummary } from '../shared/schema.ts';
 import { describeServiceError, fetchServiceJson } from '../shared/serviceClient.ts';
 
@@ -32,6 +32,7 @@ function PanelApp({ host }: { host: HostClient }) {
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [pageHint, setPageHint] = useState<string | null>(null);
+  const [flowTopic, setFlowTopic] = useState('');
   const dirRef = useRef<string | null>(null);
 
   const loadReviews = useCallback(
@@ -162,6 +163,22 @@ function PanelApp({ host }: { host: HostClient }) {
     }
   };
 
+  const handleAskExplainFlow = async (e?: React.FormEvent) => {
+    e?.preventDefault();
+    try {
+      await host.compose({
+        text: buildExplainFlowPrompt(flowTopic, directory),
+        mode: 'replace',
+      });
+      await host.toast({
+        kind: 'info',
+        message: 'Inserted data-flow prompt into chat composer.',
+      });
+    } catch (err) {
+      setErrorMsg(describeServiceError(err).message);
+    }
+  };
+
   return (
     <div
       style={{
@@ -204,7 +221,7 @@ function PanelApp({ host }: { host: HostClient }) {
               fontSize: '12px',
             }}
           >
-            New
+            Review Branch
           </button>
           <button
             type="button"
@@ -224,6 +241,43 @@ function PanelApp({ host }: { host: HostClient }) {
           </button>
         </div>
       </div>
+
+      {directory && (
+        <form onSubmit={(e) => void handleAskExplainFlow(e)} style={{ display: 'flex', gap: '6px' }}>
+          <input
+            type="text"
+            value={flowTopic}
+            onChange={(e) => setFlowTopic(e.target.value)}
+            placeholder="Explain a data flow…"
+            style={{
+              flex: 1,
+              minWidth: 0,
+              padding: '5px 8px',
+              borderRadius: 'var(--oc-radius, 6px)',
+              border: '1px solid var(--oc-border, #2b303a)',
+              background: 'var(--oc-elevated, #1a1d24)',
+              color: 'var(--oc-fg, #e6e8ec)',
+              fontSize: '12px',
+            }}
+          />
+          <button
+            type="submit"
+            style={{
+              padding: '5px 9px',
+              borderRadius: 'var(--oc-radius, 6px)',
+              border: 'none',
+              background: 'var(--oc-primary, #3b82f6)',
+              color: 'var(--oc-primary-fg, #ffffff)',
+              cursor: 'pointer',
+              fontSize: '12px',
+              fontWeight: 500,
+              flexShrink: 0,
+            }}
+          >
+            Explain
+          </button>
+        </form>
+      )}
 
       {pageHint && (
         <div
@@ -301,6 +355,7 @@ function PanelApp({ host }: { host: HostClient }) {
 
         {reviews.map((review) => {
           const isSelected = review.id === selectedId;
+          const isExplain = review.mode === 'explain' || !review.baseRef?.trim();
           return (
             <button
               key={review.id}
@@ -326,12 +381,13 @@ function PanelApp({ host }: { host: HostClient }) {
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
                 <span
                   style={{
-                    fontFamily: 'var(--oc-mono, monospace)',
+                    fontFamily: isExplain ? 'inherit' : 'var(--oc-mono, monospace)',
+                    fontWeight: isExplain ? 600 : 400,
                     fontSize: '11px',
                     color: 'var(--oc-primary-text, #60a5fa)',
                   }}
                 >
-                  {review.baseRef} → {review.headRef}
+                  {isExplain ? 'Explain' : `${review.baseRef} → ${review.headRef}`}
                 </span>
                 <span style={{ fontSize: '11px', color: 'var(--oc-muted, #8e96a4)' }}>
                   {formatRelativeTime(review.updatedAt)}

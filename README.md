@@ -44,6 +44,7 @@ npm test
 - **v0.1 (MVP):** End-to-end plugin tools, authenticated loopback Git diff service, rail panel, and split-pane React Flow + ELK.js canvas with click-to-verify code snippets.
 - **v0.2:** Semantic diff pseudocode folding (`whiteboard_annotate_diff` + **"Show Raw Diff"** toggle), category filter pills (`All`, `Logic Only`, `Tests`, `Docs`), and `web-tree-sitter` AST symbol mapping (TypeScript, TSX, JavaScript, Python, Go, plus heuristic fallback).
 - **v0.3:** Autonomous Decision Log (`whiteboard_add_decision` + `DecisionLog` tab with clickable `CodeAnchor` chips) and **"Ask Agent About This"** claim challenge loop via `host.attach` + `host.compose`.
+- **v0.4:** **Explain Data Flow** mode (no Git diff required), live `fs.watch` mid-turn canvas refresh, step-by-step **Prev/Next** flow walkthrough, full plain-English node labels (`Component`, `Service`, `Entity`, etc.), and fixed MiniMap, auto-fit, and themed React Flow controls.
 
 ## License
 

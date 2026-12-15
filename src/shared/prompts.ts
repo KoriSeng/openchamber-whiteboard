@@ -28,6 +28,19 @@ export function buildWhiteboardReviewPrompt(
   ].join('\n');
 }
 
+/** Builds a composer prompt asking OpenCode to explain a codebase data flow in Whiteboard. */
+export function buildExplainFlowPrompt(topic: string, directory: string | null): string {
+  const cleanTopic = topic.trim() || 'the main request and data flow';
+  const scope = directory ? ` in \`${directory}\`` : '';
+  return [
+    `Explain "${cleanTopic}"${scope} by drawing a live Whiteboard walkthrough.`,
+    '1. Trace the actual source code involved in this flow.',
+    `2. Call \`whiteboard_create_review\` with \`mode: "explain"\` and \`summary: "Data flow: ${cleanTopic}"\` (no \`baseRef\` needed).`,
+    '3. Call `whiteboard_add_diagram` (`type: "sequence"` or `"architecture"`) with numbered `order` (`1, 2, 3...`) on edges and valid `anchor`s (`filePath`, `startLine`, optional `endLine`, `symbol`) on every node and edge.',
+    '4. Optionally call `whiteboard_add_decision` for key invariants, edge cases, or design choices discovered.',
+  ].join('\n');
+}
+
 /** Builds a targeted claim-challenge prompt for a diagram node. */
 export function buildNodeChallengePrompt(review: WhiteboardReview, node: DiagramNode): string {
   const lines = [

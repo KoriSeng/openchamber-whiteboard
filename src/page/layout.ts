@@ -104,6 +104,10 @@ export async function layoutDiagram(spec: DiagramSpec): Promise<{
       id: node.id,
       type: 'whiteboardNode',
       position: pos,
+      width: NODE_WIDTH,
+      height,
+      initialWidth: NODE_WIDTH,
+      initialHeight: height,
       data: {
         node,
         selected: false,

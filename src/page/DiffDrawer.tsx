@@ -276,7 +276,7 @@ export function DiffDrawer({
                       fontSize: '10px',
                     }}
                   >
-                    {file.overrides.length} gist{file.overrides.length === 1 ? '' : 's'}
+                    {file.overrides.length} {file.overrides.length === 1 ? 'summary' : 'summaries'}
                   </span>
                 )}
                 <span style={{ color: CATEGORY_COLORS[file.category], fontWeight: 600 }}>

@@ -72,6 +72,7 @@ export function toReviewSummary(review: WhiteboardReview): WhiteboardReviewSumma
   return {
     id: review.id,
     projectDir: review.projectDir,
+    mode: review.mode ?? (review.baseRef ? 'diff' : 'explain'),
     baseRef: review.baseRef,
     headRef: review.headRef,
     summary: review.summary,

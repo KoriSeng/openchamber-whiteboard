@@ -319,6 +319,7 @@ function toReviewSummary(review) {
   return {
     id: review.id,
     projectDir: review.projectDir,
+    mode: review.mode ?? (review.baseRef ? "diff" : "explain"),
     baseRef: review.baseRef,
     headRef: review.headRef,
     summary: review.summary,
@@ -4854,8 +4855,66 @@ function buildClassifiedDiffs(parsedFiles, overrides = []) {
 
 // src/service/main.ts
 var MAX_BODY_BYTES = 1024 * 1024;
+var MAX_WATCHERS = 16;
+var WATCH_DEBOUNCE_MS = 200;
 var serviceToken = process.env.OPENCHAMBER_SERVICE_TOKEN ?? "";
 var port = Number.parseInt(process.env.OPENCHAMBER_SERVICE_PORT ?? process.env.PORT ?? "0", 10) || 0;
+var storeWatchers = /* @__PURE__ */ new Map();
+function closeWatcherEntry(entry) {
+  if (entry.timer) {
+    clearTimeout(entry.timer);
+    entry.timer = null;
+  }
+  try {
+    entry.watcher.close();
+  } catch {
+  }
+}
+function emitRefreshBestEffort(projectDir) {
+  if (!process.env.OPENCHAMBER_HOST_CALLBACK_URL) return;
+  try {
+    const host = createServiceHost({ env: process.env });
+    void host.emit("whiteboard:refresh", { directory: projectDir }).catch(() => {
+    });
+  } catch {
+  }
+}
+function watchProjectStore(projectDir) {
+  const normalized = path4.resolve(projectDir);
+  if (storeWatchers.has(normalized)) return;
+  if (storeWatchers.size >= MAX_WATCHERS) {
+    const oldestKey = storeWatchers.keys().next().value;
+    if (oldestKey) {
+      const oldest = storeWatchers.get(oldestKey);
+      if (oldest) closeWatcherEntry(oldest);
+      storeWatchers.delete(oldestKey);
+    }
+  }
+  const storeDir = getProjectStoreDir(normalized);
+  try {
+    fs5.mkdirSync(storeDir, { recursive: true });
+    const entry = {
+      timer: null,
+      watcher: fs5.watch(storeDir, { persistent: false }, (_eventType, filename) => {
+        const name2 = typeof filename === "string" ? filename : null;
+        if (name2 && (name2.endsWith(".tmp") || !name2.endsWith(".json"))) {
+          return;
+        }
+        if (entry.timer) clearTimeout(entry.timer);
+        entry.timer = setTimeout(() => {
+          entry.timer = null;
+          emitRefreshBestEffort(normalized);
+        }, WATCH_DEBOUNCE_MS);
+      })
+    };
+    entry.watcher.on("error", () => {
+      closeWatcherEntry(entry);
+      storeWatchers.delete(normalized);
+    });
+    storeWatchers.set(normalized, entry);
+  } catch {
+  }
+}
 function sendJson(res, status, payload) {
   const body2 = JSON.stringify(payload);
   res.writeHead(status, {
@@ -4947,6 +5006,7 @@ var server = http.createServer(async (req, res) => {
     }
     if (method === "GET" && pathname === "/reviews") {
       const projectDir = requireProjectDir(url);
+      watchProjectStore(projectDir);
       const reviews = listReviews(projectDir);
       sendJson(res, 200, { reviews });
       return;
@@ -4958,6 +5018,7 @@ var server = http.createServer(async (req, res) => {
         throw new BadRequestError(`Invalid reviewId "${reviewId}".`);
       }
       const projectDir = requireProjectDir(url);
+      watchProjectStore(projectDir);
       const review = readReview(projectDir, reviewId);
       if (!review) {
         throw new NotFoundError(`Review "${reviewId}" not found.`);
@@ -4976,6 +5037,10 @@ var server = http.createServer(async (req, res) => {
       const review = readReview(projectDir, reviewId);
       if (!review) {
         throw new NotFoundError(`Review "${reviewId}" not found.`);
+      }
+      if (review.mode === "explain" || !review.baseRef.trim()) {
+        sendJson(res, 200, { files: [], mode: "explain" });
+        return;
       }
       const fileFilter = url.searchParams.get("file") ?? void 0;
       const parsedFiles = await getReviewDiff(projectDir, review.baseRef, review.headRef, fileFilter);
@@ -5022,6 +5087,10 @@ server.listen(port, "127.0.0.1", () => {
   console.log(`openchamber-whiteboard service listening on 127.0.0.1:${actualPort}`);
 });
 function shutdown() {
+  for (const entry of storeWatchers.values()) {
+    closeWatcherEntry(entry);
+  }
+  storeWatchers.clear();
   server.close(() => {
     process.exit(0);
   });

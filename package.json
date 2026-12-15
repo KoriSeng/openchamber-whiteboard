@@ -1,6 +1,6 @@
 {
   "name": "openchamber-whiteboard",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Native OpenChamber extension for code-anchored visual review canvases and classified Git diffs",
   "license": "MIT",
   "type": "module",

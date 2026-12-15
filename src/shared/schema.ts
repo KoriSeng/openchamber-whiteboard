@@ -60,10 +60,13 @@ export interface DecisionEntry {
   anchors: CodeAnchor[];
 }
 
+export type ReviewMode = 'diff' | 'explain';
+
 export interface WhiteboardReview {
   id: string;
   projectDir: string;
-  baseRef: string; // e.g., "main"
+  mode?: ReviewMode;
+  baseRef: string; // e.g., "main" (empty string in explain mode)
   headRef: string; // e.g., "HEAD"
   createdAt: string;
   updatedAt: string;
@@ -100,6 +103,7 @@ export interface ClassifiedFileDiff {
 export interface WhiteboardReviewSummary {
   id: string;
   projectDir: string;
+  mode?: ReviewMode;
   baseRef: string;
   headRef: string;
   summary: string;

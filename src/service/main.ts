@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import { createServiceHost, readSessionEventRequest } from '@openchamber/sdk';
-import { isValidReviewId, listReviews, readReview } from '../shared/storage.ts';
+import { getProjectStoreDir, isValidReviewId, listReviews, readReview } from '../shared/storage.ts';
 import { mapDiffHunksToSymbols } from './ast.ts';
 import { buildClassifiedDiffs } from './classifier.ts';
 import {
@@ -15,8 +15,79 @@ import {
 } from './git.ts';
 
 const MAX_BODY_BYTES = 1024 * 1024;
+const MAX_WATCHERS = 16;
+const WATCH_DEBOUNCE_MS = 200;
 const serviceToken = process.env.OPENCHAMBER_SERVICE_TOKEN ?? '';
 const port = Number.parseInt(process.env.OPENCHAMBER_SERVICE_PORT ?? process.env.PORT ?? '0', 10) || 0;
+
+interface StoreWatcherEntry {
+  watcher: fs.FSWatcher;
+  timer: NodeJS.Timeout | null;
+}
+
+const storeWatchers = new Map<string, StoreWatcherEntry>();
+
+function closeWatcherEntry(entry: StoreWatcherEntry): void {
+  if (entry.timer) {
+    clearTimeout(entry.timer);
+    entry.timer = null;
+  }
+  try {
+    entry.watcher.close();
+  } catch {
+    // ignore watcher close errors
+  }
+}
+
+function emitRefreshBestEffort(projectDir: string): void {
+  if (!process.env.OPENCHAMBER_HOST_CALLBACK_URL) return;
+  try {
+    const host = createServiceHost({ env: process.env });
+    void host.emit('whiteboard:refresh', { directory: projectDir }).catch(() => {});
+  } catch {
+    // ignore callback errors
+  }
+}
+
+function watchProjectStore(projectDir: string): void {
+  const normalized = path.resolve(projectDir);
+  if (storeWatchers.has(normalized)) return;
+
+  if (storeWatchers.size >= MAX_WATCHERS) {
+    const oldestKey = storeWatchers.keys().next().value;
+    if (oldestKey) {
+      const oldest = storeWatchers.get(oldestKey);
+      if (oldest) closeWatcherEntry(oldest);
+      storeWatchers.delete(oldestKey);
+    }
+  }
+
+  const storeDir = getProjectStoreDir(normalized);
+  try {
+    fs.mkdirSync(storeDir, { recursive: true });
+    const entry: StoreWatcherEntry = {
+      timer: null,
+      watcher: fs.watch(storeDir, { persistent: false }, (_eventType, filename) => {
+        const name = typeof filename === 'string' ? filename : null;
+        if (name && (name.endsWith('.tmp') || !name.endsWith('.json'))) {
+          return;
+        }
+        if (entry.timer) clearTimeout(entry.timer);
+        entry.timer = setTimeout(() => {
+          entry.timer = null;
+          emitRefreshBestEffort(normalized);
+        }, WATCH_DEBOUNCE_MS);
+      }),
+    };
+    entry.watcher.on('error', () => {
+      closeWatcherEntry(entry);
+      storeWatchers.delete(normalized);
+    });
+    storeWatchers.set(normalized, entry);
+  } catch {
+    // Best-effort live watch; polling / manual refresh still works
+  }
+}
 
 function sendJson(res: http.ServerResponse, status: number, payload: unknown): void {
   const body = JSON.stringify(payload);
@@ -120,6 +191,7 @@ const server = http.createServer(async (req, res) => {
 
     if (method === 'GET' && pathname === '/reviews') {
       const projectDir = requireProjectDir(url);
+      watchProjectStore(projectDir);
       const reviews = listReviews(projectDir);
       sendJson(res, 200, { reviews });
       return;
@@ -132,6 +204,7 @@ const server = http.createServer(async (req, res) => {
         throw new BadRequestError(`Invalid reviewId "${reviewId}".`);
       }
       const projectDir = requireProjectDir(url);
+      watchProjectStore(projectDir);
       const review = readReview(projectDir, reviewId);
       if (!review) {
         throw new NotFoundError(`Review "${reviewId}" not found.`);
@@ -151,6 +224,10 @@ const server = http.createServer(async (req, res) => {
       const review = readReview(projectDir, reviewId);
       if (!review) {
         throw new NotFoundError(`Review "${reviewId}" not found.`);
+      }
+      if (review.mode === 'explain' || !review.baseRef.trim()) {
+        sendJson(res, 200, { files: [], mode: 'explain' });
+        return;
       }
       const fileFilter = url.searchParams.get('file') ?? undefined;
       const parsedFiles = await getReviewDiff(projectDir, review.baseRef, review.headRef, fileFilter);
@@ -206,6 +283,10 @@ server.listen(port, '127.0.0.1', () => {
 });
 
 function shutdown(): void {
+  for (const entry of storeWatchers.values()) {
+    closeWatcherEntry(entry);
+  }
+  storeWatchers.clear();
   server.close(() => {
     process.exit(0);
   });

@@ -9,6 +9,9 @@ import {
   MiniMap,
   Position,
   ReactFlow,
+  useEdgesState,
+  useNodesState,
+  useReactFlow,
   type Edge,
   type EdgeProps,
   type Node,
@@ -17,6 +20,7 @@ import {
 import type {
   ChangeStatus,
   CodeAnchor,
+  DiagramEdge,
   DiagramNode,
   DiagramSpec,
   NodeKind,
@@ -46,20 +50,22 @@ interface CanvasCallbacks {
   onChallengeNode?: (node: DiagramNode) => void;
   onSelectTarget: (target: SelectionTarget) => void;
   selectedId: string | null;
+  activeStepEdgeId: string | null;
 }
 
 const CanvasCallbacksContext = createContext<CanvasCallbacks>({
   onSelectTarget: () => {},
   selectedId: null,
+  activeStepEdgeId: null,
 });
 
-const KIND_LABELS: Record<NodeKind, string> = {
-  service: 'SVC',
-  component: 'CMP',
-  database: 'DB',
-  actor: 'ACT',
-  function: 'FN',
-  entity: 'ENT',
+const KIND_META: Record<NodeKind, { label: string; color: string; bg: string }> = {
+  service: { label: 'Service', color: '#a78bfa', bg: 'rgba(167, 139, 250, 0.14)' },
+  component: { label: 'Component', color: '#60a5fa', bg: 'rgba(96, 165, 250, 0.14)' },
+  database: { label: 'Database', color: '#34d399', bg: 'rgba(52, 211, 153, 0.14)' },
+  actor: { label: 'Actor', color: '#f472b6', bg: 'rgba(244, 114, 182, 0.14)' },
+  function: { label: 'Function', color: '#38bdf8', bg: 'rgba(56, 189, 248, 0.14)' },
+  entity: { label: 'Entity', color: '#fbbf24', bg: 'rgba(251, 191, 36, 0.14)' },
 };
 
 const STATUS_COLORS: Record<ChangeStatus, string> = {
@@ -89,6 +95,11 @@ function WhiteboardNodeCard({ data }: NodeProps<Node<WhiteboardNodeData>>) {
   const { onChallengeNode } = useContext(CanvasCallbacksContext);
   const status: ChangeStatus = node.changeStatus ?? 'unchanged';
   const borderColor = selected ? 'var(--oc-primary, #3b82f6)' : STATUS_COLORS[status];
+  const kindInfo = KIND_META[node.kind] ?? {
+    label: node.kind,
+    color: 'var(--oc-primary-text, #60a5fa)',
+    bg: 'var(--oc-muted-surface, #242933)',
+  };
 
   return (
     <div
@@ -113,16 +124,15 @@ function WhiteboardNodeCard({ data }: NodeProps<Node<WhiteboardNodeData>>) {
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px' }}>
         <span
           style={{
-            fontFamily: 'var(--oc-mono, monospace)',
-            fontSize: '10px',
-            fontWeight: 700,
-            padding: '2px 5px',
+            fontSize: '10.5px',
+            fontWeight: 600,
+            padding: '2px 7px',
             borderRadius: '4px',
-            background: 'var(--oc-muted-surface, #242933)',
-            color: 'var(--oc-primary-text, #60a5fa)',
+            background: kindInfo.bg,
+            color: kindInfo.color,
           }}
         >
-          {KIND_LABELS[node.kind] ?? node.kind.toUpperCase()}
+          {kindInfo.label}
         </span>
         {node.changeStatus && node.changeStatus !== 'unchanged' && (
           <span
@@ -191,7 +201,7 @@ function WhiteboardNodeCard({ data }: NodeProps<Node<WhiteboardNodeData>>) {
             {formatAnchorPath(node.anchor)}
           </span>
         ) : (
-          <span style={{ fontSize: '10px', color: 'var(--oc-subtle, #6b7280)' }}>Unanchored</span>
+          <span />
         )}
 
         {onChallengeNode && (
@@ -237,7 +247,7 @@ function WhiteboardEdgeLine({
   markerEnd,
   data,
 }: EdgeProps<Edge<WhiteboardEdgeData>>) {
-  const { onSelectTarget, selectedId } = useContext(CanvasCallbacksContext);
+  const { onSelectTarget, selectedId, activeStepEdgeId } = useContext(CanvasCallbacksContext);
   const [edgePath, labelX, labelY] = getSmoothStepPath({
     sourceX,
     sourceY,
@@ -250,7 +260,9 @@ function WhiteboardEdgeLine({
 
   const edgeItem = data?.edge;
   const labelText = data?.labelText;
-  const isSelected = Boolean(edgeItem && edgeItem.id === selectedId);
+  const isHighlighted = Boolean(
+    edgeItem && (edgeItem.id === selectedId || edgeItem.id === activeStepEdgeId),
+  );
 
   return (
     <>
@@ -260,10 +272,10 @@ function WhiteboardEdgeLine({
         markerEnd={markerEnd}
         style={{
           ...style,
-          stroke: isSelected
+          stroke: isHighlighted
             ? 'var(--oc-primary, #3b82f6)'
             : style?.stroke ?? 'var(--oc-border, #4b5563)',
-          strokeWidth: isSelected ? 2.5 : style?.strokeWidth ?? 1.5,
+          strokeWidth: isHighlighted ? 2.8 : style?.strokeWidth ?? 1.5,
         }}
       />
       {labelText && (
@@ -289,18 +301,20 @@ function WhiteboardEdgeLine({
               textAlign: 'center',
               padding: '3px 7px',
               borderRadius: '5px',
-              border: isSelected
+              border: isHighlighted
                 ? '1px solid var(--oc-primary, #3b82f6)'
                 : '1px solid var(--oc-border, #2b303a)',
-              background: 'var(--oc-elevated, #1a1d24)',
-              color: edgeItem?.anchor
+              background: isHighlighted
+                ? 'var(--oc-selection, rgba(59, 130, 246, 0.24))'
+                : 'var(--oc-elevated, #1a1d24)',
+              color: edgeItem?.anchor || isHighlighted
                 ? 'var(--oc-primary-text, #60a5fa)'
                 : 'var(--oc-fg, #e6e8ec)',
               fontSize: '11px',
-              fontWeight: 500,
+              fontWeight: isHighlighted ? 600 : 500,
               lineHeight: 1.25,
               boxShadow: '0 2px 6px rgba(0, 0, 0, 0.35)',
-              zIndex: 10,
+              zIndex: isHighlighted ? 15 : 10,
               pointerEvents: 'all',
               cursor: edgeItem?.anchor ? 'pointer' : 'default',
             }}
@@ -318,6 +332,41 @@ function WhiteboardEdgeLine({
   );
 }
 
+function ViewportController({
+  diagramId,
+  layoutVersion,
+  focusNodeIds,
+}: {
+  diagramId: string;
+  layoutVersion: number;
+  focusNodeIds: string[] | null;
+}) {
+  const { fitView } = useReactFlow();
+
+  useEffect(() => {
+    if (layoutVersion === 0) return;
+    const raf = requestAnimationFrame(() => {
+      void fitView({ padding: 0.16, maxZoom: 1.05, duration: 220 });
+    });
+    return () => cancelAnimationFrame(raf);
+  }, [diagramId, layoutVersion, fitView]);
+
+  useEffect(() => {
+    if (!focusNodeIds || focusNodeIds.length === 0) return;
+    const raf = requestAnimationFrame(() => {
+      void fitView({
+        nodes: focusNodeIds.map((id) => ({ id })),
+        padding: 0.45,
+        maxZoom: 1.1,
+        duration: 280,
+      });
+    });
+    return () => cancelAnimationFrame(raf);
+  }, [focusNodeIds, fitView]);
+
+  return null;
+}
+
 const NODE_TYPES = {
   whiteboardNode: WhiteboardNodeCard,
 };
@@ -332,9 +381,17 @@ export function DiagramCanvas({
   onSelectTarget,
   onChallengeNode,
 }: DiagramCanvasProps) {
-  const [nodes, setNodes] = useState<Node<WhiteboardNodeData>[]>([]);
-  const [edges, setEdges] = useState<Edge<WhiteboardEdgeData>[]>([]);
+  const [nodes, setNodes, onNodesChange] = useNodesState<Node<WhiteboardNodeData>>([]);
+  const [edges, setEdges, onEdgesChange] = useEdgesState<Edge<WhiteboardEdgeData>>([]);
+  const [layoutVersion, setLayoutVersion] = useState(0);
   const [layoutError, setLayoutError] = useState<string | null>(null);
+  const [stepIndex, setStepIndex] = useState<number | null>(null);
+  const [focusNodeIds, setFocusNodeIds] = useState<string[] | null>(null);
+
+  useEffect(() => {
+    setStepIndex(null);
+    setFocusNodeIds(null);
+  }, [diagram?.id]);
 
   useEffect(() => {
     let cancelled = false;
@@ -351,6 +408,7 @@ export function DiagramCanvas({
         if (!cancelled) {
           setNodes(result.nodes);
           setEdges(result.edges);
+          setLayoutVersion((v) => v + 1);
         }
       })
       .catch((err) => {
@@ -362,7 +420,42 @@ export function DiagramCanvas({
     return () => {
       cancelled = true;
     };
+  }, [diagram, setNodes, setEdges]);
+
+  const orderedSteps = useMemo<DiagramEdge[]>(() => {
+    if (!diagram) return [];
+    const numbered = diagram.edges
+      .filter((e) => e.order !== undefined)
+      .sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+    if (numbered.length > 0) return numbered;
+    return diagram.type === 'sequence' ? diagram.edges : [];
   }, [diagram]);
+
+  const activeStepEdge = stepIndex !== null ? orderedSteps[stepIndex] ?? null : null;
+
+  const activateStep = (nextIdx: number) => {
+    if (!diagram) return;
+    const edge = orderedSteps[nextIdx];
+    if (!edge) return;
+    setStepIndex(nextIdx);
+    setFocusNodeIds([edge.source, edge.target]);
+
+    const sourceNode = diagram.nodes.find((n) => n.id === edge.source);
+    const targetNode = diagram.nodes.find((n) => n.id === edge.target);
+    const anchor = edge.anchor ?? targetNode?.anchor ?? sourceNode?.anchor;
+    onSelectTarget({
+      id: edge.id,
+      label: edge.label ?? `${sourceNode?.label ?? edge.source} → ${targetNode?.label ?? edge.target}`,
+      kind: 'edge',
+      anchor,
+    });
+  };
+
+  const resetSteps = () => {
+    setStepIndex(null);
+    setFocusNodeIds(null);
+    setLayoutVersion((v) => v + 1);
+  };
 
   const renderedNodes = useMemo(
     () =>
@@ -370,15 +463,23 @@ export function DiagramCanvas({
         ...item,
         data: {
           ...item.data,
-          selected: item.id === selectedId,
+          selected:
+            item.id === selectedId ||
+            (activeStepEdge !== null &&
+              (item.id === activeStepEdge.source || item.id === activeStepEdge.target)),
         },
       })),
-    [nodes, selectedId],
+    [nodes, selectedId, activeStepEdge],
   );
 
   const callbacksValue = useMemo<CanvasCallbacks>(
-    () => ({ onChallengeNode, onSelectTarget, selectedId }),
-    [onChallengeNode, onSelectTarget, selectedId],
+    () => ({
+      onChallengeNode,
+      onSelectTarget,
+      selectedId,
+      activeStepEdgeId: activeStepEdge?.id ?? null,
+    }),
+    [onChallengeNode, onSelectTarget, selectedId, activeStepEdge],
   );
 
   if (!diagram) {
@@ -409,10 +510,12 @@ export function DiagramCanvas({
 
   return (
     <CanvasCallbacksContext.Provider value={callbacksValue}>
-      <div style={{ width: '100%', height: '100%' }}>
+      <div style={{ width: '100%', height: '100%', position: 'relative' }}>
         <ReactFlow
           nodes={renderedNodes}
           edges={edges}
+          onNodesChange={onNodesChange}
+          onEdgesChange={onEdgesChange}
           nodeTypes={NODE_TYPES}
           edgeTypes={EDGE_TYPES}
           fitView
@@ -442,26 +545,135 @@ export function DiagramCanvas({
             });
           }}
         >
+          <ViewportController
+            diagramId={diagram.id}
+            layoutVersion={layoutVersion}
+            focusNodeIds={focusNodeIds}
+          />
           <Background gap={18} size={1} color="var(--oc-border, #2b303a)" />
           <Controls showInteractive={false} />
           <MiniMap
             pannable
             zoomable
-            bgColor="var(--oc-elevated, #1a1d24)"
-            maskColor="rgba(0, 0, 0, 0.45)"
+            bgColor="var(--oc-bg, #111317)"
+            maskColor="rgba(0, 0, 0, 0.55)"
+            maskStrokeColor="var(--oc-primary, #3b82f6)"
+            maskStrokeWidth={2}
+            nodeStrokeColor="#cbd5e1"
+            nodeStrokeWidth={2}
+            nodeBorderRadius={4}
             nodeColor={(n) => {
               const status = (n.data as WhiteboardNodeData | undefined)?.node?.changeStatus;
               if (status === 'added') return '#22c55e';
               if (status === 'modified') return '#f59e0b';
               if (status === 'deleted') return '#ef4444';
-              return '#4b5563';
+              return '#94a3b8';
             }}
             style={{
-              background: 'var(--oc-elevated, #1a1d24)',
+              background: 'var(--oc-bg, #111317)',
               border: '1px solid var(--oc-border, #2b303a)',
             }}
           />
         </ReactFlow>
+
+        {orderedSteps.length > 0 && (
+          <div
+            style={{
+              position: 'absolute',
+              bottom: '14px',
+              left: '50%',
+              transform: 'translateX(-50%)',
+              zIndex: 20,
+              display: 'flex',
+              alignItems: 'center',
+              gap: '8px',
+              padding: '6px 10px',
+              borderRadius: '999px',
+              border: '1px solid var(--oc-border, #2b303a)',
+              background: 'var(--oc-elevated, #1a1d24)',
+              boxShadow: '0 4px 16px rgba(0, 0, 0, 0.45)',
+              fontSize: '12px',
+              maxWidth: '80%',
+            }}
+          >
+            <button
+              type="button"
+              onClick={() =>
+                activateStep(
+                  stepIndex === null ? 0 : Math.max(0, stepIndex - 1),
+                )
+              }
+              disabled={stepIndex === 0}
+              style={{
+                padding: '3px 8px',
+                borderRadius: '999px',
+                border: '1px solid var(--oc-border, #2b303a)',
+                background: 'transparent',
+                color: stepIndex === 0 ? 'var(--oc-muted, #6b7280)' : 'var(--oc-fg, #e6e8ec)',
+                cursor: stepIndex === 0 ? 'not-allowed' : 'pointer',
+                fontSize: '11px',
+              }}
+            >
+              Prev
+            </button>
+
+            <span
+              style={{
+                fontWeight: 600,
+                whiteSpace: 'nowrap',
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+                maxWidth: '240px',
+              }}
+              title={activeStepEdge?.label ?? undefined}
+            >
+              {stepIndex === null
+                ? `Walkthrough (${orderedSteps.length} steps)`
+                : `Step ${stepIndex + 1}/${orderedSteps.length}${activeStepEdge?.label ? `: ${activeStepEdge.label}` : ''}`}
+            </span>
+
+            <button
+              type="button"
+              onClick={() =>
+                activateStep(
+                  stepIndex === null ? 0 : Math.min(orderedSteps.length - 1, stepIndex + 1),
+                )
+              }
+              disabled={stepIndex === orderedSteps.length - 1}
+              style={{
+                padding: '3px 8px',
+                borderRadius: '999px',
+                border: '1px solid var(--oc-primary, #3b82f6)',
+                background: 'var(--oc-primary, #3b82f6)',
+                color: 'var(--oc-primary-fg, #ffffff)',
+                cursor: stepIndex === orderedSteps.length - 1 ? 'not-allowed' : 'pointer',
+                fontSize: '11px',
+                fontWeight: 500,
+                opacity: stepIndex === orderedSteps.length - 1 ? 0.5 : 1,
+              }}
+            >
+              {stepIndex === null ? 'Start' : 'Next'}
+            </button>
+
+            {stepIndex !== null && (
+              <button
+                type="button"
+                onClick={resetSteps}
+                style={{
+                  padding: '3px 7px',
+                  borderRadius: '999px',
+                  border: '1px solid var(--oc-border, #2b303a)',
+                  background: 'transparent',
+                  color: 'var(--oc-muted, #9aa3b2)',
+                  cursor: 'pointer',
+                  fontSize: '11px',
+                }}
+              >
+                Reset
+              </button>
+            )}
+          </div>
+        )}
       </div>
     </CanvasCallbacksContext.Provider>
   );

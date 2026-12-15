@@ -1,10 +1,12 @@
 import '@xyflow/react/dist/style.css';
+import './canvas.css';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { connectHost, type HostClient, type JsonValue } from '@openchamber/sdk';
 import { applyHostReady } from '@openchamber/sdk/ui';
 import {
   buildDecisionChallengePrompt,
+  buildExplainFlowPrompt,
   buildNodeChallengePrompt,
   buildWhiteboardReviewPrompt,
 } from '../shared/prompts.ts';
@@ -22,8 +24,14 @@ import { CodeSnippetCard } from './CodeSnippetCard.tsx';
 import { DecisionLog } from './DecisionLog.tsx';
 import { DiagramCanvas, type SelectionTarget } from './DiagramCanvas.tsx';
 import { DiffDrawer } from './DiffDrawer.tsx';
+import { FlowWalkthrough } from './FlowWalkthrough.tsx';
 
-type DrawerTab = 'diff' | 'decisions';
+type DrawerTab = 'flow' | 'diff' | 'decisions';
+
+function isExplainReview(item: { mode?: string; baseRef?: string } | null | undefined): boolean {
+  if (!item) return false;
+  return item.mode === 'explain' || !item.baseRef?.trim();
+}
 
 function PageApp({ host }: { host: HostClient }) {
   const [directory, setDirectory] = useState<string | null>(null);
@@ -43,6 +51,8 @@ function PageApp({ host }: { host: HostClient }) {
   const [snippet, setSnippet] = useState<FileSnippetResponse | null>(null);
   const [snippetLoading, setSnippetLoading] = useState(false);
   const [snippetError, setSnippetError] = useState<string | null>(null);
+  const [explainOpen, setExplainOpen] = useState(false);
+  const [flowTopic, setFlowTopic] = useState('');
 
   const dirRef = useRef<string | null>(null);
   const activeReviewIdRef = useRef<string | null>(null);
@@ -50,7 +60,7 @@ function PageApp({ host }: { host: HostClient }) {
   const mainContainerRef = useRef<HTMLElement | null>(null);
 
   const loadReviewDetail = useCallback(
-    async (targetDir: string, reviewId: string) => {
+    async (targetDir: string, reviewId: string, resetDefaultTab = false) => {
       setDiffLoading(true);
       setDiffError(null);
       try {
@@ -58,7 +68,7 @@ function PageApp({ host }: { host: HostClient }) {
           fetchServiceJson<WhiteboardReview>(host, `/reviews/${encodeURIComponent(reviewId)}`, {
             dir: targetDir,
           }),
-          fetchServiceJson<{ files: ClassifiedFileDiff[] }>(
+          fetchServiceJson<{ files: ClassifiedFileDiff[]; mode?: string }>(
             host,
             `/reviews/${encodeURIComponent(reviewId)}/diff`,
             { dir: targetDir },
@@ -71,6 +81,9 @@ function PageApp({ host }: { host: HostClient }) {
             ? prev
             : fullReview.diagrams[0]?.id ?? null,
         );
+        if (resetDefaultTab) {
+          setDrawerTab(isExplainReview(fullReview) ? 'flow' : 'diff');
+        }
       } catch (err) {
         setDiffError(describeServiceError(err).message);
       } finally {
@@ -81,7 +94,7 @@ function PageApp({ host }: { host: HostClient }) {
   );
 
   const loadWorkspaceReviews = useCallback(
-    async (targetDir: string | null, preferredId?: string | null) => {
+    async (targetDir: string | null, preferredId?: string | null, isRefresh = false) => {
       if (!targetDir) {
         setSummaries([]);
         setReview(null);
@@ -99,16 +112,20 @@ function PageApp({ host }: { host: HostClient }) {
             : host.storage.get('selectedReviewId').catch(() => null),
         ]);
         setSummaries(reviews ?? []);
+        const currentActive = activeReviewIdRef.current;
         const candidateId =
-          typeof storedId === 'string' && reviews.some((r) => r.id === storedId)
-            ? storedId
-            : activeReviewIdRef.current && reviews.some((r) => r.id === activeReviewIdRef.current)
-              ? activeReviewIdRef.current
-              : reviews[0]?.id ?? null;
+          isRefresh && currentActive && reviews.some((r) => r.id === currentActive)
+            ? currentActive
+            : typeof storedId === 'string' && reviews.some((r) => r.id === storedId)
+              ? storedId
+              : currentActive && reviews.some((r) => r.id === currentActive)
+                ? currentActive
+                : reviews[0]?.id ?? null;
 
+        const changedReview = candidateId !== currentActive;
         setActiveReviewId(candidateId);
         if (candidateId) {
-          await loadReviewDetail(targetDir, candidateId);
+          await loadReviewDetail(targetDir, candidateId, changedReview || !isRefresh);
         } else {
           setReview(null);
           setFiles([]);
@@ -143,7 +160,7 @@ function PageApp({ host }: { host: HostClient }) {
 
     const unsubEvent = host.onServiceEvent((ev) => {
       if (ev.topic === 'whiteboard:refresh' && dirRef.current) {
-        void loadWorkspaceReviews(dirRef.current);
+        void loadWorkspaceReviews(dirRef.current, undefined, true);
       }
     });
 
@@ -196,10 +213,12 @@ function PageApp({ host }: { host: HostClient }) {
         setSnippetError(null);
         return;
       }
-      setDrawerTab('diff');
+      if (!isExplainReview(review) && drawerTab === 'decisions') {
+        setDrawerTab('diff');
+      }
       await inspectAnchor(target.anchor, target.label);
     },
-    [inspectAnchor],
+    [inspectAnchor, review, drawerTab],
   );
 
   const handleSelectReviewChange = async (nextReviewId: string) => {
@@ -210,7 +229,7 @@ function PageApp({ host }: { host: HostClient }) {
     setActiveDiagramId(null);
     void host.storage.set('selectedReviewId', nextReviewId).catch(() => {});
     if (directory) {
-      await loadReviewDetail(directory, nextReviewId);
+      await loadReviewDetail(directory, nextReviewId, true);
     }
   };
 
@@ -281,7 +300,20 @@ function PageApp({ host }: { host: HostClient }) {
     });
     await host.toast({
       kind: 'info',
-      message: 'Inserted Whiteboard review prompt into chat composer.',
+      message: 'Inserted branch review prompt into chat composer.',
+    });
+  };
+
+  const handleAskExplainFlow = async (e?: React.FormEvent) => {
+    e?.preventDefault();
+    await host.compose({
+      text: buildExplainFlowPrompt(flowTopic, directory),
+      mode: 'replace',
+    });
+    setExplainOpen(false);
+    await host.toast({
+      kind: 'info',
+      message: 'Inserted data-flow walkthrough prompt into chat composer — press Send to watch it draw.',
     });
   };
 
@@ -314,6 +346,7 @@ function PageApp({ host }: { host: HostClient }) {
     () => decisions.filter((d) => d.autonomy === 'agent-autonomous').length,
     [decisions],
   );
+  const explainMode = isExplainReview(review);
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', width: '100%', height: '100%' }}>
@@ -355,18 +388,24 @@ function PageApp({ host }: { host: HostClient }) {
                   fontSize: '12px',
                 }}
               >
-                {summaries.map((item) => (
-                  <option key={item.id} value={item.id}>
-                    {item.baseRef} → {item.headRef}: {item.summary.slice(0, 64)}
-                  </option>
-                ))}
+                {summaries.map((item) => {
+                  const prefix = isExplainReview(item)
+                    ? 'Explain'
+                    : `${item.baseRef} → ${item.headRef}`;
+                  return (
+                    <option key={item.id} value={item.id}>
+                      {prefix}: {item.summary.slice(0, 64)}
+                    </option>
+                  );
+                })}
               </select>
             )}
             {review && (
               <span
                 style={{
-                  fontFamily: 'var(--oc-mono, monospace)',
+                  fontFamily: explainMode ? 'inherit' : 'var(--oc-mono, monospace)',
                   fontSize: '11px',
+                  fontWeight: explainMode ? 600 : 400,
                   padding: '2px 8px',
                   borderRadius: '999px',
                   background: 'var(--oc-muted-surface, #242933)',
@@ -374,12 +413,33 @@ function PageApp({ host }: { host: HostClient }) {
                   whiteSpace: 'nowrap',
                 }}
               >
-                {review.baseRef}...{review.headRef}
+                {explainMode ? 'Explain Flow' : `${review.baseRef}...${review.headRef}`}
               </span>
             )}
           </div>
 
           <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexShrink: 0 }}>
+            <button
+              type="button"
+              onClick={() => setExplainOpen((prev) => !prev)}
+              disabled={!directory}
+              style={{
+                padding: '5px 10px',
+                borderRadius: 'var(--oc-radius, 6px)',
+                border: explainOpen
+                  ? '1px solid var(--oc-primary, #3b82f6)'
+                  : '1px solid var(--oc-border, #2b303a)',
+                background: explainOpen
+                  ? 'var(--oc-selection, rgba(59,130,246,0.18))'
+                  : 'var(--oc-muted-surface, #242933)',
+                color: 'var(--oc-fg, #e6e8ec)',
+                cursor: directory ? 'pointer' : 'not-allowed',
+                fontSize: '12px',
+                whiteSpace: 'nowrap',
+              }}
+            >
+              Explain Flow…
+            </button>
             <button
               type="button"
               onClick={() => void handleAskCreateReview()}
@@ -395,11 +455,11 @@ function PageApp({ host }: { host: HostClient }) {
                 whiteSpace: 'nowrap',
               }}
             >
-              New Review
+              Review Branch
             </button>
             <button
               type="button"
-              onClick={() => void loadWorkspaceReviews(directory, activeReviewId)}
+              onClick={() => void loadWorkspaceReviews(directory, activeReviewId, true)}
               style={{
                 padding: '5px 10px',
                 borderRadius: 'var(--oc-radius, 6px)',
@@ -415,6 +475,51 @@ function PageApp({ host }: { host: HostClient }) {
             </button>
           </div>
         </div>
+
+        {explainOpen && (
+          <form
+            onSubmit={(e) => void handleAskExplainFlow(e)}
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: '8px',
+              padding: '8px 14px',
+              borderTop: '1px solid var(--oc-border, #2b303a)',
+              background: 'var(--oc-bg, #111317)',
+            }}
+          >
+            <input
+              type="text"
+              value={flowTopic}
+              onChange={(e) => setFlowTopic(e.target.value)}
+              placeholder='What data flow should the agent draw? (e.g. "cost-centre handover flow")'
+              style={{
+                flex: 1,
+                padding: '5px 10px',
+                borderRadius: 'var(--oc-radius, 6px)',
+                border: '1px solid var(--oc-border, #2b303a)',
+                background: 'var(--oc-elevated, #1a1d24)',
+                color: 'var(--oc-fg, #e6e8ec)',
+                fontSize: '12px',
+              }}
+            />
+            <button
+              type="submit"
+              style={{
+                padding: '5px 12px',
+                borderRadius: 'var(--oc-radius, 6px)',
+                border: 'none',
+                background: 'var(--oc-primary, #3b82f6)',
+                color: 'var(--oc-primary-fg, #ffffff)',
+                cursor: 'pointer',
+                fontSize: '12px',
+                fontWeight: 500,
+              }}
+            >
+              Draft Prompt
+            </button>
+          </form>
+        )}
 
         {review && (
           <div
@@ -470,22 +575,22 @@ function PageApp({ host }: { host: HostClient }) {
               <button
                 type="button"
                 onClick={() => {
-                  setDrawerTab('diff');
+                  setDrawerTab('flow');
                   setDrawerOpen(true);
                 }}
                 style={{
                   padding: '4px 10px',
                   borderRadius: 'var(--oc-radius, 6px)',
                   border:
-                    drawerOpen && drawerTab === 'diff'
+                    drawerOpen && drawerTab === 'flow'
                       ? '1px solid var(--oc-primary, #3b82f6)'
                       : '1px solid var(--oc-border, #2b303a)',
                   background:
-                    drawerOpen && drawerTab === 'diff'
+                    drawerOpen && drawerTab === 'flow'
                       ? 'var(--oc-selection, rgba(59,130,246,0.18))'
                       : 'transparent',
                   color:
-                    drawerOpen && drawerTab === 'diff'
+                    drawerOpen && drawerTab === 'flow'
                       ? 'var(--oc-primary-text, #60a5fa)'
                       : 'var(--oc-fg, #e6e8ec)',
                   cursor: 'pointer',
@@ -494,8 +599,40 @@ function PageApp({ host }: { host: HostClient }) {
                   whiteSpace: 'nowrap',
                 }}
               >
-                Diff ({files.length})
+                Walkthrough
               </button>
+
+              {!explainMode && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setDrawerTab('diff');
+                    setDrawerOpen(true);
+                  }}
+                  style={{
+                    padding: '4px 10px',
+                    borderRadius: 'var(--oc-radius, 6px)',
+                    border:
+                      drawerOpen && drawerTab === 'diff'
+                        ? '1px solid var(--oc-primary, #3b82f6)'
+                        : '1px solid var(--oc-border, #2b303a)',
+                    background:
+                      drawerOpen && drawerTab === 'diff'
+                        ? 'var(--oc-selection, rgba(59,130,246,0.18))'
+                        : 'transparent',
+                    color:
+                      drawerOpen && drawerTab === 'diff'
+                        ? 'var(--oc-primary-text, #60a5fa)'
+                        : 'var(--oc-fg, #e6e8ec)',
+                    cursor: 'pointer',
+                    fontSize: '12px',
+                    fontWeight: 500,
+                    whiteSpace: 'nowrap',
+                  }}
+                >
+                  Diff ({files.length})
+                </button>
+              )}
 
               <button
                 type="button"
@@ -576,40 +713,80 @@ function PageApp({ host }: { host: HostClient }) {
           >
             <div
               style={{
-                maxWidth: '460px',
+                maxWidth: '500px',
+                width: '100%',
                 padding: '20px',
                 borderRadius: 'var(--oc-radius, 8px)',
                 border: '1px solid var(--oc-border, #2b303a)',
                 background: 'var(--oc-elevated, #1a1d24)',
                 display: 'flex',
                 flexDirection: 'column',
-                gap: '10px',
+                gap: '12px',
               }}
             >
-              <div style={{ fontWeight: 600, fontSize: '15px' }}>No Whiteboard reviews yet</div>
+              <div style={{ fontWeight: 600, fontSize: '15px' }}>No Whiteboard diagrams yet</div>
               <div style={{ fontSize: '13px', lineHeight: 1.5, color: 'var(--oc-muted, #9aa3b2)' }}>
                 {directory
-                  ? 'Ask your OpenCode agent to analyze this branch and generate code-anchored architecture diagrams, pseudocode summaries, and an autonomous decision log.'
+                  ? 'Ask your OpenCode agent to explain how a data flow works on any branch, or review branch changes with code-anchored diagrams.'
                   : 'Open a project workspace in OpenChamber to inspect Whiteboard reviews.'}
               </div>
               {directory && (
-                <button
-                  type="button"
-                  onClick={() => void handleAskCreateReview()}
-                  style={{
-                    alignSelf: 'flex-start',
-                    padding: '7px 12px',
-                    borderRadius: 'var(--oc-radius, 6px)',
-                    border: 'none',
-                    background: 'var(--oc-primary, #3b82f6)',
-                    color: 'var(--oc-primary-fg, #ffffff)',
-                    cursor: 'pointer',
-                    fontSize: '12px',
-                    fontWeight: 600,
-                  }}
-                >
-                  Explain changes in Whiteboard
-                </button>
+                <>
+                  <form
+                    onSubmit={(e) => void handleAskExplainFlow(e)}
+                    style={{ display: 'flex', gap: '8px' }}
+                  >
+                    <input
+                      type="text"
+                      value={flowTopic}
+                      onChange={(e) => setFlowTopic(e.target.value)}
+                      placeholder='Explain data flow for… (e.g. "handover dialog")'
+                      style={{
+                        flex: 1,
+                        padding: '6px 10px',
+                        borderRadius: 'var(--oc-radius, 6px)',
+                        border: '1px solid var(--oc-border, #2b303a)',
+                        background: 'var(--oc-bg, #111317)',
+                        color: 'var(--oc-fg, #e6e8ec)',
+                        fontSize: '12px',
+                      }}
+                    />
+                    <button
+                      type="submit"
+                      style={{
+                        padding: '7px 12px',
+                        borderRadius: 'var(--oc-radius, 6px)',
+                        border: 'none',
+                        background: 'var(--oc-primary, #3b82f6)',
+                        color: 'var(--oc-primary-fg, #ffffff)',
+                        cursor: 'pointer',
+                        fontSize: '12px',
+                        fontWeight: 600,
+                        whiteSpace: 'nowrap',
+                      }}
+                    >
+                      Explain Data Flow
+                    </button>
+                  </form>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    <button
+                      type="button"
+                      onClick={() => void handleAskCreateReview()}
+                      style={{
+                        padding: '6px 12px',
+                        borderRadius: 'var(--oc-radius, 6px)',
+                        border: '1px solid var(--oc-border, #2b303a)',
+                        background: 'transparent',
+                        color: 'var(--oc-fg, #e6e8ec)',
+                        cursor: 'pointer',
+                        fontSize: '12px',
+                        fontWeight: 500,
+                      }}
+                    >
+                      Review Branch Diff
+                    </button>
+                  </div>
+                </>
               )}
             </div>
           </div>
@@ -661,7 +838,7 @@ function PageApp({ host }: { host: HostClient }) {
                       snippet={snippet}
                       loading={snippetLoading}
                       error={snippetError}
-                      showJumpToDiff={drawerTab !== 'diff'}
+                      showJumpToDiff={!explainMode && drawerTab !== 'diff'}
                       onJumpToDiff={() => setDrawerTab('diff')}
                       onClose={() => {
                         setSelectedAnchor(null);
@@ -671,7 +848,13 @@ function PageApp({ host }: { host: HostClient }) {
                     />
                   )}
 
-                  {drawerTab === 'diff' ? (
+                  {drawerTab === 'flow' ? (
+                    <FlowWalkthrough
+                      reviewSummary={review?.summary ?? ''}
+                      diagram={activeDiagram}
+                      onInspectAnchor={(anchor, label) => void inspectAnchor(anchor, label)}
+                    />
+                  ) : drawerTab === 'diff' ? (
                     <DiffDrawer
                       files={files}
                       diffLoading={diffLoading}
