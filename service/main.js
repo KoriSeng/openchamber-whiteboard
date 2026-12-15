@@ -5698,10 +5698,11 @@ var server = http.createServer(async (req, res) => {
           instructionLength: text.length
         });
       } catch (err2) {
+        console.error("openchamber-whiteboard: failed to update workspace instructions:", err2);
         sendJson(res, 200, {
           applied: false,
           decisionTracking,
-          warning: err2 instanceof Error ? err2.message : String(err2)
+          warning: "host rejected workspace instructions update"
         });
       }
       return;
@@ -5869,8 +5870,8 @@ var server = http.createServer(async (req, res) => {
       sendJson(res, error.status, { error: error.message });
       return;
     }
-    const message = error instanceof Error ? error.message : "Internal server error";
-    sendJson(res, 500, { error: message });
+    console.error("openchamber-whiteboard: unhandled service error:", error);
+    sendJson(res, 500, { error: "Internal server error" });
   }
 });
 server.listen(port, "127.0.0.1", () => {
