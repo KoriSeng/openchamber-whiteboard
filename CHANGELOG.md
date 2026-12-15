@@ -5,6 +5,16 @@ All notable changes to `openchamber-whiteboard` are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.7.1] - 2026-12-15
+
+### Added
+- **OpenChamber Small Model Integration:** Added `capabilities: ["model"]`, **Quick Draft** (`host.generate` + `GET /diff-preview` + `POST /reviews` with grounded anchor/edge validation and `onLateGenerateResult` recovery), and per-file **Summarize (Small Model)** / **Re-summarize** (`POST /reviews/:id/overrides`) in `DiffDrawer`.
+- **Bundled OpenCode Skill (`contributes.skills`):** Added `skills/whiteboard-review/SKILL.md` so OpenCode naturally uses all 7 `whiteboard_*` tools and offers a brief review prompt after substantial multi-file work (3+ logic files).
+- **Post-Turn Auto-Review Setting & Unified Workspace Bar:** Added `GET /change-status`, `Off` / `Nudge` / `Auto Draft` settings with configurable `minLogicFiles` threshold (`host.storage`), rail icon badge (`host.setBadge`), and consolidated the header into a single morphing workspace bar (`status` / `explain` / `settings`) with calm vs amber nudge states.
+
+### Fixed
+- **Fork-Safe CodeQL Workflow:** Gated `CodeQL` in `.github/workflows/codeql.yml` on public repos (and upstream schedule) or `vars.ENABLE_CODEQL == 'true'` so private/internal Enterprise mirrors without GHAS stay green.
+
 ## [0.7.0] - 2026-12-15
 
 ### Added

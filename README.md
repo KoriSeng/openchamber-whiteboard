@@ -42,6 +42,7 @@ Reviewing large AI-generated changes or unfamiliar modules inside remote **Coder
 | **Multi-Language Tree-sitter AST & `.gitattributes`** | First-class WASMs for TypeScript, TSX, JavaScript, Python, Go, Rust, and Java plus linear-time heuristics for C#, Kotlin, Swift, Ruby, and more, alongside `.gitattributes` `linguist-generated` / `linguist-vendored` folding and Pseudocode Summaries. |
 | **Callouts, Decision Log & Reverse Lookup** | Surfaces severity-coded `Callouts` (`security`, `breaking`, `warning`, `info`), `agent-autonomous` vs `user-directed` decisions, **Canvas** reverse-lookup highlights (`Diff → Diagram`), and `/` + `Escape` keyboard shortcuts. |
 | **Forge-Agnostic Export & Stacked Reviews** | One-click **Copy MD** / **Export .md** renders Mermaid (`flowchart`, `sequenceDiagram`) + callouts + decisions + diff stats for GitHub, GitLab, Bitbucket, Forgejo, or docs. Group multi-step work cleanly with `parentReviewId` / `stackOrder`. |
+| **Small Model Quick Draft, Bundled Skill & Auto-Review** | Generate reviews and per-file pseudocode summaries via OpenChamber's Small Model (**Quick Draft** / **Summarize**), ship the `whiteboard-review` skill (`contributes.skills`), and configure post-turn **Off \| Nudge \| Auto Draft** behavior via the **Auto** bar and rail badge. |
 
 ---
 
@@ -66,10 +67,12 @@ flowchart LR
    https://github.com/KoriSeng/openchamber-whiteboard.git
    ```
    *(Or download `openchamber-whiteboard-v*.zip` from [GitHub Releases](https://github.com/KoriSeng/openchamber-whiteboard/releases), verify via `gh attestation verify`, or select your local cloned folder.)*
-3. Approve the requested capabilities (`files`, `service`, `opencodePlugin`).
+3. Approve the requested capabilities (`files`, `model`, `service`, `opencodePlugin`, `skills`).
 4. In any workspace:
-   - Click **Explain Flow…** in the **Whiteboard** rail panel or **Whiteboard Review** page to trace any subsystem live via `fs.watch`, or
-   - Click **Review Branch** / **"Explain changes in Whiteboard"** from a session menu to map branch changes onto code-anchored diagrams.
+   - Click **Quick Draft** in the workspace bar for an instant Small Model review,
+   - Click **Explain Flow** to trace any subsystem live via `fs.watch`,
+   - Click **Review in Chat** / **"Explain changes in Whiteboard"** from a session menu for full agent-grounded diagrams, or
+   - Click **Auto** to choose **Off | Nudge | Auto Draft** after multi-file turns.
 5. Click any review in the rail panel to view it directly, or open **Pages → Whiteboard Review** for full multi-project split-pane review.
 
 ---

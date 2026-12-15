@@ -1,6 +1,6 @@
 {
   "name": "openchamber-whiteboard",
-  "version": "0.7.0",
+  "version": "0.7.1",
   "description": "Native OpenChamber extension for code-anchored visual reviews, data-flow walkthroughs, Tree-sitter semantic diffs, and autonomous decision logs",
   "author": "Seng Yi Ping <kori.seng@icloud.com>",
   "license": "MIT",
