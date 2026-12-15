@@ -5,6 +5,15 @@ All notable changes to `openchamber-whiteboard` are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.8.0] - 2026-12-15
+
+### Added
+- **Toggleable Decision Tracking (`On Demand` vs. `Live Loop`):** Added `contributes.instructions: true`, `POST /instructions` (`createServiceHost().setInstructions`), renamed Whiteboard's header **Auto** button to **Settings**, and added a **Decisions: `On Demand | Live Loop`** toggle inside the **Settings** bar (`host.storage`) so OpenCode can optionally log non-trivial `agent-autonomous` decisions mid-session via `whiteboard_add_decision` without requesting `transcript` or `conversation` capabilities.
+- **Explicit Known-Limitation Docs for Quick Draft:** Documented across `README.md`, `SECURITY.md`, the **Settings** bar, **Quick Draft** tooltips, and the `DecisionLog` empty state that Small Model **Quick Draft** only inspects `git diff` and cannot capture chat decisions by design.
+
+### Security
+- **Strict Server-Side `POST /reviews` Sanitization:** Added field-by-field sanitization (`sanitizeIncomingDiagrams`, `sanitizeIncomingDecisions`, `sanitizeIncomingCallouts`, `sanitizeIncomingAnchor`, `sanitizeIncomingOverrides`) rejecting traversal anchors (`..`/absolute paths), dropping dangling edges, and bounding sizes before atomic review persistence.
+
 ## [0.7.2] - 2026-12-15
 
 ### Fixed

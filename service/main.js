@@ -5417,19 +5417,198 @@ function parseJsonBody(raw) {
   }
   return parsed;
 }
+var VALID_DIAGRAM_TYPES = /* @__PURE__ */ new Set(["architecture", "sequence", "er"]);
+var VALID_NODE_KINDS = /* @__PURE__ */ new Set([
+  "service",
+  "component",
+  "database",
+  "actor",
+  "function",
+  "entity"
+]);
+var VALID_CHANGE_STATUS = /* @__PURE__ */ new Set(["added", "modified", "deleted", "unchanged"]);
+var VALID_CALLOUT_SEVERITIES = /* @__PURE__ */ new Set([
+  "info",
+  "warning",
+  "breaking",
+  "security"
+]);
+function boundedString(value, maxLen) {
+  if (typeof value !== "string") return "";
+  const trimmed = value.trim();
+  return trimmed.length > maxLen ? trimmed.slice(0, maxLen) : trimmed;
+}
+function isSafeRelFilePath(raw) {
+  if (!raw || raw.includes("\0") || path4.isAbsolute(raw)) return false;
+  if (raw.startsWith("/") || raw.startsWith("\\")) return false;
+  const segments = raw.split(/[\\/]/);
+  return !segments.includes("..");
+}
+function sanitizeIncomingAnchor(raw) {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return void 0;
+  const obj = raw;
+  const rawPath = boundedString(obj.filePath, 512);
+  if (!rawPath || !isSafeRelFilePath(rawPath)) return void 0;
+  const filePath = normalizeRelPath(rawPath);
+  if (!filePath || !isSafeRelFilePath(filePath)) return void 0;
+  if (typeof obj.startLine !== "number" || !Number.isFinite(obj.startLine)) return void 0;
+  const startLine = Math.floor(obj.startLine);
+  if (startLine < 1) return void 0;
+  let endLine;
+  if (typeof obj.endLine === "number" && Number.isFinite(obj.endLine)) {
+    const candidate = Math.floor(obj.endLine);
+    if (candidate >= startLine) endLine = candidate;
+  }
+  const symbol = boundedString(obj.symbol, 160) || void 0;
+  return {
+    filePath,
+    startLine,
+    ...endLine ? { endLine } : {},
+    ...symbol ? { symbol } : {}
+  };
+}
+function sanitizeIncomingDiagrams(raw) {
+  if (!Array.isArray(raw)) return [];
+  const result = [];
+  for (let dIdx = 0; dIdx < raw.length && result.length < 24; dIdx++) {
+    const item = raw[dIdx];
+    if (!item || typeof item !== "object" || Array.isArray(item)) continue;
+    const dObj = item;
+    const title = boundedString(dObj.title, 160);
+    if (!title) continue;
+    const rawType = typeof dObj.type === "string" ? dObj.type.trim().toLowerCase() : "architecture";
+    const type = VALID_DIAGRAM_TYPES.has(rawType) ? rawType : "architecture";
+    const id = boundedString(dObj.id, 80) || `diagram-${dIdx + 1}`;
+    const nodes = [];
+    const nodeIds = /* @__PURE__ */ new Set();
+    if (Array.isArray(dObj.nodes)) {
+      for (const rawNode of dObj.nodes) {
+        if (nodes.length >= 200) break;
+        if (!rawNode || typeof rawNode !== "object" || Array.isArray(rawNode)) continue;
+        const nObj = rawNode;
+        const nodeId = boundedString(nObj.id, 80);
+        const label = boundedString(nObj.label, 160);
+        if (!nodeId || !label || nodeIds.has(nodeId)) continue;
+        const rawKind = typeof nObj.kind === "string" ? nObj.kind.trim().toLowerCase() : "component";
+        const kind = VALID_NODE_KINDS.has(rawKind) ? rawKind : "component";
+        const summary = boundedString(nObj.summary, 600) || label;
+        const rawStatus = typeof nObj.changeStatus === "string" ? nObj.changeStatus.trim().toLowerCase() : "";
+        const changeStatus = VALID_CHANGE_STATUS.has(rawStatus) ? rawStatus : void 0;
+        const anchor = sanitizeIncomingAnchor(nObj.anchor);
+        nodeIds.add(nodeId);
+        nodes.push({
+          id: nodeId,
+          label,
+          kind,
+          summary,
+          ...anchor ? { anchor } : {},
+          ...changeStatus ? { changeStatus } : {}
+        });
+      }
+    }
+    if (nodes.length === 0) continue;
+    const edges = [];
+    const edgeIds = /* @__PURE__ */ new Set();
+    if (Array.isArray(dObj.edges)) {
+      for (let eIdx = 0; eIdx < dObj.edges.length && edges.length < 400; eIdx++) {
+        const rawEdge = dObj.edges[eIdx];
+        if (!rawEdge || typeof rawEdge !== "object" || Array.isArray(rawEdge)) continue;
+        const eObj = rawEdge;
+        const source = boundedString(eObj.source, 80);
+        const target = boundedString(eObj.target, 80);
+        if (!source || !target || !nodeIds.has(source) || !nodeIds.has(target)) continue;
+        let edgeId = boundedString(eObj.id, 80) || `edge-${eIdx + 1}`;
+        if (edgeIds.has(edgeId)) edgeId = `${edgeId}-${eIdx + 1}`;
+        edgeIds.add(edgeId);
+        const label = boundedString(eObj.label, 120) || void 0;
+        const order = typeof eObj.order === "number" && Number.isFinite(eObj.order) && eObj.order >= 1 ? Math.floor(eObj.order) : void 0;
+        const anchor = sanitizeIncomingAnchor(eObj.anchor);
+        edges.push({
+          id: edgeId,
+          source,
+          target,
+          ...label ? { label } : {},
+          ...order ? { order } : {},
+          ...anchor ? { anchor } : {}
+        });
+      }
+    }
+    result.push({ id, title, type, nodes, edges });
+  }
+  return result;
+}
+function sanitizeIncomingDecisions(raw) {
+  if (!Array.isArray(raw)) return [];
+  const result = [];
+  for (let i2 = 0; i2 < raw.length && result.length < 100; i2++) {
+    const item = raw[i2];
+    if (!item || typeof item !== "object" || Array.isArray(item)) continue;
+    const obj = item;
+    const title = boundedString(obj.title, 200);
+    const rationale = boundedString(obj.rationale, 2e3);
+    if (!title || !rationale) continue;
+    const id = boundedString(obj.id, 80) || `dec-${i2 + 1}`;
+    const autonomy = obj.autonomy === "user-directed" ? "user-directed" : "agent-autonomous";
+    const alternativesConsidered = Array.isArray(obj.alternativesConsidered) ? obj.alternativesConsidered.map((alt) => boundedString(alt, 400)).filter(Boolean).slice(0, 12) : void 0;
+    const anchors = [];
+    if (Array.isArray(obj.anchors)) {
+      for (const a of obj.anchors) {
+        if (anchors.length >= 20) break;
+        const clean = sanitizeIncomingAnchor(a);
+        if (clean) anchors.push(clean);
+      }
+    }
+    result.push({
+      id,
+      title,
+      rationale,
+      ...alternativesConsidered && alternativesConsidered.length > 0 ? { alternativesConsidered } : {},
+      autonomy,
+      anchors
+    });
+  }
+  return result;
+}
+function sanitizeIncomingCallouts(raw) {
+  if (!Array.isArray(raw)) return [];
+  const result = [];
+  for (let i2 = 0; i2 < raw.length && result.length < 100; i2++) {
+    const item = raw[i2];
+    if (!item || typeof item !== "object" || Array.isArray(item)) continue;
+    const obj = item;
+    const title = boundedString(obj.title, 160);
+    const body2 = boundedString(obj.body, 1200);
+    if (!title || !body2) continue;
+    const rawSev = typeof obj.severity === "string" ? obj.severity.trim().toLowerCase() : "info";
+    const severity = VALID_CALLOUT_SEVERITIES.has(rawSev) ? rawSev : "info";
+    const id = boundedString(obj.id, 80) || `callout-${i2 + 1}`;
+    const anchor = sanitizeIncomingAnchor(obj.anchor);
+    result.push({
+      id,
+      severity,
+      title,
+      body: body2,
+      ...anchor ? { anchor } : {}
+    });
+  }
+  return result;
+}
 function sanitizeIncomingOverrides(raw) {
   if (!Array.isArray(raw)) {
     throw new BadRequestError('"overrides" must be an array.');
   }
   const result = [];
   for (const item of raw) {
+    if (result.length >= 200) break;
     if (!item || typeof item !== "object" || Array.isArray(item)) continue;
     const obj = item;
-    const filePath = typeof obj.filePath === "string" ? normalizeRelPath(obj.filePath) : "";
-    const symbol = typeof obj.symbol === "string" ? obj.symbol.trim() : "";
-    const pseudocode = typeof obj.pseudocode === "string" ? obj.pseudocode.trim() : "";
+    const rawPath = boundedString(obj.filePath, 512);
+    if (!rawPath || !isSafeRelFilePath(rawPath)) continue;
+    const filePath = normalizeRelPath(rawPath);
+    const symbol = boundedString(obj.symbol, 160);
+    const pseudocode = boundedString(obj.pseudocode, 2e3);
     const imp = obj.importance === "high" || obj.importance === "medium" || obj.importance === "low" ? obj.importance : "medium";
-    if (!filePath || !symbol || !pseudocode) continue;
+    if (!filePath || !isSafeRelFilePath(filePath) || !symbol || !pseudocode) continue;
     result.push({
       filePath,
       symbol,
@@ -5573,7 +5752,7 @@ var server = http.createServer(async (req, res) => {
       const body2 = parseJsonBody(await readBody(req));
       const baseRef = typeof body2.baseRef === "string" ? body2.baseRef.trim() : "";
       const headRef = typeof body2.headRef === "string" && body2.headRef.trim() ? body2.headRef.trim() : "HEAD";
-      const summary = typeof body2.summary === "string" ? body2.summary.trim() : "";
+      const summary = boundedString(body2.summary, 4e3);
       if (!isValidGitRef(baseRef)) {
         throw new BadRequestError(`Invalid baseRef "${baseRef}".`);
       }
@@ -5585,10 +5764,10 @@ var server = http.createServer(async (req, res) => {
       }
       const rawHeadSha = typeof body2.headSha === "string" ? body2.headSha.trim() : "";
       const headSha = /^[0-9a-f]{7,40}$/i.test(rawHeadSha) ? rawHeadSha : void 0;
-      const diagrams = Array.isArray(body2.diagrams) ? body2.diagrams : [];
+      const diagrams = sanitizeIncomingDiagrams(body2.diagrams);
       const hunkOverrides = Array.isArray(body2.hunkOverrides) ? sanitizeIncomingOverrides(body2.hunkOverrides) : [];
-      const decisions = Array.isArray(body2.decisions) ? body2.decisions : [];
-      const callouts = Array.isArray(body2.callouts) ? body2.callouts : void 0;
+      const decisions = sanitizeIncomingDecisions(body2.decisions);
+      const callouts = sanitizeIncomingCallouts(body2.callouts);
       const now = (/* @__PURE__ */ new Date()).toISOString();
       const review = {
         id: `rev_${Date.now().toString(36)}_${crypto2.randomBytes(4).toString("hex")}`,

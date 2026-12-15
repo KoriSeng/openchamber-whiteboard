@@ -43,7 +43,7 @@ Reviewing large AI-generated changes or unfamiliar modules inside remote **Coder
 | **Multi-Language Tree-sitter AST & `.gitattributes`** | First-class WASMs for TypeScript, TSX, JavaScript, Python, Go, Rust, and Java plus linear-time heuristics for C#, Kotlin, Swift, Ruby, and more, alongside `.gitattributes` `linguist-generated` / `linguist-vendored` folding and Pseudocode Summaries. |
 | **Callouts, Decision Log & Reverse Lookup** | Surfaces severity-coded `Callouts` (`security`, `breaking`, `warning`, `info`), `agent-autonomous` vs `user-directed` decisions, **Canvas** reverse-lookup highlights (`Diff → Diagram`), and `/` + `Escape` keyboard shortcuts. |
 | **Forge-Agnostic Export & Stacked Reviews** | One-click **Copy MD** / **Export .md** renders Mermaid (`flowchart`, `sequenceDiagram`) + callouts + decisions + diff stats for GitHub, GitLab, Bitbucket, Forgejo, or docs. Group multi-step work cleanly with `parentReviewId` / `stackOrder`. |
-| **Small Model Quick Draft, Bundled Skill & Auto-Review** | Generate reviews and per-file pseudocode summaries via OpenChamber's Small Model (**Quick Draft** / **Summarize**), ship the `whiteboard-review` skill (`contributes.skills`), and configure post-turn **Off \| Nudge \| Auto Draft** behavior via the **Auto** bar and rail badge. |
+| **Small Model Quick Draft, Bundled Skill & Auto-Review** | Generate reviews and per-file pseudocode summaries via OpenChamber's Small Model (**Quick Draft** / **Summarize**), ship the `whiteboard-review` skill (`contributes.skills`), and configure post-turn **Off \| Nudge \| Auto Draft** and **Decisions** preferences via the **Settings** button in Whiteboard's top bar and rail badge. |
 
 ---
 
@@ -73,23 +73,27 @@ flowchart LR
    - Click **Quick Draft** in the workspace bar for an instant Small Model review *(git diff only — does not capture chat decisions)*,
    - Click **Explain Flow** to trace any subsystem live via `fs.watch`,
    - Click **Review in Chat** / **"Explain changes in Whiteboard"** from a session menu for full agent-grounded diagrams and decision logs, or
-   - Click **Auto** to choose **Off | Nudge | Auto Draft** after multi-file turns and **On Demand | Live Loop** for decision tracking.
+   - Click **Settings** in Whiteboard's top bar *(OpenChamber's **Settings → Extensions** only manages capability approvals; Whiteboard stores its own preferences here)* to choose **Off | Nudge | Auto Draft** after multi-file turns and **On Demand | Live Loop** for decision tracking.
 5. Click any review in the rail panel to view it directly, or open **Pages → Whiteboard Review** for full multi-project split-pane review.
 
 ---
 
 ## Decision Tracking Modes (On Demand vs. Live Loop) & Known Limitations
 
-You can toggle how Whiteboard captures `agent-autonomous` vs. `user-directed` decisions under **Auto → Decisions**:
+You can toggle how Whiteboard captures `agent-autonomous` vs. `user-directed` decisions under **Settings → Decisions** in Whiteboard's top bar:
+
+<p>
+  <img src="./docs/settings.gif" alt="Whiteboard Settings bar showing Post-turn automation (Off, Nudge, Auto Draft), Live Loop decision tracking, and the Quick Draft known limitation notice" width="100%" />
+</p>
 
 | Mode | How it works | Reads chat transcripts? | Captures Decisions? |
 | :--- | :--- | :--- | :--- |
 | **On Demand** *(Default — Review in Chat)* | Logs decisions retrospectively when you click **Review in Chat** inside the same coding session where changes were made (the agent still holds the conversation in context). Zero mid-loop tool overhead. | **No** | **Yes** *(when run in the coding session)* |
-| **Live Loop** *(`Auto → Decisions: Live Loop`)* | Uses OpenChamber's `contributes.instructions` (`setInstructions`) to ask the agent to log major autonomous trade-offs mid-task via `whiteboard_add_decision` into the active branch review. Switching back to **On Demand** clears the instruction immediately. | **No** | **Yes** *(logged in-loop as the agent works)* |
+| **Live Loop** *(`Settings → Decisions: Live Loop`)* | Uses OpenChamber's `contributes.instructions` (`setInstructions`) to ask the agent to log major autonomous trade-offs mid-task via `whiteboard_add_decision` into the active branch review. Switching back to **On Demand** clears the instruction immediately. | **No** | **Yes** *(logged in-loop as the agent works)* |
 | **Quick Draft** *(Small Model / Auto Draft — Known Limitation)* | Sends only `git diff` + AST symbol metadata to OpenChamber's stateless Small Model (`host.generate()`). Fast and cheap, **but cannot capture decision entries** (`decisions` will always be empty). | **No** | **No — Known Limitation by design** |
 
 > [!NOTE]
-> **Why Quick Draft cannot capture decisions (known limitation):** `openchamber-whiteboard` intentionally does **not** request OpenChamber's `transcript` or `conversation` capabilities, so the extension never reads your chat history. Because **Quick Draft** (and **Auto Draft**) only sees `git diff`, it cannot tell what the user directed vs. what the agent chose autonomously. Use **Review in Chat** (in the active coding session) or enable **Auto → Decisions: Live Loop** whenever you want decision logs populated.
+> **Why Quick Draft cannot capture decisions (known limitation):** `openchamber-whiteboard` intentionally does **not** request OpenChamber's `transcript` or `conversation` capabilities, so the extension never reads your chat history. Because **Quick Draft** (and **Auto Draft**) only sees `git diff`, it cannot tell what the user directed vs. what the agent chose autonomously. Use **Review in Chat** (in the active coding session) or enable **Settings → Decisions: Live Loop** whenever you want decision logs populated.
 
 ---
 

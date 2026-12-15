@@ -1792,10 +1792,11 @@ function PageApp({ host }: { host: HostClient }) {
                 cursor: 'pointer',
                 fontSize: '12px',
               }}
-              title="Configure post-turn auto-review nudge or Small Model auto-draft"
+              title="Configure post-turn review automation and Live Loop decision tracking"
             >
-              <span>Auto</span>
-              {autoReviewSettings.mode === 'auto-draft' && (
+              <span>Settings</span>
+              {(autoReviewSettings.mode === 'auto-draft' ||
+                autoReviewSettings.decisionTracking === 'live-loop') && (
                 <span
                   style={{
                     width: '6px',
@@ -2189,10 +2190,11 @@ function PageApp({ host }: { host: HostClient }) {
                 fontSize: '12px',
                 whiteSpace: 'nowrap',
               }}
-              title="Configure post-turn auto-review nudge or Small Model auto-draft"
+              title="Configure post-turn review automation and Live Loop decision tracking"
             >
-              <span>Auto</span>
-              {autoReviewSettings.mode === 'auto-draft' && (
+              <span>Settings</span>
+              {(autoReviewSettings.mode === 'auto-draft' ||
+                autoReviewSettings.decisionTracking === 'live-loop') && (
                 <span
                   style={{
                     width: '6px',

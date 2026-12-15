@@ -391,5 +391,77 @@ describe('Small Model service endpoints (/diff-preview, POST /reviews, POST /rev
     const saved = readReview(repoDir, reviewId);
     assert.ok(saved);
     assert.equal(saved.hunkOverrides[0].pseudocode, '1. Trim name\n2. Return greeting');
+
+    const sanitizedCreateRes = await fetch(`${baseUrl}/reviews?dir=${encodeURIComponent(repoDir)}`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${token}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        baseRef: preview.baseRef,
+        headRef: preview.headRef,
+        summary: 'Sanitization check',
+        extraMaliciousField: 'should-be-dropped',
+        diagrams: [
+          {
+            id: 'd1',
+            title: 'Flow',
+            type: 'architecture',
+            nodes: [
+              {
+                id: 'n1',
+                label: 'App',
+                kind: 'function',
+                summary: 'Greets user',
+                anchor: { filePath: '../etc/passwd', startLine: 1 },
+              },
+              {
+                id: 'n2',
+                label: 'Caller',
+                kind: 'component',
+                summary: 'Valid anchor',
+                anchor: { filePath: './src/app.ts', startLine: 1, extra: 'ignored' },
+              },
+            ],
+            edges: [
+              { id: 'e1', source: 'n1', target: 'n2', label: 'ok' },
+              { id: 'e2', source: 'n1', target: 'missing', label: 'dangling' },
+            ],
+          },
+        ],
+        decisions: [
+          {
+            id: 'dec1',
+            title: 'Trim whitespace',
+            rationale: 'Prevent empty padding',
+            autonomy: 'agent-autonomous',
+            anchors: [
+              { filePath: '../secret', startLine: 1 },
+              { filePath: 'src/app.ts', startLine: 2 },
+            ],
+          },
+        ],
+        callouts: [
+          {
+            id: 'c1',
+            severity: 'info',
+            title: 'Input trimmed',
+            body: 'Whitespace is normalized.',
+            anchor: { filePath: '/abs/path', startLine: 1 },
+          },
+        ],
+      }),
+    });
+    assert.equal(sanitizedCreateRes.status, 201);
+    const sanitized = await sanitizedCreateRes.json();
+    assert.equal('extraMaliciousField' in sanitized.review, false);
+    assert.equal(sanitized.review.diagrams[0].nodes[0].anchor, undefined);
+    assert.equal(sanitized.review.diagrams[0].nodes[1].anchor.filePath, 'src/app.ts');
+    assert.equal('extra' in sanitized.review.diagrams[0].nodes[1].anchor, false);
+    assert.equal(sanitized.review.diagrams[0].edges.length, 1);
+    assert.equal(sanitized.review.decisions[0].anchors.length, 1);
+    assert.equal(sanitized.review.decisions[0].anchors[0].filePath, 'src/app.ts');
+    assert.equal(sanitized.review.callouts[0].anchor, undefined);
   });
 });
