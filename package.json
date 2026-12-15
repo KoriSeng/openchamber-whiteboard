@@ -1,0 +1,84 @@
+{
+  "name": "openchamber-whiteboard",
+  "version": "0.1.0",
+  "description": "Native OpenChamber extension for code-anchored visual review canvases and classified Git diffs",
+  "license": "MIT",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "build:panel": "node scripts/build.mjs panel",
+    "build:page": "node scripts/build.mjs page",
+    "build:service": "node scripts/build.mjs service",
+    "build:plugin": "node scripts/build.mjs plugin",
+    "build": "node scripts/build.mjs",
+    "typecheck": "tsc --noEmit",
+    "check": "node scripts/check.mjs",
+    "test": "node --test tests/*.test.mjs"
+  },
+  "dependencies": {
+    "@openchamber/sdk": "^2.10.1",
+    "@xyflow/react": "^12.0.0",
+    "elkjs": "^0.9.3",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "esbuild": "^0.25.0",
+    "typescript": "^5.8.0"
+  },
+  "openchamber": {
+    "apiVersion": 1,
+    "engines": {
+      "openchamber": ">=2.7.0"
+    },
+    "contributes": {
+      "panel": {
+        "id": "openchamber-whiteboard",
+        "name": "Whiteboard",
+        "icon": "git-branch",
+        "entry": "panel/index.html"
+      },
+      "page": {
+        "entry": "page/index.html",
+        "title": "Whiteboard Review"
+      },
+      "capabilities": [
+        "files"
+      ],
+      "service": {
+        "entry": "service/main.js",
+        "runtime": "host",
+        "permissions": {
+          "exec": [
+            "git"
+          ]
+        }
+      },
+      "opencodePlugin": "plugin",
+      "sessionEvents": {
+        "events": [
+          "turn-finished"
+        ]
+      },
+      "actions": [
+        {
+          "id": "review-branch-whiteboard",
+          "label": "Explain changes in Whiteboard",
+          "icon": "git-branch",
+          "where": "session"
+        }
+      ],
+      "tools": [
+        {
+          "match": "whiteboard_*",
+          "name": "Whiteboard",
+          "icon": "git-branch",
+          "output": "json"
+        }
+      ]
+    }
+  }
+}

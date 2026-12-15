@@ -1,0 +1,200 @@
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import http from 'node:http';
+import path from 'node:path';
+import { createServiceHost, readSessionEventRequest } from '@openchamber/sdk';
+import { isValidReviewId, listReviews, readReview } from '../shared/storage.ts';
+import { buildClassifiedDiffs } from './classifier.ts';
+import {
+  BadRequestError,
+  NotFoundError,
+  PathTraversalError,
+  getReviewDiff,
+  readFileSnippet,
+} from './git.ts';
+
+const MAX_BODY_BYTES = 1024 * 1024;
+const serviceToken = process.env.OPENCHAMBER_SERVICE_TOKEN ?? '';
+const port = Number.parseInt(process.env.OPENCHAMBER_SERVICE_PORT ?? process.env.PORT ?? '0', 10) || 0;
+
+function sendJson(res: http.ServerResponse, status: number, payload: unknown): void {
+  const body = JSON.stringify(payload);
+  res.writeHead(status, {
+    'Content-Type': 'application/json; charset=utf-8',
+    'Content-Length': Buffer.byteLength(body),
+    'Cache-Control': 'no-store',
+  });
+  res.end(body);
+}
+
+function isAuthorized(req: http.IncomingMessage): boolean {
+  if (!serviceToken) return true;
+  const header = req.headers.authorization;
+  if (!header || !header.startsWith('Bearer ')) return false;
+  const provided = header.slice('Bearer '.length);
+  const expectedBuf = Buffer.from(serviceToken, 'utf8');
+  const providedBuf = Buffer.from(provided, 'utf8');
+  if (expectedBuf.length !== providedBuf.length) return false;
+  return crypto.timingSafeEqual(expectedBuf, providedBuf);
+}
+
+async function readBody(req: http.IncomingMessage): Promise<string> {
+  return await new Promise((resolve, reject) => {
+    const chunks: Buffer[] = [];
+    let total = 0;
+    req.on('data', (chunk: Buffer) => {
+      total += chunk.length;
+      if (total > MAX_BODY_BYTES) {
+        reject(new BadRequestError('Request body too large.'));
+        req.destroy();
+        return;
+      }
+      chunks.push(chunk);
+    });
+    req.on('end', () => resolve(Buffer.concat(chunks).toString('utf8')));
+    req.on('error', reject);
+  });
+}
+
+function requireProjectDir(url: URL): string {
+  const raw = url.searchParams.get('dir')?.trim();
+  if (!raw) {
+    throw new BadRequestError('Missing required "dir" query parameter.');
+  }
+  return path.resolve(raw);
+}
+
+function requireExistingDir(projectDir: string): void {
+  if (!fs.existsSync(projectDir) || !fs.statSync(projectDir).isDirectory()) {
+    throw new NotFoundError(`Project directory not found: ${projectDir}`);
+  }
+}
+
+function parseOptionalInt(value: string | null): number | undefined {
+  if (value === null || value.trim() === '') return undefined;
+  const parsed = Number.parseInt(value, 10);
+  if (!Number.isFinite(parsed)) {
+    throw new BadRequestError(`Invalid integer parameter "${value}".`);
+  }
+  return parsed;
+}
+
+const server = http.createServer(async (req, res) => {
+  try {
+    if (!isAuthorized(req)) {
+      sendJson(res, 401, { error: 'Unauthorized' });
+      return;
+    }
+
+    const method = req.method ?? 'GET';
+    const url = new URL(req.url ?? '/', 'http://127.0.0.1');
+    const pathname = url.pathname;
+
+    if (method === 'GET' && pathname === '/health') {
+      sendJson(res, 200, { ok: true });
+      return;
+    }
+
+    if (method === 'POST' && pathname === '/session-events') {
+      const rawBody = await readBody(req);
+      const parsed = readSessionEventRequest(rawBody);
+      if (!parsed) {
+        sendJson(res, 400, { ok: false, error: 'Invalid session event payload.' });
+        return;
+      }
+      if (process.env.OPENCHAMBER_HOST_CALLBACK_URL) {
+        try {
+          const host = createServiceHost({ env: process.env });
+          await host.emit('whiteboard:refresh', {
+            directory: parsed.event.project.directory,
+            sessionId: parsed.event.session.id,
+          });
+        } catch {
+          // Best-effort panel refresh notification; do not fail session-events delivery
+        }
+      }
+      sendJson(res, 200, { ok: true });
+      return;
+    }
+
+    if (method === 'GET' && pathname === '/reviews') {
+      const projectDir = requireProjectDir(url);
+      const reviews = listReviews(projectDir);
+      sendJson(res, 200, { reviews });
+      return;
+    }
+
+    const reviewMatch = pathname.match(/^\/reviews\/([^/]+)$/);
+    if (method === 'GET' && reviewMatch) {
+      const reviewId = decodeURIComponent(reviewMatch[1] ?? '');
+      if (!isValidReviewId(reviewId)) {
+        throw new BadRequestError(`Invalid reviewId "${reviewId}".`);
+      }
+      const projectDir = requireProjectDir(url);
+      const review = readReview(projectDir, reviewId);
+      if (!review) {
+        throw new NotFoundError(`Review "${reviewId}" not found.`);
+      }
+      sendJson(res, 200, review);
+      return;
+    }
+
+    const diffMatch = pathname.match(/^\/reviews\/([^/]+)\/diff$/);
+    if (method === 'GET' && diffMatch) {
+      const reviewId = decodeURIComponent(diffMatch[1] ?? '');
+      if (!isValidReviewId(reviewId)) {
+        throw new BadRequestError(`Invalid reviewId "${reviewId}".`);
+      }
+      const projectDir = requireProjectDir(url);
+      requireExistingDir(projectDir);
+      const review = readReview(projectDir, reviewId);
+      if (!review) {
+        throw new NotFoundError(`Review "${reviewId}" not found.`);
+      }
+      const fileFilter = url.searchParams.get('file') ?? undefined;
+      const parsedFiles = await getReviewDiff(projectDir, review.baseRef, review.headRef, fileFilter);
+      const files = buildClassifiedDiffs(parsedFiles, review.hunkOverrides);
+      sendJson(res, 200, { files });
+      return;
+    }
+
+    if (method === 'GET' && pathname === '/file') {
+      const projectDir = requireProjectDir(url);
+      requireExistingDir(projectDir);
+      const relPath = url.searchParams.get('path') ?? '';
+      const start = parseOptionalInt(url.searchParams.get('start'));
+      const end = parseOptionalInt(url.searchParams.get('end'));
+      const snippet = readFileSnippet(projectDir, relPath, start, end);
+      sendJson(res, 200, snippet);
+      return;
+    }
+
+    sendJson(res, 404, { error: 'Not found' });
+  } catch (error) {
+    if (
+      error instanceof BadRequestError ||
+      error instanceof PathTraversalError ||
+      error instanceof NotFoundError
+    ) {
+      sendJson(res, error.status, { error: error.message });
+      return;
+    }
+    const message = error instanceof Error ? error.message : 'Internal server error';
+    sendJson(res, 500, { error: message });
+  }
+});
+
+server.listen(port, '127.0.0.1', () => {
+  const addr = server.address();
+  const actualPort = typeof addr === 'object' && addr ? addr.port : port;
+  console.log(`openchamber-whiteboard service listening on 127.0.0.1:${actualPort}`);
+});
+
+function shutdown(): void {
+  server.close(() => {
+    process.exit(0);
+  });
+}
+
+process.on('SIGTERM', shutdown);
+process.on('SIGINT', shutdown);

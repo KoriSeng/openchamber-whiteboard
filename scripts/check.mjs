@@ -1,0 +1,104 @@
+import { access, readFile } from 'node:fs/promises';
+import { dirname, join, resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { parseManifestJson } from '@openchamber/sdk/schemas';
+
+const root = resolve(import.meta.dirname, '..');
+const problems = [];
+
+const exists = (filePath) => access(filePath).then(() => true, () => false);
+
+const pagesIn = (manifestText) => [
+  ...new Set([...manifestText.matchAll(/"([^"]+\.html)"/g)].flatMap(([, page]) => (page ? [page] : []))),
+];
+
+const checkPage = async (page) => {
+  const pagePath = join(root, page);
+  if (!(await exists(pagePath))) {
+    problems.push(`${page} is missing.`);
+    return;
+  }
+  const html = await readFile(pagePath, 'utf8');
+  for (const [, source] of html.matchAll(/<script[^>]*\ssrc=["']([^"']+)["']/g)) {
+    if (!source || /^[a-z]+:/i.test(source)) continue;
+    const scriptPath = join(dirname(pagePath), source);
+    if (source.endsWith('.ts') || source.endsWith('.tsx')) {
+      problems.push(`${page} loads ${source}. Load the bundled .js file.`);
+    } else if (!(await exists(scriptPath))) {
+      problems.push(`${page} loads ${source}, which is not built yet. Run npm run build.`);
+    }
+  }
+  for (const [, href] of html.matchAll(/<link[^>]*\shref=["']([^"']+)["']/g)) {
+    if (!href || /^[a-z]+:/i.test(href)) continue;
+    const assetPath = join(dirname(pagePath), href);
+    if (!(await exists(assetPath))) {
+      problems.push(`${page} links ${href}, which is missing. Run npm run build.`);
+    }
+  }
+};
+
+const checkService = async (entry) => {
+  const servicePath = join(root, entry);
+  if (!(await exists(servicePath))) {
+    problems.push(`${entry} is missing. Run npm run build:service.`);
+    return;
+  }
+  const code = await readFile(servicePath, 'utf8');
+  if (/from\s+["']@openchamber\/sdk/.test(code)) {
+    problems.push(`${entry} still imports @openchamber/sdk. Bundle it inline.`);
+  }
+  if (!code.includes('OPENCHAMBER_SERVICE_PORT')) {
+    problems.push(`${entry} never reads OPENCHAMBER_SERVICE_PORT, so the host cannot reach it.`);
+  }
+};
+
+const checkPlugin = async (pluginDir) => {
+  const entryPath = join(root, pluginDir, 'index.js');
+  if (!(await exists(entryPath))) {
+    problems.push(`${pluginDir}/index.js is missing. Run npm run build:plugin.`);
+    return;
+  }
+  const code = await readFile(entryPath, 'utf8');
+  for (const line of code.split('\n')) {
+    const match = line.match(/^import\s+.*?from\s+["']([^"']+)["']/);
+    if (match && !match[1].startsWith('node:')) {
+      problems.push(`${pluginDir}/index.js has disallowed external import "${match[1]}". Only node:* is allowed.`);
+    }
+  }
+  try {
+    const mod = await import(`${pathToFileURL(entryPath).href}?check=${Date.now()}`);
+    if (!mod?.default || mod.default.id !== 'openchamber-whiteboard' || typeof mod.default.setup !== 'function') {
+      problems.push(`${pluginDir}/index.js default export must provide { id: "openchamber-whiteboard", setup: Function }.`);
+    }
+  } catch (error) {
+    problems.push(`${pluginDir}/index.js failed dynamic ESM import: ${error instanceof Error ? error.message : String(error)}`);
+  }
+};
+
+const manifestPath = join(root, 'package.json');
+if (!(await exists(manifestPath))) {
+  console.error(`No package.json in ${root}.`);
+  process.exit(1);
+}
+
+const parsed = parseManifestJson(await readFile(manifestPath, 'utf8'));
+if (!parsed.ok) {
+  console.error(`package.json: ${parsed.code}: ${parsed.message}`);
+  process.exit(1);
+}
+
+const { contributes } = parsed.manifest;
+await Promise.all(pagesIn(JSON.stringify(contributes)).map(checkPage));
+if (contributes.service) {
+  await checkService(contributes.service.entry);
+}
+if (contributes.opencodePlugin) {
+  await checkPlugin(contributes.opencodePlugin);
+}
+
+if (problems.length > 0) {
+  for (const problem of problems) console.error(problem);
+  process.exit(1);
+}
+
+console.log('Package is ready to add in Settings → Extensions.');
