@@ -20,6 +20,13 @@ concurrency:
 jobs:
   analyze:
     name: Analyze (${{ matrix.language }})
+    # CodeQL requires GitHub Code Security on private/internal repos.
+    # Run automatically on public repos (and upstream weekly schedule),
+    # or on private/internal mirrors that opt in via vars.ENABLE_CODEQL == 'true'.
+    if: >-
+      github.event.repository.visibility == 'public' ||
+      (github.event_name == 'schedule' && github.repository == 'KoriSeng/openchamber-whiteboard') ||
+      vars.ENABLE_CODEQL == 'true'
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
