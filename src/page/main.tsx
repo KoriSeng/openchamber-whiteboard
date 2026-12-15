@@ -124,7 +124,6 @@ function PageApp({ host }: { host: HostClient }) {
   const [snippet, setSnippet] = useState<FileSnippetResponse | null>(null);
   const [snippetLoading, setSnippetLoading] = useState(false);
   const [snippetError, setSnippetError] = useState<string | null>(null);
-  const [explainOpen, setExplainOpen] = useState(false);
   const [flowTopic, setFlowTopic] = useState('');
   const [layoutDensity, setLayoutDensity] = useState<LayoutDensity>('compact');
   const [quickDraftBusy, setQuickDraftBusy] = useState(false);
@@ -135,7 +134,7 @@ function PageApp({ host }: { host: HostClient }) {
   });
   const [dismissedNudgeByProject, setDismissedNudgeByProject] = useState<Record<string, string>>({});
   const [changeStatus, setChangeStatus] = useState<WorkspaceChangeStatus | null>(null);
-  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [subBarMode, setSubBarMode] = useState<'status' | 'explain' | 'settings'>('status');
 
   const hostDirRef = useRef<string | null>(null);
   const selectedDirRef = useRef<string | null>(null);
@@ -1090,7 +1089,7 @@ function PageApp({ host }: { host: HostClient }) {
       text: buildExplainFlowPrompt(flowTopic, activeDirectory),
       mode: 'replace',
     });
-    setExplainOpen(false);
+    setSubBarMode('status');
     await host.toast({
       kind: 'info',
       message: 'Inserted data-flow walkthrough prompt into chat composer — press Send to watch it draw.',
@@ -1307,152 +1306,303 @@ function PageApp({ host }: { host: HostClient }) {
     </>
   );
 
-  const renderAutoSettingsStrip = () => {
-    if (!settingsOpen) return null;
-    const modes: Array<{ id: AutoReviewMode; label: string }> = [
-      { id: 'off', label: 'Off' },
-      { id: 'nudge', label: 'Nudge' },
-      { id: 'auto-draft', label: 'Auto Draft' },
-    ];
-    return (
-      <div
-        style={{
+  const renderWorkspaceBar = (compactCard: boolean) => {
+    if (!activeDirectory) return null;
+
+    const barStyle: React.CSSProperties = compactCard
+      ? {
           display: 'flex',
           flexWrap: 'wrap',
           alignItems: 'center',
           justifyContent: 'space-between',
           gap: '8px',
-          padding: '8px 12px',
+          padding: '8px 10px',
+          borderRadius: 'var(--oc-radius, 6px)',
+          border: '1px solid var(--oc-border, #2b303a)',
+          background: 'var(--oc-elevated, #1a1d24)',
+          fontSize: '11.5px',
+        }
+      : {
+          display: 'flex',
+          flexWrap: 'wrap',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: '8px',
+          padding: '6px 12px',
           borderTop: '1px solid var(--oc-border, #2b303a)',
-          borderBottom: '1px solid var(--oc-border, #2b303a)',
           background: 'var(--oc-bg, #111317)',
           fontSize: '11.5px',
-        }}
-      >
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-          <span style={{ color: 'var(--oc-muted, #9aa3b2)', fontWeight: 600 }}>
-            Post-turn auto-review:
-          </span>
-          <div
+        };
+
+    if (subBarMode === 'settings') {
+      const modes: Array<{ id: AutoReviewMode; label: string }> = [
+        { id: 'off', label: 'Off' },
+        { id: 'nudge', label: 'Nudge' },
+        { id: 'auto-draft', label: 'Auto Draft' },
+      ];
+      return (
+        <div style={barStyle}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+            <span style={{ color: 'var(--oc-muted, #9aa3b2)', fontWeight: 600 }}>
+              Post-turn auto-review:
+            </span>
+            <div
+              style={{
+                display: 'inline-flex',
+                borderRadius: 'var(--oc-radius, 6px)',
+                border: '1px solid var(--oc-border, #2b303a)',
+                overflow: 'hidden',
+              }}
+            >
+              {modes.map((m) => {
+                const active = autoReviewSettings.mode === m.id;
+                return (
+                  <button
+                    key={m.id}
+                    type="button"
+                    onClick={() => updateAutoReviewSettings({ mode: m.id })}
+                    style={{
+                      padding: '3px 8px',
+                      border: 'none',
+                      background: active
+                        ? 'var(--oc-selection, rgba(59,130,246,0.22))'
+                        : 'transparent',
+                      color: active
+                        ? 'var(--oc-primary-text, #60a5fa)'
+                        : 'var(--oc-muted, #9aa3b2)',
+                      cursor: 'pointer',
+                      fontSize: '11px',
+                      fontWeight: active ? 600 : 400,
+                    }}
+                  >
+                    {m.label}
+                  </button>
+                );
+              })}
+            </div>
+            <label
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '5px',
+                color: 'var(--oc-muted, #9aa3b2)',
+              }}
+            >
+              <span>Min logic files:</span>
+              <select
+                value={autoReviewSettings.minLogicFiles}
+                onChange={(e) =>
+                  updateAutoReviewSettings({ minLogicFiles: Number.parseInt(e.target.value, 10) || 3 })
+                }
+                style={{
+                  padding: '2px 5px',
+                  borderRadius: '4px',
+                  border: '1px solid var(--oc-border, #2b303a)',
+                  background: 'var(--oc-elevated, #1a1d24)',
+                  color: 'var(--oc-fg, #e6e8ec)',
+                  fontSize: '11px',
+                }}
+              >
+                {[1, 2, 3, 5, 10].map((n) => (
+                  <option key={n} value={n}>
+                    {n}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <span style={{ color: 'var(--oc-muted, #8e96a4)', fontSize: '11px' }}>
+              {autoReviewSettings.mode === 'auto-draft'
+                ? 'Uses OpenChamber Small Model after turn-finished.'
+                : autoReviewSettings.mode === 'nudge'
+                  ? 'Highlights bar + badge when threshold is reached.'
+                  : 'Manual triggers only.'}
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setSubBarMode('status')}
             style={{
-              display: 'inline-flex',
+              padding: '3px 9px',
+              borderRadius: '4px',
+              border: '1px solid var(--oc-border, #2b303a)',
+              background: 'transparent',
+              color: 'var(--oc-fg, #e6e8ec)',
+              cursor: 'pointer',
+              fontSize: '11px',
+            }}
+          >
+            Done
+          </button>
+        </div>
+      );
+    }
+
+    if (subBarMode === 'explain' && !compactCard) {
+      return (
+        <form onSubmit={(e) => void handleAskExplainFlow(e)} style={barStyle}>
+          <input
+            type="text"
+            value={flowTopic}
+            onChange={(e) => setFlowTopic(e.target.value)}
+            placeholder='What data flow should the agent draw? (e.g. "cost-centre handover flow")'
+            autoFocus
+            style={{
+              flex: 1,
+              minWidth: '180px',
+              padding: '4px 10px',
               borderRadius: 'var(--oc-radius, 6px)',
               border: '1px solid var(--oc-border, #2b303a)',
-              overflow: 'hidden',
+              background: 'var(--oc-elevated, #1a1d24)',
+              color: 'var(--oc-fg, #e6e8ec)',
+              fontSize: '12px',
             }}
-          >
-            {modes.map((m) => {
-              const active = autoReviewSettings.mode === m.id;
-              return (
-                <button
-                  key={m.id}
-                  type="button"
-                  onClick={() => updateAutoReviewSettings({ mode: m.id })}
-                  style={{
-                    padding: '3px 8px',
-                    border: 'none',
-                    background: active
-                      ? 'var(--oc-selection, rgba(59,130,246,0.22))'
-                      : 'transparent',
-                    color: active
-                      ? 'var(--oc-primary-text, #60a5fa)'
-                      : 'var(--oc-muted, #9aa3b2)',
-                    cursor: 'pointer',
-                    fontSize: '11px',
-                    fontWeight: active ? 600 : 400,
-                  }}
-                >
-                  {m.label}
-                </button>
-              );
-            })}
-          </div>
-          <label
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '5px',
-              color: 'var(--oc-muted, #9aa3b2)',
-            }}
-          >
-            <span>Min logic files:</span>
-            <select
-              value={autoReviewSettings.minLogicFiles}
-              onChange={(e) =>
-                updateAutoReviewSettings({ minLogicFiles: Number.parseInt(e.target.value, 10) || 3 })
-              }
+          />
+          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexShrink: 0 }}>
+            <button
+              type="submit"
               style={{
-                padding: '2px 5px',
+                padding: '4px 11px',
+                borderRadius: 'var(--oc-radius, 6px)',
+                border: 'none',
+                background: 'var(--oc-primary, #3b82f6)',
+                color: 'var(--oc-primary-fg, #ffffff)',
+                cursor: 'pointer',
+                fontSize: '11.5px',
+                fontWeight: 500,
+              }}
+            >
+              Draft Prompt
+            </button>
+            <button
+              type="button"
+              onClick={() => setSubBarMode('status')}
+              style={{
+                padding: '4px 9px',
+                borderRadius: 'var(--oc-radius, 6px)',
+                border: '1px solid var(--oc-border, #2b303a)',
+                background: 'transparent',
+                color: 'var(--oc-muted, #9aa3b2)',
+                cursor: 'pointer',
+                fontSize: '11.5px',
+              }}
+            >
+              Cancel
+            </button>
+          </div>
+        </form>
+      );
+    }
+
+    const isNudging = Boolean(nudgeEval.shouldNudge && changeStatus);
+    const activeStyle: React.CSSProperties = isNudging
+      ? {
+          ...barStyle,
+          background: 'rgba(245, 158, 11, 0.11)',
+          ...(compactCard ? { border: '1px solid rgba(245, 158, 11, 0.4)' } : {}),
+        }
+      : barStyle;
+
+    return (
+      <div style={activeStyle}>
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: '7px',
+            minWidth: 0,
+            flex: 1,
+          }}
+        >
+          <span
+            style={{
+              width: '7px',
+              height: '7px',
+              borderRadius: '999px',
+              flexShrink: 0,
+              background: isNudging
+                ? 'var(--oc-warning, #f59e0b)'
+                : changeStatus?.hasFreshReview
+                  ? 'var(--oc-success, #22c55e)'
+                  : 'var(--oc-muted, #64748b)',
+            }}
+          />
+          <span
+            style={{
+              color: isNudging ? 'var(--oc-fg, #e6e8ec)' : 'var(--oc-muted, #9aa3b2)',
+              minWidth: 0,
+            }}
+          >
+            {isNudging && changeStatus ? (
+              <>
+                <strong>{changeStatus.logicFiles}</strong> logic file
+                {changeStatus.logicFiles === 1 ? '' : 's'} changed (+{changeStatus.totalAdditions}/-
+                {changeStatus.totalDeletions} vs{' '}
+                <code style={{ fontFamily: 'var(--oc-mono, monospace)' }}>
+                  {changeStatus.baseRef}
+                </code>
+                ) — no review for this commit yet
+              </>
+            ) : changeStatus?.hasFreshReview ? (
+              <>
+                Reviewed •{' '}
+                <code style={{ fontFamily: 'var(--oc-mono, monospace)' }}>
+                  {changeStatus.headRef}
+                </code>{' '}
+                up to date
+              </>
+            ) : changeStatus && changeStatus.totalFiles > 0 ? (
+              <>
+                {changeStatus.logicFiles} logic / {changeStatus.totalFiles} file
+                {changeStatus.totalFiles === 1 ? '' : 's'} changed vs{' '}
+                <code style={{ fontFamily: 'var(--oc-mono, monospace)' }}>
+                  {changeStatus.baseRef}
+                </code>
+              </>
+            ) : (
+              'Ready to draft a review or explain a flow'
+            )}
+          </span>
+        </div>
+
+        <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexShrink: 0, flexWrap: 'wrap' }}>
+          {!compactCard && (
+            <button
+              type="button"
+              onClick={() => setSubBarMode('explain')}
+              style={{
+                padding: '3px 9px',
                 borderRadius: '4px',
                 border: '1px solid var(--oc-border, #2b303a)',
                 background: 'var(--oc-elevated, #1a1d24)',
                 color: 'var(--oc-fg, #e6e8ec)',
+                cursor: 'pointer',
                 fontSize: '11px',
               }}
             >
-              {[1, 2, 3, 5, 10].map((n) => (
-                <option key={n} value={n}>
-                  {n}
-                </option>
-              ))}
-            </select>
-          </label>
-        </div>
-        <span style={{ color: 'var(--oc-muted, #8e96a4)', fontSize: '11px' }}>
-          {autoReviewSettings.mode === 'auto-draft'
-            ? 'Auto Draft runs OpenChamber Small Model after turn-finished.'
-            : autoReviewSettings.mode === 'nudge'
-              ? 'Highlights rail badge + banner when threshold is reached.'
-              : 'Manual Whiteboard triggers only.'}
-        </span>
-      </div>
-    );
-  };
-
-  const renderNudgeBanner = () => {
-    if (!nudgeEval.shouldNudge || !changeStatus) return null;
-    return (
-      <div
-        style={{
-          display: 'flex',
-          flexWrap: 'wrap',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: '8px',
-          padding: '7px 12px',
-          borderRadius: isPanelCompact && panelView === 'list' ? 'var(--oc-radius, 6px)' : 0,
-          border: isPanelCompact && panelView === 'list'
-            ? '1px solid rgba(59, 130, 246, 0.35)'
-            : undefined,
-          borderTop: isPanelCompact && panelView === 'list'
-            ? undefined
-            : '1px solid var(--oc-border, #2b303a)',
-          background: 'rgba(59, 130, 246, 0.1)',
-          fontSize: '11.5px',
-        }}
-      >
-        <span style={{ color: 'var(--oc-fg, #e6e8ec)', minWidth: 0, flex: 1 }}>
-          <strong>{changeStatus.logicFiles}</strong> logic file
-          {changeStatus.logicFiles === 1 ? '' : 's'} changed (+{changeStatus.totalAdditions}/-
-          {changeStatus.totalDeletions} vs{' '}
-          <code style={{ fontFamily: 'var(--oc-mono, monospace)' }}>{changeStatus.baseRef}</code>)
-          with no Whiteboard review for this commit.
-        </span>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexShrink: 0 }}>
+              Explain Flow
+            </button>
+          )}
           <button
             type="button"
             onClick={() => void handleQuickDraft()}
             disabled={quickDraftBusy}
             style={{
-              padding: '3px 8px',
+              padding: '3px 9px',
               borderRadius: '4px',
-              border: '1px solid var(--oc-primary, #3b82f6)',
-              background: 'var(--oc-selection, rgba(59,130,246,0.18))',
-              color: 'var(--oc-primary-text, #60a5fa)',
+              border: isNudging
+                ? '1px solid rgba(245, 158, 11, 0.7)'
+                : '1px solid var(--oc-primary, #3b82f6)',
+              background: isNudging
+                ? 'rgba(245, 158, 11, 0.18)'
+                : 'var(--oc-selection, rgba(59,130,246,0.14))',
+              color: isNudging
+                ? 'var(--oc-warning-text, #fbbf24)'
+                : 'var(--oc-primary-text, #60a5fa)',
               cursor: quickDraftBusy ? 'wait' : 'pointer',
               fontSize: '11px',
               fontWeight: 600,
             }}
+            title="Generate a draft review from git diff using OpenChamber's Small Model"
           >
             {quickDraftBusy ? 'Drafting…' : 'Quick Draft'}
           </button>
@@ -1460,7 +1610,7 @@ function PageApp({ host }: { host: HostClient }) {
             type="button"
             onClick={() => void handleAskCreateReview()}
             style={{
-              padding: '3px 8px',
+              padding: '3px 9px',
               borderRadius: '4px',
               border: '1px solid var(--oc-border, #2b303a)',
               background: 'var(--oc-elevated, #1a1d24)',
@@ -1471,22 +1621,24 @@ function PageApp({ host }: { host: HostClient }) {
           >
             Review in Chat
           </button>
-          <button
-            type="button"
-            onClick={handleDismissNudge}
-            style={{
-              padding: '3px 7px',
-              borderRadius: '4px',
-              border: '1px solid transparent',
-              background: 'transparent',
-              color: 'var(--oc-muted, #9aa3b2)',
-              cursor: 'pointer',
-              fontSize: '11px',
-            }}
-            title="Dismiss nudge for this commit"
-          >
-            Dismiss
-          </button>
+          {isNudging && (
+            <button
+              type="button"
+              onClick={handleDismissNudge}
+              style={{
+                padding: '3px 7px',
+                borderRadius: '4px',
+                border: '1px solid transparent',
+                background: 'transparent',
+                color: 'var(--oc-muted, #9aa3b2)',
+                cursor: 'pointer',
+                fontSize: '11px',
+              }}
+              title="Mute nudge highlight for this commit"
+            >
+              Mute
+            </button>
+          )}
         </div>
       </div>
     );
@@ -1530,50 +1682,20 @@ function PageApp({ host }: { host: HostClient }) {
           <div style={{ display: 'flex', gap: '6px', flexShrink: 0 }}>
             <button
               type="button"
-              onClick={() => void handleQuickDraft()}
-              disabled={!activeDirectory || quickDraftBusy}
+              onClick={() => setSubBarMode((prev) => (prev === 'settings' ? 'status' : 'settings'))}
               style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '5px',
                 padding: '4px 8px',
                 borderRadius: 'var(--oc-radius, 6px)',
-                border: '1px solid var(--oc-border, #2b303a)',
-                background: 'var(--oc-elevated, #1a1d24)',
-                color: 'var(--oc-primary-text, #60a5fa)',
-                cursor: activeDirectory && !quickDraftBusy ? 'pointer' : 'not-allowed',
-                fontSize: '12px',
-              }}
-              title="Draft a branch review directly using OpenChamber's Small Model"
-            >
-              {quickDraftBusy ? 'Drafting…' : 'Quick Draft'}
-            </button>
-            <button
-              type="button"
-              onClick={() => void handleAskCreateReview()}
-              disabled={!activeDirectory}
-              style={{
-                padding: '4px 8px',
-                borderRadius: 'var(--oc-radius, 6px)',
-                border: '1px solid var(--oc-border, #2b303a)',
-                background: 'var(--oc-elevated, #1a1d24)',
-                color: 'var(--oc-fg, #e6e8ec)',
-                cursor: activeDirectory ? 'pointer' : 'not-allowed',
-                fontSize: '12px',
-              }}
-            >
-              Review Branch
-            </button>
-            <button
-              type="button"
-              onClick={() => setSettingsOpen((prev) => !prev)}
-              style={{
-                padding: '4px 8px',
-                borderRadius: 'var(--oc-radius, 6px)',
-                border: settingsOpen
+                border: subBarMode === 'settings'
                   ? '1px solid var(--oc-primary, #3b82f6)'
                   : '1px solid var(--oc-border, #2b303a)',
-                background: settingsOpen
+                background: subBarMode === 'settings'
                   ? 'var(--oc-selection, rgba(59,130,246,0.18))'
                   : 'transparent',
-                color: settingsOpen
+                color: subBarMode === 'settings'
                   ? 'var(--oc-primary-text, #60a5fa)'
                   : 'var(--oc-fg, #e6e8ec)',
                 cursor: 'pointer',
@@ -1581,7 +1703,17 @@ function PageApp({ host }: { host: HostClient }) {
               }}
               title="Configure post-turn auto-review nudge or Small Model auto-draft"
             >
-              Auto
+              <span>Auto</span>
+              {autoReviewSettings.mode === 'auto-draft' && (
+                <span
+                  style={{
+                    width: '6px',
+                    height: '6px',
+                    borderRadius: '999px',
+                    background: 'var(--oc-primary, #3b82f6)',
+                  }}
+                />
+              )}
             </button>
             <button
               type="button"
@@ -1605,8 +1737,7 @@ function PageApp({ host }: { host: HostClient }) {
           </div>
         </div>
 
-        {renderAutoSettingsStrip()}
-        {renderNudgeBanner()}
+        {renderWorkspaceBar(true)}
 
         {activeDirectory && (
           <form onSubmit={(e) => void handleAskExplainFlow(e)} style={{ display: 'flex', gap: '6px' }}>
@@ -1866,12 +1997,12 @@ function PageApp({ host }: { host: HostClient }) {
                 })}
               </select>
             )}
-            {!isCompact && review && (
+            {!isCompact && review && !explainMode && (
               <span
                 style={{
-                  fontFamily: explainMode ? 'inherit' : 'var(--oc-mono, monospace)',
+                  fontFamily: 'var(--oc-mono, monospace)',
                   fontSize: '11px',
-                  fontWeight: explainMode ? 600 : 400,
+                  fontWeight: 400,
                   padding: '2px 8px',
                   borderRadius: '999px',
                   background: 'var(--oc-muted-surface, #242933)',
@@ -1879,7 +2010,7 @@ function PageApp({ host }: { host: HostClient }) {
                   whiteSpace: 'nowrap',
                 }}
               >
-                {explainMode ? 'Explain Flow' : `${review.baseRef}...${review.headRef}`}
+                {`${review.baseRef}...${review.headRef}`}
               </span>
             )}
             {review && !explainMode && freshness?.isStale && (
@@ -1907,117 +2038,60 @@ function PageApp({ host }: { host: HostClient }) {
           </div>
 
           <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexShrink: 0 }}>
-            {!isCompact && (
+            {!isCompact && review && (
               <>
                 <button
                   type="button"
-                  onClick={() => setExplainOpen((prev) => !prev)}
-                  disabled={!activeDirectory}
+                  onClick={() => void handleCopyMarkdown()}
                   style={{
-                    padding: '5px 10px',
-                    borderRadius: 'var(--oc-radius, 6px)',
-                    border: explainOpen
-                      ? '1px solid var(--oc-primary, #3b82f6)'
-                      : '1px solid var(--oc-border, #2b303a)',
-                    background: explainOpen
-                      ? 'var(--oc-selection, rgba(59,130,246,0.18))'
-                      : 'var(--oc-muted-surface, #242933)',
-                    color: 'var(--oc-fg, #e6e8ec)',
-                    cursor: activeDirectory ? 'pointer' : 'not-allowed',
-                    fontSize: '12px',
-                    whiteSpace: 'nowrap',
-                  }}
-                >
-                  Explain Flow…
-                </button>
-                <button
-                  type="button"
-                  onClick={() => void handleQuickDraft()}
-                  disabled={!activeDirectory || quickDraftBusy}
-                  style={{
-                    padding: '5px 10px',
-                    borderRadius: 'var(--oc-radius, 6px)',
-                    border: '1px solid var(--oc-border, #2b303a)',
-                    background: 'var(--oc-muted-surface, #242933)',
-                    color: 'var(--oc-primary-text, #60a5fa)',
-                    cursor: activeDirectory && !quickDraftBusy ? 'pointer' : 'not-allowed',
-                    fontSize: '12px',
-                    whiteSpace: 'nowrap',
-                  }}
-                  title="Generate a quick Whiteboard draft from git diff using OpenChamber's Small Model"
-                >
-                  {quickDraftBusy ? 'Drafting…' : 'Quick Draft'}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => void handleAskCreateReview()}
-                  disabled={!activeDirectory}
-                  style={{
-                    padding: '5px 10px',
+                    padding: '5px 9px',
                     borderRadius: 'var(--oc-radius, 6px)',
                     border: '1px solid var(--oc-border, #2b303a)',
                     background: 'var(--oc-muted-surface, #242933)',
                     color: 'var(--oc-fg, #e6e8ec)',
-                    cursor: activeDirectory ? 'pointer' : 'not-allowed',
+                    cursor: 'pointer',
                     fontSize: '12px',
                     whiteSpace: 'nowrap',
                   }}
+                  title="Copy Markdown + Mermaid diagrams for any PR or doc"
                 >
-                  Review Branch
+                  Copy MD
                 </button>
-                {review && (
-                  <>
-                    <button
-                      type="button"
-                      onClick={() => void handleCopyMarkdown()}
-                      style={{
-                        padding: '5px 9px',
-                        borderRadius: 'var(--oc-radius, 6px)',
-                        border: '1px solid var(--oc-border, #2b303a)',
-                        background: 'var(--oc-muted-surface, #242933)',
-                        color: 'var(--oc-fg, #e6e8ec)',
-                        cursor: 'pointer',
-                        fontSize: '12px',
-                        whiteSpace: 'nowrap',
-                      }}
-                      title="Copy Markdown + Mermaid diagrams for any PR or doc"
-                    >
-                      Copy MD
-                    </button>
-                    <button
-                      type="button"
-                      onClick={handleExportMarkdown}
-                      style={{
-                        padding: '5px 9px',
-                        borderRadius: 'var(--oc-radius, 6px)',
-                        border: '1px solid var(--oc-border, #2b303a)',
-                        background: 'transparent',
-                        color: 'var(--oc-fg, #e6e8ec)',
-                        cursor: 'pointer',
-                        fontSize: '12px',
-                        whiteSpace: 'nowrap',
-                      }}
-                      title="Download review as a .md file"
-                    >
-                      Export .md
-                    </button>
-                  </>
-                )}
+                <button
+                  type="button"
+                  onClick={handleExportMarkdown}
+                  style={{
+                    padding: '5px 9px',
+                    borderRadius: 'var(--oc-radius, 6px)',
+                    border: '1px solid var(--oc-border, #2b303a)',
+                    background: 'transparent',
+                    color: 'var(--oc-fg, #e6e8ec)',
+                    cursor: 'pointer',
+                    fontSize: '12px',
+                    whiteSpace: 'nowrap',
+                  }}
+                  title="Download review as a .md file"
+                >
+                  Export .md
+                </button>
               </>
             )}
             <button
               type="button"
-              onClick={() => setSettingsOpen((prev) => !prev)}
+              onClick={() => setSubBarMode((prev) => (prev === 'settings' ? 'status' : 'settings'))}
               style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '5px',
                 padding: '5px 9px',
                 borderRadius: 'var(--oc-radius, 6px)',
-                border: settingsOpen
+                border: subBarMode === 'settings'
                   ? '1px solid var(--oc-primary, #3b82f6)'
                   : '1px solid var(--oc-border, #2b303a)',
-                background: settingsOpen
+                background: subBarMode === 'settings'
                   ? 'var(--oc-selection, rgba(59,130,246,0.18))'
                   : 'transparent',
-                color: settingsOpen
+                color: subBarMode === 'settings'
                   ? 'var(--oc-primary-text, #60a5fa)'
                   : 'var(--oc-fg, #e6e8ec)',
                 cursor: 'pointer',
@@ -2026,7 +2100,17 @@ function PageApp({ host }: { host: HostClient }) {
               }}
               title="Configure post-turn auto-review nudge or Small Model auto-draft"
             >
-              Auto
+              <span>Auto</span>
+              {autoReviewSettings.mode === 'auto-draft' && (
+                <span
+                  style={{
+                    width: '6px',
+                    height: '6px',
+                    borderRadius: '999px',
+                    background: 'var(--oc-primary, #3b82f6)',
+                  }}
+                />
+              )}
             </button>
             <button
               type="button"
@@ -2050,53 +2134,7 @@ function PageApp({ host }: { host: HostClient }) {
           </div>
         </div>
 
-        {renderAutoSettingsStrip()}
-        {renderNudgeBanner()}
-
-        {explainOpen && (
-          <form
-            onSubmit={(e) => void handleAskExplainFlow(e)}
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: '8px',
-              padding: '8px 14px',
-              borderTop: '1px solid var(--oc-border, #2b303a)',
-              background: 'var(--oc-bg, #111317)',
-            }}
-          >
-            <input
-              type="text"
-              value={flowTopic}
-              onChange={(e) => setFlowTopic(e.target.value)}
-              placeholder='What data flow should the agent draw? (e.g. "cost-centre handover flow")'
-              style={{
-                flex: 1,
-                padding: '5px 10px',
-                borderRadius: 'var(--oc-radius, 6px)',
-                border: '1px solid var(--oc-border, #2b303a)',
-                background: 'var(--oc-elevated, #1a1d24)',
-                color: 'var(--oc-fg, #e6e8ec)',
-                fontSize: '12px',
-              }}
-            />
-            <button
-              type="submit"
-              style={{
-                padding: '5px 12px',
-                borderRadius: 'var(--oc-radius, 6px)',
-                border: 'none',
-                background: 'var(--oc-primary, #3b82f6)',
-                color: 'var(--oc-primary-fg, #ffffff)',
-                cursor: 'pointer',
-                fontSize: '12px',
-                fontWeight: 500,
-              }}
-            >
-              Draft Prompt
-            </button>
-          </form>
-        )}
+        {renderWorkspaceBar(false)}
 
         {review && (
           <div
