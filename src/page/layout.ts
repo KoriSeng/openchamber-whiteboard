@@ -31,6 +31,50 @@ export interface WhiteboardNodeData extends Record<string, unknown> {
   width: number;
 }
 
+export interface CurvedParallelPathResult {
+  path: string;
+  labelX: number;
+  labelY: number;
+}
+
+/** Computes a quadratic Bézier arc and collision-free midpoint for dragged parallel edges at any angle. */
+export function buildCurvedParallelPath(
+  sourceX: number,
+  sourceY: number,
+  targetX: number,
+  targetY: number,
+  sourceId: string,
+  targetId: string,
+  parallelIndex: number,
+  parallelCount: number,
+  labelWidth = 140,
+  labelHeight = 44,
+): CurvedParallelPathResult {
+  const dx = targetX - sourceX;
+  const dy = targetY - sourceY;
+  const len = Math.hypot(dx, dy);
+  const sign = sourceId <= targetId ? 1 : -1;
+  const nx = len > 0.5 ? (-dy / len) * sign : 0;
+  const ny = len > 0.5 ? (dx / len) * sign : 1;
+
+  const pad = 14;
+  const stepForY = Math.abs(ny) > 0.08 ? (labelHeight + pad) / Math.abs(ny) : Number.POSITIVE_INFINITY;
+  const stepForX = Math.abs(nx) > 0.08 ? (labelWidth + pad) / Math.abs(nx) : Number.POSITIVE_INFINITY;
+  const peakStep = Math.max(40, Math.min(stepForX, stepForY));
+
+  // Quadratic Bézier midpoint displacement at t=0.5 is 0.5 * controlOffset, so double peakStep
+  const slot = parallelIndex - (parallelCount - 1) / 2;
+  const controlOffset = slot * peakStep * 2;
+  const cx = (sourceX + targetX) / 2 + nx * controlOffset;
+  const cy = (sourceY + targetY) / 2 + ny * controlOffset;
+
+  return {
+    path: `M ${sourceX} ${sourceY} Q ${cx} ${cy} ${targetX} ${targetY}`,
+    labelX: (sourceX + 2 * cx + targetX) / 4,
+    labelY: (sourceY + 2 * cy + targetY) / 4,
+  };
+}
+
 export interface WhiteboardEdgeData extends Record<string, unknown> {
   edge: DiagramEdge;
   labelText?: string;
@@ -39,6 +83,8 @@ export interface WhiteboardEdgeData extends Record<string, unknown> {
   labelMaxWidth: number;
   parallelIndex: number;
   parallelCount: number;
+  parallelLabelWidth: number;
+  parallelLabelHeight: number;
 }
 
 interface DensityPreset {
@@ -274,6 +320,9 @@ export async function layoutDiagram(
     parallelMeta.set(edge.id, { index: idx, count: pairTotals.get(pairKey) ?? 1 });
   }
 
+  const pairMaxWidth = new Map<string, number>();
+  const pairMaxHeight = new Map<string, number>();
+
   const elkEdges = validEdges.map((edge) => {
     const labelText = buildEdgeLabelText(edge);
     if (!labelText) {
@@ -284,6 +333,9 @@ export async function layoutDiagram(
       };
     }
     const { width, height } = measureEdgeLabelSize(labelText, preset.labelMaxWidth);
+    const pairKey = [edge.source, edge.target].sort().join('::');
+    pairMaxWidth.set(pairKey, Math.max(pairMaxWidth.get(pairKey) ?? 0, width));
+    pairMaxHeight.set(pairKey, Math.max(pairMaxHeight.get(pairKey) ?? 0, height));
     return {
       id: edge.id,
       sources: [edge.source],
@@ -390,6 +442,7 @@ export async function layoutDiagram(
         : undefined;
 
     const meta = parallelMeta.get(edge.id) ?? { index: 0, count: 1 };
+    const pairKey = [edge.source, edge.target].sort().join('::');
 
     return {
       id: edge.id,
@@ -413,6 +466,8 @@ export async function layoutDiagram(
         labelMaxWidth: preset.labelMaxWidth,
         parallelIndex: meta.index,
         parallelCount: meta.count,
+        parallelLabelWidth: pairMaxWidth.get(pairKey) ?? 120,
+        parallelLabelHeight: pairMaxHeight.get(pairKey) ?? 36,
       },
     };
   });

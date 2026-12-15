@@ -9,6 +9,7 @@ import { after, describe, it } from 'node:test';
 import { pathToFileURL } from 'node:url';
 
 import {
+  buildCurvedParallelPath,
   layoutDiagram,
   measureEdgeLabelSize,
   measureNodeHeight,
@@ -232,6 +233,47 @@ describe('v0.4 explain mode & layout sizing', () => {
     assert.ok(wrappedEdge.height > shortEdge.height);
     assert.ok(longIdentifierEdge.width <= 184);
     assert.ok(longIdentifierEdge.height > shortEdge.height);
+  });
+
+  it('separates dragged parallel edge labels across horizontal, diagonal, vertical, and bidirectional angles', () => {
+    const labelW = 184;
+    const labelH = 58;
+    const assertSeparated = (a, b, label) => {
+      const gapX = Math.abs(a.labelX - b.labelX) - labelW;
+      const gapY = Math.abs(a.labelY - b.labelY) - labelH;
+      assert.ok(
+        gapX >= 12 || gapY >= 12,
+        `Expected ${label} labels to have >=12px clearance (gapX=${gapX.toFixed(1)}, gapY=${gapY.toFixed(1)})`,
+      );
+    };
+
+    // Horizontal
+    assertSeparated(
+      buildCurvedParallelPath(0, 100, 400, 100, 'api', 'prov', 0, 2, labelW, labelH),
+      buildCurvedParallelPath(0, 100, 400, 100, 'api', 'prov', 1, 2, labelW, labelH),
+      'horizontal',
+    );
+
+    // 35-degree diagonal (dragged node geometry from screenshot)
+    assertSeparated(
+      buildCurvedParallelPath(100, 420, 460, 170, 'api', 'prov', 0, 2, labelW, labelH),
+      buildCurvedParallelPath(100, 420, 460, 170, 'api', 'prov', 1, 2, labelW, labelH),
+      'diagonal',
+    );
+
+    // Vertical
+    assertSeparated(
+      buildCurvedParallelPath(200, 50, 200, 450, 'api', 'prov', 0, 2, labelW, labelH),
+      buildCurvedParallelPath(200, 50, 200, 450, 'api', 'prov', 1, 2, labelW, labelH),
+      'vertical',
+    );
+
+    // Bidirectional (a -> b and b -> a)
+    assertSeparated(
+      buildCurvedParallelPath(100, 150, 460, 280, 'api', 'prov', 0, 2, labelW, labelH),
+      buildCurvedParallelPath(460, 280, 100, 150, 'prov', 'api', 1, 2, labelW, labelH),
+      'bidirectional',
+    );
   });
 });
 

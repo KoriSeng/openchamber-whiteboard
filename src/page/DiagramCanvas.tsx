@@ -26,6 +26,7 @@ import type {
   NodeKind,
 } from '../shared/schema.ts';
 import {
+  buildCurvedParallelPath,
   layoutDiagram,
   type LayoutDensity,
   type Point,
@@ -132,30 +133,6 @@ function buildRoundedPolylinePath(rawPoints: Point[], radius = 10): string {
   const last = points[points.length - 1]!;
   d += ` L ${last.x} ${last.y}`;
   return d;
-}
-
-function buildCurvedParallelPath(
-  sourceX: number,
-  sourceY: number,
-  targetX: number,
-  targetY: number,
-  parallelIndex: number,
-  parallelCount: number,
-): { path: string; labelX: number; labelY: number } {
-  const offset = (parallelIndex - (parallelCount - 1) / 2) * 44;
-  const dx = targetX - sourceX;
-  const dy = targetY - sourceY;
-  const len = Math.max(1, Math.hypot(dx, dy));
-  const nx = -dy / len;
-  const ny = dx / len;
-  const cx = (sourceX + targetX) / 2 + nx * offset;
-  const cy = (sourceY + targetY) / 2 + ny * offset;
-
-  return {
-    path: `M ${sourceX} ${sourceY} Q ${cx} ${cy} ${targetX} ${targetY}`,
-    labelX: (sourceX + 2 * cx + targetX) / 4,
-    labelY: (sourceY + 2 * cy + targetY) / 4,
-  };
 }
 
 function WhiteboardNodeCard({ data }: NodeProps<Node<WhiteboardNodeData>>) {
@@ -347,8 +324,12 @@ function WhiteboardEdgeLine({
       sourceY,
       targetX,
       targetY,
+      source,
+      target,
       data?.parallelIndex ?? 0,
       data?.parallelCount ?? 1,
+      data?.parallelLabelWidth ?? 140,
+      data?.parallelLabelHeight ?? 44,
     );
     edgePath = curved.path;
     labelX = curved.labelX;
