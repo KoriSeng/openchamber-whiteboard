@@ -10,6 +10,7 @@ import {
   orderStackedReviews,
 } from '../shared/coverage.ts';
 import { exportReviewToMarkdown } from '../shared/exporter.ts';
+import { exportReviewToHtml, type ExportedDiagramLayout } from '../shared/exportHtml.ts';
 import {
   buildDecisionChallengePrompt,
   buildExplainFlowPrompt,
@@ -58,7 +59,7 @@ import { DecisionLog } from './DecisionLog.tsx';
 import { DiagramCanvas, type SelectionTarget } from './DiagramCanvas.tsx';
 import { DiffDrawer } from './DiffDrawer.tsx';
 import { FlowWalkthrough } from './FlowWalkthrough.tsx';
-import type { LayoutDensity } from './layout.ts';
+import { layoutDiagram, type LayoutDensity } from './layout.ts';
 import { SequenceCanvas } from './SequenceCanvas.tsx';
 
 type DrawerTab = 'flow' | 'diff' | 'decisions';
@@ -138,6 +139,7 @@ function PageApp({ host }: { host: HostClient }) {
   const [dismissedNudgeByProject, setDismissedNudgeByProject] = useState<Record<string, string>>({});
   const [changeStatus, setChangeStatus] = useState<WorkspaceChangeStatus | null>(null);
   const [subBarMode, setSubBarMode] = useState<'status' | 'explain' | 'settings'>('status');
+  const [exportMenuOpen, setExportMenuOpen] = useState(false);
 
   const hostDirRef = useRef<string | null>(null);
   const selectedDirRef = useRef<string | null>(null);
@@ -155,6 +157,7 @@ function PageApp({ host }: { host: HostClient }) {
   const rootContainerRef = useRef<HTMLDivElement | null>(null);
   const mainContainerRef = useRef<HTMLElement | null>(null);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
+  const exportMenuRef = useRef<HTMLDivElement | null>(null);
   const selectedByProjectRef = useRef<Record<string, string>>({});
 
   const activeDirectory = selectedProjectDir ?? hostDirectory;
@@ -1223,10 +1226,77 @@ function PageApp({ host }: { host: HostClient }) {
         kind: copied ? 'info' : 'error',
         message: copied
           ? 'Copied Markdown + Mermaid review to clipboard.'
-          : 'Could not access clipboard — try Export .md instead.',
+          : 'Could not access clipboard — use Export → Download Markdown (.md) instead.',
       })
       .catch(() => {});
   }, [host, review, files, explainMode]);
+
+  useEffect(() => {
+    if (!exportMenuOpen) return;
+    const onPointerDown = (event: MouseEvent) => {
+      if (exportMenuRef.current && !exportMenuRef.current.contains(event.target as globalThis.Node)) {
+        setExportMenuOpen(false);
+      }
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setExportMenuOpen(false);
+    };
+    document.addEventListener('mousedown', onPointerDown);
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', onPointerDown);
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, [exportMenuOpen]);
+
+  const handleExportHtml = useCallback(async () => {
+    if (!review || typeof document === 'undefined') return;
+    const layouts: Record<string, ExportedDiagramLayout> = {};
+    for (const diag of review.diagrams) {
+      if (diag.type === 'sequence') continue;
+      try {
+        const laid = await layoutDiagram(diag, layoutDensity);
+        let maxW = 520;
+        let maxH = 240;
+        const nodes = laid.nodes.map((n) => {
+          const w = typeof n.width === 'number' ? n.width : n.data.width;
+          const h = typeof n.height === 'number' ? n.height : n.data.estimatedHeight;
+          maxW = Math.max(maxW, n.position.x + w + 28);
+          maxH = Math.max(maxH, n.position.y + h + 28);
+          return { id: n.id, x: n.position.x, y: n.position.y, width: w, height: h };
+        });
+        const edges = laid.edges.map((e) => ({
+          id: e.id,
+          points: e.data?.elkPoints ?? [],
+          ...(e.data?.elkLabel ? { labelBox: e.data.elkLabel } : {}),
+        }));
+        layouts[diag.id] = { nodes, edges, width: Math.ceil(maxW), height: Math.ceil(maxH) };
+      } catch {
+        // Fallback layout in exportReviewToHtml handles any ELK error cleanly
+      }
+    }
+    const rawDir = (review.projectDir || activeDirectory || '').replace(/[\\/]+$/, '');
+    const projectName = rawDir.split(/[\\/]/).filter(Boolean).pop() ?? '';
+    const html = exportReviewToHtml(review, explainMode ? undefined : files, {
+      layouts,
+      projectName,
+    });
+    const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `${review.id}.html`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+    await host
+      .toast({
+        kind: 'info',
+        message: 'Downloaded self-contained interactive HTML review.',
+      })
+      .catch(() => {});
+  }, [review, explainMode, files, layoutDensity, activeDirectory, host]);
 
   const handleExportMarkdown = useCallback(() => {
     if (!review || typeof document === 'undefined') return;
@@ -2131,42 +2201,135 @@ function PageApp({ host }: { host: HostClient }) {
 
           <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexShrink: 0 }}>
             {!isCompact && review && (
-              <>
+              <div ref={exportMenuRef} style={{ position: 'relative' }}>
                 <button
                   type="button"
-                  onClick={() => void handleCopyMarkdown()}
+                  onClick={() => setExportMenuOpen((prev) => !prev)}
                   style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '4px',
                     padding: '5px 9px',
                     borderRadius: 'var(--oc-radius, 6px)',
-                    border: '1px solid var(--oc-border, #2b303a)',
+                    border: exportMenuOpen
+                      ? '1px solid var(--oc-primary, #3b82f6)'
+                      : '1px solid var(--oc-border, #2b303a)',
                     background: 'var(--oc-muted-surface, #242933)',
                     color: 'var(--oc-fg, #e6e8ec)',
                     cursor: 'pointer',
                     fontSize: '12px',
                     whiteSpace: 'nowrap',
                   }}
-                  title="Copy Markdown + Mermaid diagrams for any PR or doc"
+                  title="Export review as Markdown or self-contained interactive HTML"
                 >
-                  Copy MD
+                  <span>Export</span>
+                  <span style={{ fontSize: '10px', opacity: 0.8 }}>▾</span>
                 </button>
-                <button
-                  type="button"
-                  onClick={handleExportMarkdown}
-                  style={{
-                    padding: '5px 9px',
-                    borderRadius: 'var(--oc-radius, 6px)',
-                    border: '1px solid var(--oc-border, #2b303a)',
-                    background: 'transparent',
-                    color: 'var(--oc-fg, #e6e8ec)',
-                    cursor: 'pointer',
-                    fontSize: '12px',
-                    whiteSpace: 'nowrap',
-                  }}
-                  title="Download review as a .md file"
-                >
-                  Export .md
-                </button>
-              </>
+                {exportMenuOpen && (
+                  <div
+                    role="menu"
+                    style={{
+                      position: 'absolute',
+                      right: 0,
+                      top: 'calc(100% + 4px)',
+                      minWidth: '268px',
+                      zIndex: 40,
+                      borderRadius: 'var(--oc-radius, 8px)',
+                      border: '1px solid var(--oc-border, #2b303a)',
+                      background: 'var(--oc-elevated, #1a1d24)',
+                      boxShadow: '0 10px 28px rgba(0, 0, 0, 0.4)',
+                      padding: '4px',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: '2px',
+                    }}
+                  >
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setExportMenuOpen(false);
+                        void handleCopyMarkdown();
+                      }}
+                      style={{
+                        display: 'flex',
+                        flexDirection: 'column',
+                        alignItems: 'flex-start',
+                        gap: '2px',
+                        width: '100%',
+                        padding: '7px 9px',
+                        borderRadius: '6px',
+                        border: 'none',
+                        background: 'transparent',
+                        color: 'var(--oc-fg, #e6e8ec)',
+                        cursor: 'pointer',
+                        textAlign: 'left',
+                      }}
+                    >
+                      <span style={{ fontSize: '12px', fontWeight: 600 }}>Copy Markdown</span>
+                      <span style={{ fontSize: '11px', color: 'var(--oc-muted, #9aa3b2)' }}>
+                        Paste into a PR / MR description or comment
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setExportMenuOpen(false);
+                        handleExportMarkdown();
+                      }}
+                      style={{
+                        display: 'flex',
+                        flexDirection: 'column',
+                        alignItems: 'flex-start',
+                        gap: '2px',
+                        width: '100%',
+                        padding: '7px 9px',
+                        borderRadius: '6px',
+                        border: 'none',
+                        background: 'transparent',
+                        color: 'var(--oc-fg, #e6e8ec)',
+                        cursor: 'pointer',
+                        textAlign: 'left',
+                      }}
+                    >
+                      <span style={{ fontSize: '12px', fontWeight: 600 }}>Download Markdown (.md)</span>
+                      <span style={{ fontSize: '11px', color: 'var(--oc-muted, #9aa3b2)' }}>
+                        Mermaid diagrams, callouts & decisions
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setExportMenuOpen(false);
+                        void handleExportHtml();
+                      }}
+                      style={{
+                        display: 'flex',
+                        flexDirection: 'column',
+                        alignItems: 'flex-start',
+                        gap: '2px',
+                        width: '100%',
+                        padding: '7px 9px',
+                        borderRadius: '6px',
+                        border: 'none',
+                        background: 'transparent',
+                        color: 'var(--oc-fg, #e6e8ec)',
+                        cursor: 'pointer',
+                        textAlign: 'left',
+                      }}
+                    >
+                      <span style={{ fontSize: '12px', fontWeight: 600 }}>
+                        Download Interactive HTML (.html)
+                      </span>
+                      <span style={{ fontSize: '11px', color: 'var(--oc-muted, #9aa3b2)' }}>
+                        Self-contained viewer for PR / MR Artifacts or offline sharing
+                      </span>
+                    </button>
+                  </div>
+                )}
+              </div>
             )}
             <button
               type="button"

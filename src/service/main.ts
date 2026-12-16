@@ -4,6 +4,8 @@ import http from 'node:http';
 import path from 'node:path';
 import { createServiceHost, readSessionEventRequest } from '@openchamber/sdk';
 import { normalizeRelPath } from '../shared/coverage.ts';
+import { exportReviewToMarkdown } from '../shared/exporter.ts';
+import { exportReviewToHtml } from '../shared/exportHtml.ts';
 import { LIVE_LOOP_DECISION_INSTRUCTION } from '../shared/nudge.ts';
 import type {
   CalloutSeverity,
@@ -719,6 +721,41 @@ const server = http.createServer(async (req, res) => {
         getReviewFreshness(projectDir, review.headRef, review.headSha).catch(() => undefined),
       ]);
       sendJson(res, 200, { files, ...(freshness ? { freshness } : {}) });
+      return;
+    }
+
+    const exportMatch = pathname.match(/^\/reviews\/([^/]+)\/export$/);
+    if (method === 'GET' && exportMatch) {
+      const reviewId = decodeURIComponent(exportMatch[1] ?? '');
+      if (!isValidReviewId(reviewId)) {
+        throw new BadRequestError(`Invalid reviewId "${reviewId}".`);
+      }
+      const projectDir = requireProjectDir(url);
+      requireExistingDir(projectDir);
+      const format = url.searchParams.get('format') ?? 'html';
+      if (format !== 'html' && format !== 'markdown') {
+        throw new BadRequestError('format must be "html" or "markdown".');
+      }
+      const review = readReview(projectDir, reviewId);
+      if (!review) {
+        throw new NotFoundError(`Review "${reviewId}" not found.`);
+      }
+      const isExplain = review.mode === 'explain' || !review.baseRef.trim();
+      const files = isExplain
+        ? undefined
+        : await computeEnrichedDiff(projectDir, review.baseRef, review.headRef, review.hunkOverrides);
+      const content =
+        format === 'html'
+          ? exportReviewToHtml(review, files, { projectName: path.basename(projectDir) })
+          : exportReviewToMarkdown(review, files);
+      const ext = format === 'html' ? 'html' : 'md';
+      sendJson(res, 200, {
+        reviewId,
+        format,
+        filename: `${review.id}.${ext}`,
+        contentType: format === 'html' ? 'text/html; charset=utf-8' : 'text/markdown; charset=utf-8',
+        content,
+      });
       return;
     }
 

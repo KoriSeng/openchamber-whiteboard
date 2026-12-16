@@ -42,7 +42,7 @@ Reviewing large AI-generated changes or unfamiliar modules inside remote **Coder
 | **Verification & Unexplained-Changes Guard** | Track verified logic files across sessions, flag modified logic files not anchored anywhere in the review (`Unexplained` filter + 1-click **Ask Agent**), group files into **Diff Lenses**, and detect stale branches (`Stale (+N) • Refresh`). |
 | **Multi-Language Tree-sitter AST & `.gitattributes`** | First-class WASMs for TypeScript, TSX, JavaScript, Python, Go, Rust, and Java plus linear-time heuristics for C#, Kotlin, Swift, Ruby, and more, alongside `.gitattributes` `linguist-generated` / `linguist-vendored` folding and Pseudocode Summaries. |
 | **Callouts, Decision Log & Reverse Lookup** | Surfaces severity-coded `Callouts` (`security`, `breaking`, `warning`, `info`), `agent-autonomous` vs `user-directed` decisions, **Canvas** reverse-lookup highlights (`Diff → Diagram`), and `/` + `Escape` keyboard shortcuts. |
-| **Forge-Agnostic Export & Stacked Reviews** | One-click **Copy MD** / **Export .md** renders Mermaid (`flowchart`, `sequenceDiagram`) + callouts + decisions + diff stats for GitHub, GitLab, Bitbucket, Forgejo, or docs. Group multi-step work cleanly with `parentReviewId` / `stackOrder`. |
+| **Forge-Agnostic Export (`Export ▾`) & Stacked Reviews** | Single **Export ▾** dropdown provides **Copy Markdown**, **Download Markdown (`.md`)** with Mermaid (`flowchart`, `sequenceDiagram`), and **Download Interactive HTML (`.html`)** (compact, self-contained SVG + diff/decision viewer safe inside sandboxed PR/MR iframes). Group multi-step work cleanly with `parentReviewId` / `stackOrder`. |
 | **Small Model Quick Draft, Bundled Skill & Auto-Review** | Generate reviews and per-file pseudocode summaries via OpenChamber's Small Model (**Quick Draft** / **Summarize**), ship the `whiteboard-review` skill (`contributes.skills`), and configure post-turn **Off \| Nudge \| Auto Draft** and **Decisions** preferences via the **Settings** button in Whiteboard's top bar and rail badge. |
 
 ---
@@ -107,7 +107,22 @@ You can toggle how Whiteboard captures `agent-autonomous` vs. `user-directed` de
 | `whiteboard_add_decision` | Records `agent-autonomous` or `user-directed` decisions with `rationale`, `alternativesConsidered`, and code `anchors`. |
 | `whiteboard_set_lenses` | Organizes changed files into named topic chapters (**Diff Lenses**) with path/glob patterns. |
 | `whiteboard_add_callout` | Adds severity-coded callouts (`info`, `warning`, `breaking`, `security`) anchored to source lines. |
+| `whiteboard_export_artifact` | Exports a review on request to self-contained interactive `.html` or `.md` + Mermaid inside the review store or a safe project-relative path. |
 | `whiteboard_list_reviews` | Lists saved reviews for the active project directory. |
+
+---
+
+## Sharing Reviews (PR / MR Artifacts & Offline)
+
+Whiteboard intentionally stays forge-agnostic (zero GitHub/GitLab OAuth tokens or extra extension capabilities). Use the top-bar **Export ▾** menu—or ask your agent to run `whiteboard_export_artifact`—to produce either format cleanly:
+
+- **GitHub Pull Request Artifacts (Public Preview):** Export **Download Interactive HTML (`.html`)** and publish it to the PR's **Artifacts** tab using GitHub's official CLI or MCP server:
+  ```bash
+  gh pr-artifact publish <pr-number> --file <review-id>.html --name "Whiteboard Review"
+  ```
+  *(Or choose **Copy Markdown** to paste Mermaid diagrams, callouts, and decisions directly into any PR description or comment—works on every GitHub plan and Enterprise/EMU org even without PR Artifacts enabled.)*
+- **GitLab Merge Requests:** Export `.html` and expose it from `.gitlab-ci.yml` via `artifacts:expose_as` (adds a **"View exposed artifact"** link directly on the MR widget) or a GitLab Pages / Review App preview URL, or paste **Copy Markdown** into the MR description/notes.
+- **Bitbucket / Forgejo / Offline Reviews:** Open the downloaded `.html` file directly in any browser (zero external requests, zero `localStorage`, safe inside `sandbox="allow-scripts"` iframes) or share the `.md` summary.
 
 ---
 

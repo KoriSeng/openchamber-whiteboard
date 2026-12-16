@@ -5,6 +5,13 @@ All notable changes to `openchamber-whiteboard` are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.9.0] - 2026-12-16
+
+### Added
+- **Self-Contained Interactive HTML Artifact Export (`src/shared/exportHtml.ts`):** Generates a compact, standalone `.html` reviewer page (pre-laid-out interactive SVG diagrams + Swimlane sequences, Light/Dark theme, coverage/unexplained counters, Callouts, Decision Log filters, Diff Lenses, Pseudocode Summaries, and raw diffs) with strict `<meta>` CSP, XSS-safe DOM rendering (zero `innerHTML`, zero `localStorage`, zero network calls), and zero local path leakage—ready for GitHub PR Artifacts (`gh pr-artifact`), GitLab MR artifacts (`artifacts:expose_as`), or offline review.
+- **Unified `Export ▾` Top-Bar Menu (`src/page/main.tsx`):** Consolidated `Copy MD` and `Export .md` into a single **Export ▾** dropdown offering **Copy Markdown**, **Download Markdown (`.md`)**, and **Download Interactive HTML (`.html`)** using pre-computed ELK layouts.
+- **Service Endpoint & Agent Tool:** Added `GET /reviews/:id/export?dir=...&format=html|markdown` in `src/service/main.ts` and opt-in `whiteboard_export_artifact` tool in `src/plugin/index.ts` (enforcing relative path-traversal and symlink checks), plus PR/MR sharing documentation in `README.md` and `skills/whiteboard-review/SKILL.md`.
+
 ## [0.8.0] - 2026-12-15
 
 ### Added

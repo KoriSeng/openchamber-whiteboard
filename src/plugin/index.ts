@@ -1,8 +1,14 @@
 import { execFileSync } from 'node:child_process';
 import crypto from 'node:crypto';
+import fs from 'node:fs';
 import path from 'node:path';
+import { buildClassifiedDiffs, loadGitAttributeOverrides } from '../service/classifier.ts';
+import { getReviewDiff, isValidGitRef } from '../service/git.ts';
+import { exportReviewToMarkdown } from '../shared/exporter.ts';
+import { exportReviewToHtml } from '../shared/exportHtml.ts';
 import type {
   CalloutSeverity,
+  ClassifiedFileDiff,
   CodeAnchor,
   DecisionEntry,
   DiagramEdge,
@@ -15,7 +21,7 @@ import type {
   SemanticHunkOverride,
   WhiteboardReview,
 } from '../shared/schema.ts';
-import { isValidReviewId, listReviews, readReview, writeReview } from '../shared/storage.ts';
+import { getProjectStoreDir, isValidReviewId, listReviews, readReview, writeReview } from '../shared/storage.ts';
 
 interface ToolExecutionContext {
   directory?: string;
@@ -686,6 +692,75 @@ const whiteboardPlugin = {
       });
 
       tools.add({
+        name: 'whiteboard_export_artifact',
+        description:
+          'Export a saved Whiteboard review as a self-contained interactive HTML artifact (for GitHub PR Artifacts, GitLab MR artifacts, or offline sharing) or Markdown + Mermaid file. Only call when the user asks to export or attach a review.',
+        options: { codemode: false },
+        input: {
+          type: 'object',
+          properties: {
+            reviewId: { type: 'string', description: 'Target Whiteboard review ID' },
+            format: {
+              type: 'string',
+              enum: ['html', 'markdown'],
+              description: 'Output artifact format (default: "html")',
+            },
+            outputPath: {
+              type: 'string',
+              description: 'Optional project-relative output file path (defaults to store exports/)',
+            },
+            projectDir: { type: 'string', description: 'Optional absolute project directory override' },
+          },
+          required: ['reviewId'],
+          additionalProperties: false,
+        },
+        async execute(args, execCtx) {
+          const reviewId = typeof args.reviewId === 'string' ? args.reviewId.trim() : '';
+          if (!isValidReviewId(reviewId)) {
+            return jsonResult({ error: `Invalid reviewId "${reviewId}".` });
+          }
+          const format =
+            args.format === undefined
+              ? 'html'
+              : args.format === 'html' || args.format === 'markdown'
+                ? args.format
+                : null;
+          if (!format) {
+            return jsonResult({ error: 'format must be "html" or "markdown".' });
+          }
+
+          const projectDir = resolveProjectDir(args.projectDir, execCtx, ctx);
+          const review = readReview(projectDir, reviewId);
+          if (!review) {
+            return jsonResult({ error: `Review "${reviewId}" not found for project "${projectDir}".` });
+          }
+
+          const ext = format === 'html' ? 'html' : 'md';
+          let targetPath: string;
+          try {
+            targetPath = resolveSafeExportPath(projectDir, review.id, ext, args.outputPath);
+          } catch (err) {
+            return jsonResult({ error: err instanceof Error ? err.message : 'Invalid outputPath.' });
+          }
+
+          const files = await tryReadClassifiedDiffs(projectDir, review);
+          const content =
+            format === 'html'
+              ? exportReviewToHtml(review, files, { projectName: path.basename(projectDir) })
+              : exportReviewToMarkdown(review, files);
+
+          writeTextAtomic(targetPath, content);
+          return jsonResult({
+            reviewId: review.id,
+            format,
+            outputPath: targetPath,
+            filename: `${review.id}.${ext}`,
+            bytes: Buffer.byteLength(content, 'utf8'),
+          });
+        },
+      });
+
+      tools.add({
         name: 'whiteboard_list_reviews',
         description: 'List Whiteboard reviews saved for the current project directory.',
         options: { codemode: false },
@@ -705,5 +780,85 @@ const whiteboardPlugin = {
     });
   },
 };
+
+function resolveSafeExportPath(
+  projectDir: string,
+  reviewId: string,
+  ext: 'html' | 'md',
+  rawOutputPath: unknown,
+): string {
+  if (typeof rawOutputPath !== 'string' || !rawOutputPath.trim()) {
+    return path.join(getProjectStoreDir(projectDir), 'exports', `${reviewId}.${ext}`);
+  }
+  const candidate = rawOutputPath.trim();
+  if (
+    candidate.includes('\0') ||
+    path.isAbsolute(candidate) ||
+    candidate.startsWith('/') ||
+    candidate.startsWith('\\') ||
+    /^[A-Za-z]:/.test(candidate)
+  ) {
+    throw new Error('outputPath must be a safe project-relative file path.');
+  }
+  const normalized = normalizeRelPath(candidate);
+  const segs = normalized.split('/').filter(Boolean);
+  if (
+    segs.length === 0 ||
+    segs.some((seg) => seg === '..' || seg === '.') ||
+    segs[0]?.toLowerCase() === '.git'
+  ) {
+    throw new Error('outputPath cannot escape the project directory or target .git.');
+  }
+  const resolvedRoot = path.resolve(projectDir);
+  const resolvedTarget = path.resolve(resolvedRoot, normalized);
+  if (!resolvedTarget.startsWith(`${resolvedRoot}${path.sep}`)) {
+    throw new Error('outputPath escapes projectDir.');
+  }
+
+  const realRoot = fs.existsSync(resolvedRoot) ? fs.realpathSync(resolvedRoot) : resolvedRoot;
+  let cursor = path.dirname(resolvedTarget);
+  while (!fs.existsSync(cursor)) {
+    const parent = path.dirname(cursor);
+    if (parent === cursor) break;
+    cursor = parent;
+  }
+  const realParent = fs.realpathSync(cursor);
+  if (realParent !== realRoot && !realParent.startsWith(`${realRoot}${path.sep}`)) {
+    throw new Error('outputPath resolves outside projectDir via symlink.');
+  }
+  if (fs.existsSync(resolvedTarget)) {
+    const stat = fs.lstatSync(resolvedTarget);
+    if (stat.isSymbolicLink() || stat.isDirectory()) {
+      throw new Error('outputPath cannot overwrite a symlink or directory.');
+    }
+    const realTarget = fs.realpathSync(resolvedTarget);
+    if (!realTarget.startsWith(`${realRoot}${path.sep}`)) {
+      throw new Error('outputPath resolves outside projectDir via symlink.');
+    }
+  }
+  return resolvedTarget;
+}
+
+function writeTextAtomic(filePath: string, content: string): void {
+  fs.mkdirSync(path.dirname(filePath), { recursive: true });
+  const tempPath = `${filePath}.tmp-${process.pid}-${crypto.randomBytes(4).toString('hex')}`;
+  fs.writeFileSync(tempPath, content, 'utf8');
+  fs.renameSync(tempPath, filePath);
+}
+
+async function tryReadClassifiedDiffs(
+  projectDir: string,
+  review: WhiteboardReview,
+): Promise<ClassifiedFileDiff[] | undefined> {
+  if (review.mode === 'explain' || !review.baseRef?.trim()) return undefined;
+  if (!isValidGitRef(review.baseRef) || !isValidGitRef(review.headRef)) return undefined;
+  try {
+    const parsed = await getReviewDiff(projectDir, review.baseRef, review.headRef);
+    const gitAttributes = loadGitAttributeOverrides(projectDir);
+    return buildClassifiedDiffs(parsed, review.hunkOverrides, gitAttributes);
+  } catch {
+    return undefined;
+  }
+}
 
 export default whiteboardPlugin;

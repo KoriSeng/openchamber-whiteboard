@@ -5,7 +5,7 @@ description: Create grounded, code-anchored Whiteboard visual reviews and data-f
 
 # Whiteboard Review & Visual Walkthroughs
 
-Use OpenChamber Whiteboard's native `whiteboard_*` tools (`whiteboard_create_review`, `whiteboard_add_diagram`, `whiteboard_annotate_diff`, `whiteboard_add_decision`, `whiteboard_set_lenses`, `whiteboard_add_callout`, `whiteboard_list_reviews`) whenever the user wants to visually understand a codebase flow or inspect a branch/PR diff.
+Use OpenChamber Whiteboard's native `whiteboard_*` tools (`whiteboard_create_review`, `whiteboard_add_diagram`, `whiteboard_annotate_diff`, `whiteboard_add_decision`, `whiteboard_set_lenses`, `whiteboard_add_callout`, `whiteboard_export_artifact`, `whiteboard_list_reviews`) whenever the user wants to visually understand a codebase flow or inspect a branch/PR diff.
 
 ## Core Grounding Rule
 
@@ -34,3 +34,7 @@ When asked to explain how an existing flow or subsystem works:
 After you finish an implementation, refactor, or worktree task that modifies **3 or more logic files** (excluding trivial edits, pure Q&A, or docs/test-only updates) and no Whiteboard review was created during the task:
 - Append **one brief closing sentence** offering to create a Whiteboard visual review (for example: *"Want me to map these changes onto a Whiteboard visual review with code anchors?"*).
 - Do **not** auto-generate a review unasked, and do **not** ask after small 1–2 file edits.
+
+## Exporting for PR / MR Artifacts (On Request Only)
+
+Only when the user asks to export, download, or attach a review for a PR/MR or offline review, call `whiteboard_export_artifact` (`format: "html"` or `"markdown"`) instead of hand-writing HTML or Markdown.
