@@ -21,7 +21,7 @@ import type {
   SemanticHunkOverride,
   WhiteboardReview,
 } from '../shared/schema.ts';
-import { getProjectStoreDir, isValidReviewId, listReviews, readReview, writeReview } from '../shared/storage.ts';
+import { getExportFilePath, isValidReviewId, listReviews, readReview, writeReview } from '../shared/storage.ts';
 
 interface ToolExecutionContext {
   directory?: string;
@@ -788,7 +788,7 @@ function resolveSafeExportPath(
   rawOutputPath: unknown,
 ): string {
   if (typeof rawOutputPath !== 'string' || !rawOutputPath.trim()) {
-    return path.join(getProjectStoreDir(projectDir), 'exports', `${reviewId}.${ext}`);
+    return getExportFilePath(projectDir, reviewId, ext);
   }
   const candidate = rawOutputPath.trim();
   if (

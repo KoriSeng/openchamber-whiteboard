@@ -5,7 +5,7 @@ import path from 'node:path';
 import { createServiceHost, readSessionEventRequest } from '@openchamber/sdk';
 import { normalizeRelPath } from '../shared/coverage.ts';
 import { exportReviewToMarkdown } from '../shared/exporter.ts';
-import { exportReviewToHtml } from '../shared/exportHtml.ts';
+import { exportReviewToHtml, type ExportedDiagramLayout } from '../shared/exportHtml.ts';
 import { LIVE_LOOP_DECISION_INSTRUCTION } from '../shared/nudge.ts';
 import type {
   CalloutSeverity,
@@ -28,6 +28,7 @@ import {
   listProjects,
   listReviews,
   readReview,
+  writeExportArtifact,
   writeReview,
 } from '../shared/storage.ts';
 import { mapDiffHunksToSymbols } from './ast.ts';
@@ -483,6 +484,96 @@ function upsertOverrides(
   return merged;
 }
 
+function clampCoord(value: unknown): number | null {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return null;
+  return Math.round(Math.max(-100000, Math.min(100000, value)) * 100) / 100;
+}
+
+/** Sanitizes client-provided ELK coordinates strictly against trusted on-disk diagram IDs. */
+function sanitizeExportLayouts(
+  raw: unknown,
+  review: WhiteboardReview,
+): Record<string, ExportedDiagramLayout> | undefined {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined;
+  const rawByDiag = raw as Record<string, unknown>;
+  const result: Record<string, ExportedDiagramLayout> = {};
+
+  for (const diag of review.diagrams) {
+    if (diag.type === 'sequence') continue;
+    const candidate = rawByDiag[diag.id];
+    if (!candidate || typeof candidate !== 'object' || Array.isArray(candidate)) continue;
+    const diagObj = candidate as Record<string, unknown>;
+    const totalW = clampCoord(diagObj.width);
+    const totalH = clampCoord(diagObj.height);
+    if (totalW === null || totalW <= 0 || totalH === null || totalH <= 0) continue;
+
+    const rawNodeById = new Map<string, Record<string, unknown>>();
+    if (Array.isArray(diagObj.nodes)) {
+      for (const item of diagObj.nodes) {
+        if (!item || typeof item !== 'object' || Array.isArray(item)) continue;
+        const rec = item as Record<string, unknown>;
+        if (typeof rec.id === 'string') rawNodeById.set(rec.id, rec);
+      }
+    }
+
+    const nodes: ExportedDiagramLayout['nodes'] = [];
+    for (const trustedNode of diag.nodes) {
+      const rec = rawNodeById.get(trustedNode.id);
+      if (!rec) continue;
+      const x = clampCoord(rec.x);
+      const y = clampCoord(rec.y);
+      const width = clampCoord(rec.width);
+      const height = clampCoord(rec.height);
+      if (x === null || y === null || width === null || width <= 0 || height === null || height <= 0) {
+        continue;
+      }
+      nodes.push({ id: trustedNode.id, x, y, width, height });
+    }
+    if (nodes.length === 0) continue;
+
+    const rawEdgeById = new Map<string, Record<string, unknown>>();
+    if (Array.isArray(diagObj.edges)) {
+      for (const item of diagObj.edges) {
+        if (!item || typeof item !== 'object' || Array.isArray(item)) continue;
+        const rec = item as Record<string, unknown>;
+        if (typeof rec.id === 'string') rawEdgeById.set(rec.id, rec);
+      }
+    }
+
+    const edges: ExportedDiagramLayout['edges'] = [];
+    for (const trustedEdge of diag.edges) {
+      const rec = rawEdgeById.get(trustedEdge.id);
+      if (!rec) continue;
+      const points: Array<{ x: number; y: number }> = [];
+      if (Array.isArray(rec.points)) {
+        for (const pt of rec.points.slice(0, 64)) {
+          if (!pt || typeof pt !== 'object' || Array.isArray(pt)) continue;
+          const ptObj = pt as Record<string, unknown>;
+          const px = clampCoord(ptObj.x);
+          const py = clampCoord(ptObj.y);
+          if (px !== null && py !== null) points.push({ x: px, y: py });
+        }
+      }
+      let labelBox: { x: number; y: number; width: number; height: number } | undefined;
+      if (rec.labelBox && typeof rec.labelBox === 'object' && !Array.isArray(rec.labelBox)) {
+        const lb = rec.labelBox as Record<string, unknown>;
+        const lx = clampCoord(lb.x);
+        const ly = clampCoord(lb.y);
+        const lw = clampCoord(lb.width);
+        const lh = clampCoord(lb.height);
+        if (lx !== null && ly !== null && lw !== null && lw > 0 && lh !== null && lh > 0) {
+          labelBox = { x: lx, y: ly, width: lw, height: lh };
+        }
+      }
+      edges.push({ id: trustedEdge.id, points, ...(labelBox ? { labelBox } : {}) });
+    }
+
+    result[diag.id] = { nodes, edges, width: totalW, height: totalH };
+  }
+
+  return Object.keys(result).length > 0 ? result : undefined;
+}
+
 const server = http.createServer(async (req, res) => {
   try {
     if (!isAuthorized(req)) {
@@ -725,17 +816,30 @@ const server = http.createServer(async (req, res) => {
     }
 
     const exportMatch = pathname.match(/^\/reviews\/([^/]+)\/export$/);
-    if (method === 'GET' && exportMatch) {
+    if ((method === 'GET' || method === 'POST') && exportMatch) {
       const reviewId = decodeURIComponent(exportMatch[1] ?? '');
       if (!isValidReviewId(reviewId)) {
         throw new BadRequestError(`Invalid reviewId "${reviewId}".`);
       }
       const projectDir = requireProjectDir(url);
       requireExistingDir(projectDir);
-      const format = url.searchParams.get('format') ?? 'html';
-      if (format !== 'html' && format !== 'markdown') {
+
+      let body: Record<string, unknown> = {};
+      if (method === 'POST') {
+        const rawBody = await readBody(req);
+        body = rawBody.trim() ? parseJsonBody(rawBody) : {};
+      }
+
+      const rawFormat =
+        method === 'POST'
+          ? (body.format ?? url.searchParams.get('format') ?? 'html')
+          : (url.searchParams.get('format') ?? 'html');
+      if (rawFormat !== 'html' && rawFormat !== 'markdown') {
         throw new BadRequestError('format must be "html" or "markdown".');
       }
+      const format: 'html' | 'markdown' = rawFormat;
+      const ext: 'html' | 'md' = format === 'html' ? 'html' : 'md';
+
       const review = readReview(projectDir, reviewId);
       if (!review) {
         throw new NotFoundError(`Review "${reviewId}" not found.`);
@@ -744,13 +848,31 @@ const server = http.createServer(async (req, res) => {
       const files = isExplain
         ? undefined
         : await computeEnrichedDiff(projectDir, review.baseRef, review.headRef, review.hunkOverrides);
+      const layouts = format === 'html' && method === 'POST'
+        ? sanitizeExportLayouts(body.layouts, review)
+        : undefined;
       const content =
         format === 'html'
-          ? exportReviewToHtml(review, files, { projectName: path.basename(projectDir) })
+          ? exportReviewToHtml(review, files, {
+              ...(layouts ? { layouts } : {}),
+              projectName: path.basename(projectDir),
+            })
           : exportReviewToMarkdown(review, files);
-      const ext = format === 'html' ? 'html' : 'md';
+
+      if (method === 'POST') {
+        const outputPath = writeExportArtifact(projectDir, review.id, ext, content);
+        sendJson(res, 200, {
+          reviewId: review.id,
+          format,
+          filename: `${review.id}.${ext}`,
+          outputPath,
+          bytes: Buffer.byteLength(content, 'utf8'),
+        });
+        return;
+      }
+
       sendJson(res, 200, {
-        reviewId,
+        reviewId: review.id,
         format,
         filename: `${review.id}.${ext}`,
         contentType: format === 'html' ? 'text/html; charset=utf-8' : 'text/markdown; charset=utf-8',

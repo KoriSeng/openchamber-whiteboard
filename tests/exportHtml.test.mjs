@@ -283,22 +283,27 @@ describe('v0.9 self-contained HTML artifact export', () => {
         );
         const reviewId = created.reviewId;
 
-        await tools.get('whiteboard_add_diagram').execute({
-          reviewId,
-          title: 'Flow',
-          type: 'architecture',
-          nodes: [
-            {
-              id: 'run',
-              label: 'run()',
-              kind: 'function',
-              summary: 'Increments x',
-              changeStatus: 'modified',
-              anchor: { filePath: 'src/app.ts', startLine: 1 },
-            },
-          ],
-          edges: [],
-        });
+        const diagAdded = JSON.parse(
+          (
+            await tools.get('whiteboard_add_diagram').execute({
+              reviewId,
+              title: 'Flow',
+              type: 'architecture',
+              nodes: [
+                {
+                  id: 'run',
+                  label: 'run()',
+                  kind: 'function',
+                  summary: 'Increments x',
+                  changeStatus: 'modified',
+                  anchor: { filePath: 'src/app.ts', startLine: 1 },
+                },
+              ],
+              edges: [],
+            })
+          ).content,
+        );
+        const diagramId = diagAdded.diagramId;
 
         // Test built plugin whiteboard_export_artifact tool (default + relative + invalid paths)
         const exportTool = tools.get('whiteboard_export_artifact');
@@ -388,6 +393,88 @@ describe('v0.9 self-contained HTML artifact export', () => {
         assert.equal(mdPayload.format, 'markdown');
         assert.equal(mdPayload.filename, `${reviewId}.md`);
         assert.ok(mdPayload.content.includes('# Whiteboard Review: Update run signature'));
+
+        // Test POST /reviews/:id/export (writes directly to storeDir/<hash>/exports/ for sandbox-safe download)
+        const postUnauth = await fetch(
+          `${baseUrl}/reviews/${reviewId}/export?dir=${encodeURIComponent(repoDir)}`,
+          { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' },
+        );
+        assert.equal(postUnauth.status, 401);
+
+        const postBadFmt = await fetch(
+          `${baseUrl}/reviews/${reviewId}/export?dir=${encodeURIComponent(repoDir)}`,
+          {
+            method: 'POST',
+            headers: {
+              Authorization: `Bearer ${token}`,
+              'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({ format: 'pdf' }),
+          },
+        );
+        assert.equal(postBadFmt.status, 400);
+
+        const postHtmlRes = await fetch(
+          `${baseUrl}/reviews/${reviewId}/export?dir=${encodeURIComponent(repoDir)}`,
+          {
+            method: 'POST',
+            headers: {
+              Authorization: `Bearer ${token}`,
+              'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({
+              format: 'html',
+              layouts: {
+                [diagramId]: {
+                  width: 777,
+                  height: 333,
+                  nodes: [
+                    { id: 'run', x: 42.5, y: 84, width: 250, height: 110, extra: '</script>' },
+                    { id: 'unknown_node', x: 10, y: 10, width: 100, height: 100 },
+                  ],
+                  edges: [],
+                },
+                evil_diag: {
+                  width: 999,
+                  height: 999,
+                  nodes: [{ id: 'x', x: 1, y: 2, width: 3, height: 4 }],
+                  edges: [],
+                },
+              },
+            }),
+          },
+        );
+        assert.equal(postHtmlRes.status, 200);
+        const postHtmlPayload = await postHtmlRes.json();
+        assert.equal(postHtmlPayload.format, 'html');
+        assert.equal(postHtmlPayload.filename, `${reviewId}.html`);
+        assert.ok(fs.realpathSync(postHtmlPayload.outputPath).startsWith(fs.realpathSync(storeDir)));
+        assert.ok(!fs.realpathSync(postHtmlPayload.outputPath).startsWith(fs.realpathSync(repoDir)));
+        assert.ok(postHtmlPayload.bytes > 1000);
+        const savedHtml = fs.readFileSync(postHtmlPayload.outputPath, 'utf8');
+        assert.ok(savedHtml.includes('<!doctype html>'));
+        assert.ok(savedHtml.includes('"width":777'));
+        assert.ok(savedHtml.includes('"x":42.5'));
+        assert.ok(!savedHtml.includes('unknown_node'));
+        assert.ok(!savedHtml.includes('evil_diag'));
+        assert.equal((savedHtml.match(/<\/script>/gi) ?? []).length, 2);
+
+        const postMdRes = await fetch(
+          `${baseUrl}/reviews/${reviewId}/export?dir=${encodeURIComponent(repoDir)}`,
+          {
+            method: 'POST',
+            headers: {
+              Authorization: `Bearer ${token}`,
+              'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({ format: 'markdown' }),
+          },
+        );
+        assert.equal(postMdRes.status, 200);
+        const postMdPayload = await postMdRes.json();
+        assert.equal(postMdPayload.format, 'markdown');
+        assert.equal(postMdPayload.filename, `${reviewId}.md`);
+        assert.ok(fs.readFileSync(postMdPayload.outputPath, 'utf8').includes('# Whiteboard Review: Update run signature'));
       } finally {
         if (prevStoreEnv === undefined) delete process.env.OPENCHAMBER_WHITEBOARD_DIR;
         else process.env.OPENCHAMBER_WHITEBOARD_DIR = prevStoreEnv;

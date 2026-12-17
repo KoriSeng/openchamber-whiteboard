@@ -48,6 +48,14 @@ export function getReviewFilePath(projectDir: string, reviewId: string): string 
   return path.join(getProjectStoreDir(projectDir), `${reviewId}.json`);
 }
 
+/** Resolves the export artifact path inside the project's Whiteboard store after validation. */
+export function getExportFilePath(projectDir: string, reviewId: string, ext: 'html' | 'md'): string {
+  if (!isValidReviewId(reviewId)) {
+    throw new Error(`Invalid reviewId "${reviewId}". Expected 1-80 chars of [a-zA-Z0-9_-].`);
+  }
+  return path.join(getProjectStoreDir(projectDir), 'exports', `${reviewId}.${ext}`);
+}
+
 /** Atomically writes a WhiteboardReview JSON file using a temporary file + rename. */
 export function writeReview(review: WhiteboardReview): void {
   const targetPath = getReviewFilePath(review.projectDir, review.id);
@@ -56,6 +64,21 @@ export function writeReview(review: WhiteboardReview): void {
   const tempPath = `${targetPath}.${process.pid}.${crypto.randomBytes(4).toString('hex')}.tmp`;
   fs.writeFileSync(tempPath, `${JSON.stringify(review, null, 2)}\n`, 'utf8');
   fs.renameSync(tempPath, targetPath);
+}
+
+/** Atomically writes an exported artifact (.html or .md) to the project's exports directory. */
+export function writeExportArtifact(
+  projectDir: string,
+  reviewId: string,
+  ext: 'html' | 'md',
+  content: string,
+): string {
+  const targetPath = getExportFilePath(projectDir, reviewId, ext);
+  fs.mkdirSync(path.dirname(targetPath), { recursive: true });
+  const tempPath = `${targetPath}.${process.pid}.${crypto.randomBytes(4).toString('hex')}.tmp`;
+  fs.writeFileSync(tempPath, content, 'utf8');
+  fs.renameSync(tempPath, targetPath);
+  return targetPath;
 }
 
 /** Reads a WhiteboardReview from disk, returning null if it does not exist. */

@@ -10,7 +10,7 @@ import {
   orderStackedReviews,
 } from '../shared/coverage.ts';
 import { exportReviewToMarkdown } from '../shared/exporter.ts';
-import { exportReviewToHtml, type ExportedDiagramLayout } from '../shared/exportHtml.ts';
+import type { ExportedDiagramLayout } from '../shared/exportHtml.ts';
 import {
   buildDecisionChallengePrompt,
   buildExplainFlowPrompt,
@@ -140,6 +140,7 @@ function PageApp({ host }: { host: HostClient }) {
   const [changeStatus, setChangeStatus] = useState<WorkspaceChangeStatus | null>(null);
   const [subBarMode, setSubBarMode] = useState<'status' | 'explain' | 'settings'>('status');
   const [exportMenuOpen, setExportMenuOpen] = useState(false);
+  const [exportBusy, setExportBusy] = useState(false);
 
   const hostDirRef = useRef<string | null>(null);
   const selectedDirRef = useRef<string | null>(null);
@@ -1226,7 +1227,7 @@ function PageApp({ host }: { host: HostClient }) {
         kind: copied ? 'info' : 'error',
         message: copied
           ? 'Copied Markdown + Mermaid review to clipboard.'
-          : 'Could not access clipboard — use Export → Download Markdown (.md) instead.',
+          : 'Could not access clipboard — use Export → Save Markdown (.md) instead.',
       })
       .catch(() => {});
   }, [host, review, files, explainMode]);
@@ -1249,68 +1250,92 @@ function PageApp({ host }: { host: HostClient }) {
     };
   }, [exportMenuOpen]);
 
-  const handleExportHtml = useCallback(async () => {
-    if (!review || typeof document === 'undefined') return;
-    const layouts: Record<string, ExportedDiagramLayout> = {};
-    for (const diag of review.diagrams) {
-      if (diag.type === 'sequence') continue;
-      try {
-        const laid = await layoutDiagram(diag, layoutDensity);
-        let maxW = 520;
-        let maxH = 240;
-        const nodes = laid.nodes.map((n) => {
-          const w = typeof n.width === 'number' ? n.width : n.data.width;
-          const h = typeof n.height === 'number' ? n.height : n.data.estimatedHeight;
-          maxW = Math.max(maxW, n.position.x + w + 28);
-          maxH = Math.max(maxH, n.position.y + h + 28);
-          return { id: n.id, x: n.position.x, y: n.position.y, width: w, height: h };
-        });
-        const edges = laid.edges.map((e) => ({
-          id: e.id,
-          points: e.data?.elkPoints ?? [],
-          ...(e.data?.elkLabel ? { labelBox: e.data.elkLabel } : {}),
-        }));
-        layouts[diag.id] = { nodes, edges, width: Math.ceil(maxW), height: Math.ceil(maxH) };
-      } catch {
-        // Fallback layout in exportReviewToHtml handles any ELK error cleanly
-      }
-    }
-    const rawDir = (review.projectDir || activeDirectory || '').replace(/[\\/]+$/, '');
-    const projectName = rawDir.split(/[\\/]/).filter(Boolean).pop() ?? '';
-    const html = exportReviewToHtml(review, explainMode ? undefined : files, {
-      layouts,
-      projectName,
-    });
-    const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `${review.id}.html`;
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    URL.revokeObjectURL(url);
-    await host
-      .toast({
-        kind: 'info',
-        message: 'Downloaded self-contained interactive HTML review.',
-      })
-      .catch(() => {});
-  }, [review, explainMode, files, layoutDensity, activeDirectory, host]);
+  const handleSaveExport = useCallback(
+    async (format: 'html' | 'markdown') => {
+      if (!review || exportBusy) return;
+      const targetDir = review.projectDir || activeDirectory;
+      if (!targetDir) return;
 
-  const handleExportMarkdown = useCallback(() => {
-    if (!review || typeof document === 'undefined') return;
-    const md = exportReviewToMarkdown(review, explainMode ? undefined : files);
-    const blob = new Blob([md], { type: 'text/markdown;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `${review.id}.md`;
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    URL.revokeObjectURL(url);
-  }, [review, files, explainMode]);
+      setExportBusy(true);
+      try {
+        let layouts: Record<string, ExportedDiagramLayout> | undefined;
+        if (format === 'html') {
+          const computed: Record<string, ExportedDiagramLayout> = {};
+          for (const diag of review.diagrams) {
+            if (diag.type === 'sequence') continue;
+            try {
+              const laid = await layoutDiagram(diag, layoutDensity);
+              let maxW = 520;
+              let maxH = 240;
+              const nodes = laid.nodes.map((n) => {
+                const w = typeof n.width === 'number' ? n.width : n.data.width;
+                const h = typeof n.height === 'number' ? n.height : n.data.estimatedHeight;
+                maxW = Math.max(maxW, n.position.x + w + 28);
+                maxH = Math.max(maxH, n.position.y + h + 28);
+                return { id: n.id, x: n.position.x, y: n.position.y, width: w, height: h };
+              });
+              const edges = laid.edges.map((e) => ({
+                id: e.id,
+                points: e.data?.elkPoints ?? [],
+                ...(e.data?.elkLabel ? { labelBox: e.data.elkLabel } : {}),
+              }));
+              computed[diag.id] = {
+                nodes,
+                edges,
+                width: Math.ceil(maxW),
+                height: Math.ceil(maxH),
+              };
+            } catch {
+              // Fallback layout in exportReviewToHtml handles any ELK error cleanly
+            }
+          }
+          if (Object.keys(computed).length > 0) {
+            layouts = computed;
+          }
+        }
+
+        const res = await postServiceJson<{
+          reviewId: string;
+          format: 'html' | 'markdown';
+          filename: string;
+          outputPath: string;
+          bytes: number;
+        }>(
+          host,
+          `/reviews/${encodeURIComponent(review.id)}/export`,
+          { format, ...(layouts ? { layouts } : {}) },
+          { dir: targetDir },
+        );
+
+        const sizeKb = Math.max(1, Math.round(res.bytes / 1024));
+        const rawMsg = `Saved ${res.filename} (${sizeKb} KB) to ${res.outputPath}`;
+        const message =
+          rawMsg.length > 480
+            ? `Saved ${res.filename} (${sizeKb} KB) to ...${res.outputPath.slice(-400)}`
+            : rawMsg;
+
+        await host
+          .toast({
+            kind: 'success',
+            message,
+            copy: { text: res.outputPath },
+            persistent: true,
+            dismiss: true,
+          })
+          .catch(() => host.toast({ kind: 'success', message }).catch(() => {}));
+      } catch (err) {
+        await host
+          .toast({
+            kind: 'error',
+            message: describeServiceError(err).message,
+          })
+          .catch(() => {});
+      } finally {
+        setExportBusy(false);
+      }
+    },
+    [review, exportBusy, activeDirectory, layoutDensity, host],
+  );
 
   const renderCanvas = () => {
     if (!activeDiagram) {
@@ -2204,6 +2229,7 @@ function PageApp({ host }: { host: HostClient }) {
               <div ref={exportMenuRef} style={{ position: 'relative' }}>
                 <button
                   type="button"
+                  disabled={exportBusy}
                   onClick={() => setExportMenuOpen((prev) => !prev)}
                   style={{
                     display: 'inline-flex',
@@ -2216,13 +2242,14 @@ function PageApp({ host }: { host: HostClient }) {
                       : '1px solid var(--oc-border, #2b303a)',
                     background: 'var(--oc-muted-surface, #242933)',
                     color: 'var(--oc-fg, #e6e8ec)',
-                    cursor: 'pointer',
+                    cursor: exportBusy ? 'wait' : 'pointer',
+                    opacity: exportBusy ? 0.65 : 1,
                     fontSize: '12px',
                     whiteSpace: 'nowrap',
                   }}
                   title="Export review as Markdown or self-contained interactive HTML"
                 >
-                  <span>Export</span>
+                  <span>{exportBusy ? 'Saving…' : 'Export'}</span>
                   <span style={{ fontSize: '10px', opacity: 0.8 }}>▾</span>
                 </button>
                 {exportMenuOpen && (
@@ -2276,7 +2303,7 @@ function PageApp({ host }: { host: HostClient }) {
                       role="menuitem"
                       onClick={() => {
                         setExportMenuOpen(false);
-                        handleExportMarkdown();
+                        void handleSaveExport('markdown');
                       }}
                       style={{
                         display: 'flex',
@@ -2293,9 +2320,9 @@ function PageApp({ host }: { host: HostClient }) {
                         textAlign: 'left',
                       }}
                     >
-                      <span style={{ fontSize: '12px', fontWeight: 600 }}>Download Markdown (.md)</span>
+                      <span style={{ fontSize: '12px', fontWeight: 600 }}>Save Markdown (.md)</span>
                       <span style={{ fontSize: '11px', color: 'var(--oc-muted, #9aa3b2)' }}>
-                        Mermaid diagrams, callouts & decisions
+                        Saves to Whiteboard exports/ &amp; offers Copy Path
                       </span>
                     </button>
                     <button
@@ -2303,7 +2330,7 @@ function PageApp({ host }: { host: HostClient }) {
                       role="menuitem"
                       onClick={() => {
                         setExportMenuOpen(false);
-                        void handleExportHtml();
+                        void handleSaveExport('html');
                       }}
                       style={{
                         display: 'flex',
@@ -2321,10 +2348,10 @@ function PageApp({ host }: { host: HostClient }) {
                       }}
                     >
                       <span style={{ fontSize: '12px', fontWeight: 600 }}>
-                        Download Interactive HTML (.html)
+                        Save Interactive HTML (.html)
                       </span>
                       <span style={{ fontSize: '11px', color: 'var(--oc-muted, #9aa3b2)' }}>
-                        Self-contained viewer for PR / MR Artifacts or offline sharing
+                        Saves standalone viewer to exports/ for PR / MR Artifacts
                       </span>
                     </button>
                   </div>

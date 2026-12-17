@@ -1631,6 +1631,12 @@ function getReviewFilePath(projectDir, reviewId) {
   }
   return path2.join(getProjectStoreDir(projectDir), `${reviewId}.json`);
 }
+function getExportFilePath(projectDir, reviewId, ext) {
+  if (!isValidReviewId(reviewId)) {
+    throw new Error(`Invalid reviewId "${reviewId}". Expected 1-80 chars of [a-zA-Z0-9_-].`);
+  }
+  return path2.join(getProjectStoreDir(projectDir), "exports", `${reviewId}.${ext}`);
+}
 function writeReview(review) {
   const targetPath = getReviewFilePath(review.projectDir, review.id);
   const dir = path2.dirname(targetPath);
@@ -2319,7 +2325,7 @@ var whiteboardPlugin = {
 };
 function resolveSafeExportPath(projectDir, reviewId, ext, rawOutputPath) {
   if (typeof rawOutputPath !== "string" || !rawOutputPath.trim()) {
-    return path3.join(getProjectStoreDir(projectDir), "exports", `${reviewId}.${ext}`);
+    return getExportFilePath(projectDir, reviewId, ext);
   }
   const candidate = rawOutputPath.trim();
   if (candidate.includes("\0") || path3.isAbsolute(candidate) || candidate.startsWith("/") || candidate.startsWith("\\") || /^[A-Za-z]:/.test(candidate)) {

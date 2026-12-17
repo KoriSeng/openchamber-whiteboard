@@ -1581,6 +1581,12 @@ function getReviewFilePath(projectDir, reviewId) {
   }
   return path.join(getProjectStoreDir(projectDir), `${reviewId}.json`);
 }
+function getExportFilePath(projectDir, reviewId, ext) {
+  if (!isValidReviewId(reviewId)) {
+    throw new Error(`Invalid reviewId "${reviewId}". Expected 1-80 chars of [a-zA-Z0-9_-].`);
+  }
+  return path.join(getProjectStoreDir(projectDir), "exports", `${reviewId}.${ext}`);
+}
 function writeReview(review) {
   const targetPath = getReviewFilePath(review.projectDir, review.id);
   const dir = path.dirname(targetPath);
@@ -1589,6 +1595,14 @@ function writeReview(review) {
   fs2.writeFileSync(tempPath, `${JSON.stringify(review, null, 2)}
 `, "utf8");
   fs2.renameSync(tempPath, targetPath);
+}
+function writeExportArtifact(projectDir, reviewId, ext, content) {
+  const targetPath = getExportFilePath(projectDir, reviewId, ext);
+  fs2.mkdirSync(path.dirname(targetPath), { recursive: true });
+  const tempPath = `${targetPath}.${process.pid}.${crypto.randomBytes(4).toString("hex")}.tmp`;
+  fs2.writeFileSync(tempPath, content, "utf8");
+  fs2.renameSync(tempPath, targetPath);
+  return targetPath;
 }
 function readReview(projectDir, reviewId) {
   const targetPath = getReviewFilePath(projectDir, reviewId);
@@ -6849,6 +6863,83 @@ function upsertOverrides(existing, incoming) {
   }
   return merged;
 }
+function clampCoord(value) {
+  if (typeof value !== "number" || !Number.isFinite(value)) return null;
+  return Math.round(Math.max(-1e5, Math.min(1e5, value)) * 100) / 100;
+}
+function sanitizeExportLayouts(raw, review) {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return void 0;
+  const rawByDiag = raw;
+  const result = {};
+  for (const diag of review.diagrams) {
+    if (diag.type === "sequence") continue;
+    const candidate = rawByDiag[diag.id];
+    if (!candidate || typeof candidate !== "object" || Array.isArray(candidate)) continue;
+    const diagObj = candidate;
+    const totalW = clampCoord(diagObj.width);
+    const totalH = clampCoord(diagObj.height);
+    if (totalW === null || totalW <= 0 || totalH === null || totalH <= 0) continue;
+    const rawNodeById = /* @__PURE__ */ new Map();
+    if (Array.isArray(diagObj.nodes)) {
+      for (const item of diagObj.nodes) {
+        if (!item || typeof item !== "object" || Array.isArray(item)) continue;
+        const rec = item;
+        if (typeof rec.id === "string") rawNodeById.set(rec.id, rec);
+      }
+    }
+    const nodes = [];
+    for (const trustedNode of diag.nodes) {
+      const rec = rawNodeById.get(trustedNode.id);
+      if (!rec) continue;
+      const x = clampCoord(rec.x);
+      const y = clampCoord(rec.y);
+      const width = clampCoord(rec.width);
+      const height = clampCoord(rec.height);
+      if (x === null || y === null || width === null || width <= 0 || height === null || height <= 0) {
+        continue;
+      }
+      nodes.push({ id: trustedNode.id, x, y, width, height });
+    }
+    if (nodes.length === 0) continue;
+    const rawEdgeById = /* @__PURE__ */ new Map();
+    if (Array.isArray(diagObj.edges)) {
+      for (const item of diagObj.edges) {
+        if (!item || typeof item !== "object" || Array.isArray(item)) continue;
+        const rec = item;
+        if (typeof rec.id === "string") rawEdgeById.set(rec.id, rec);
+      }
+    }
+    const edges = [];
+    for (const trustedEdge of diag.edges) {
+      const rec = rawEdgeById.get(trustedEdge.id);
+      if (!rec) continue;
+      const points = [];
+      if (Array.isArray(rec.points)) {
+        for (const pt of rec.points.slice(0, 64)) {
+          if (!pt || typeof pt !== "object" || Array.isArray(pt)) continue;
+          const ptObj = pt;
+          const px = clampCoord(ptObj.x);
+          const py = clampCoord(ptObj.y);
+          if (px !== null && py !== null) points.push({ x: px, y: py });
+        }
+      }
+      let labelBox;
+      if (rec.labelBox && typeof rec.labelBox === "object" && !Array.isArray(rec.labelBox)) {
+        const lb = rec.labelBox;
+        const lx = clampCoord(lb.x);
+        const ly = clampCoord(lb.y);
+        const lw = clampCoord(lb.width);
+        const lh = clampCoord(lb.height);
+        if (lx !== null && ly !== null && lw !== null && lw > 0 && lh !== null && lh > 0) {
+          labelBox = { x: lx, y: ly, width: lw, height: lh };
+        }
+      }
+      edges.push({ id: trustedEdge.id, points, ...labelBox ? { labelBox } : {} });
+    }
+    result[diag.id] = { nodes, edges, width: totalW, height: totalH };
+  }
+  return Object.keys(result).length > 0 ? result : void 0;
+}
 var server = http.createServer(async (req, res) => {
   try {
     if (!isAuthorized(req)) {
@@ -7067,27 +7158,48 @@ var server = http.createServer(async (req, res) => {
       return;
     }
     const exportMatch = pathname.match(/^\/reviews\/([^/]+)\/export$/);
-    if (method === "GET" && exportMatch) {
+    if ((method === "GET" || method === "POST") && exportMatch) {
       const reviewId = decodeURIComponent(exportMatch[1] ?? "");
       if (!isValidReviewId(reviewId)) {
         throw new BadRequestError(`Invalid reviewId "${reviewId}".`);
       }
       const projectDir = requireProjectDir(url);
       requireExistingDir(projectDir);
-      const format = url.searchParams.get("format") ?? "html";
-      if (format !== "html" && format !== "markdown") {
+      let body2 = {};
+      if (method === "POST") {
+        const rawBody = await readBody(req);
+        body2 = rawBody.trim() ? parseJsonBody(rawBody) : {};
+      }
+      const rawFormat = method === "POST" ? body2.format ?? url.searchParams.get("format") ?? "html" : url.searchParams.get("format") ?? "html";
+      if (rawFormat !== "html" && rawFormat !== "markdown") {
         throw new BadRequestError('format must be "html" or "markdown".');
       }
+      const format = rawFormat;
+      const ext = format === "html" ? "html" : "md";
       const review = readReview(projectDir, reviewId);
       if (!review) {
         throw new NotFoundError(`Review "${reviewId}" not found.`);
       }
       const isExplain = review.mode === "explain" || !review.baseRef.trim();
       const files = isExplain ? void 0 : await computeEnrichedDiff(projectDir, review.baseRef, review.headRef, review.hunkOverrides);
-      const content = format === "html" ? exportReviewToHtml(review, files, { projectName: path4.basename(projectDir) }) : exportReviewToMarkdown(review, files);
-      const ext = format === "html" ? "html" : "md";
+      const layouts = format === "html" && method === "POST" ? sanitizeExportLayouts(body2.layouts, review) : void 0;
+      const content = format === "html" ? exportReviewToHtml(review, files, {
+        ...layouts ? { layouts } : {},
+        projectName: path4.basename(projectDir)
+      }) : exportReviewToMarkdown(review, files);
+      if (method === "POST") {
+        const outputPath = writeExportArtifact(projectDir, review.id, ext, content);
+        sendJson(res, 200, {
+          reviewId: review.id,
+          format,
+          filename: `${review.id}.${ext}`,
+          outputPath,
+          bytes: Buffer.byteLength(content, "utf8")
+        });
+        return;
+      }
       sendJson(res, 200, {
-        reviewId,
+        reviewId: review.id,
         format,
         filename: `${review.id}.${ext}`,
         contentType: format === "html" ? "text/html; charset=utf-8" : "text/markdown; charset=utf-8",

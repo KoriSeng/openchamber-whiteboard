@@ -5,6 +5,11 @@ All notable changes to `openchamber-whiteboard` are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.9.1] - 2026-12-17
+
+### Fixed
+- **Sandbox-Safe File Exports in OpenChamber Web / Coder (`POST /reviews/:id/export`):** OpenChamber guest frames run with `sandbox="allow-scripts"` (without `allow-downloads`), causing browsers to silently block `<a download>` links for `.html` and `.md` exports. Replaced client-side Blob downloads with `POST /reviews/:id/export` (plus `writeExportArtifact` in `src/shared/storage.ts` and numeric-only `sanitizeExportLayouts` for UI ELK coordinates), writing directly to `~/.config/openchamber/whiteboard/<hash>/exports/<reviewId>.<ext>` outside the repo and showing a persistent toast with a one-click **Copy** button for the saved path. Updated `Export ▾` labels to **Save Markdown (`.md`)** and **Save Interactive HTML (`.html`)**.
+
 ## [0.9.0] - 2026-12-16
 
 ### Added
