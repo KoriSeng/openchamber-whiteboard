@@ -208,8 +208,21 @@ var createServiceHost = ({ env }) => {
     setInstructions: (directory, text) => call("instructions.set", { directory, text }),
     emit: (topic, data) => call("panels.emit", { topic, data }),
     readSettings: () => call("settings.read", {}).then(({ settings }) => settings),
+    readLocale: () => call("locale.read", {}).then(({ locale }) => locale),
+    opencodePlugin: {
+      getOptions: () => call("opencodePlugin.getOptions", {}),
+      setOptions: (options, update) => {
+        const input = { options };
+        if (update?.unset !== void 0)
+          input.unset = update.unset;
+        if (update?.replace !== void 0)
+          input.replace = update.replace;
+        return call("opencodePlugin.setOptions", input);
+      }
+    },
     needsConfiguration: (message) => call("status.set", { needsConfiguration: message }),
     setMark: (target, mark) => call("marks.set", { target, mark }),
+    notify: (input) => call("notifications.send", input),
     providerAccounts: {
       list: () => call("providerAccounts.list", {}).then(({ providers }) => providers),
       activate: (input) => call("providerAccounts.activate", input)
@@ -241,6 +254,7 @@ var HOST_REQUEST_ERROR_CODES = [
   "DENIED",
   "NO_MODEL",
   "MODEL_FAILED",
+  "TOO_MANY_NOTIFICATIONS",
   "UNSUPPORTED"
 ];
 var SERVICE_STATUS_VALUES = ["stopped", "starting", "ready", "failed"];
