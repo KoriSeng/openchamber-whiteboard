@@ -12,7 +12,7 @@ This repository ships pre-bundled runtime artifacts (`page/index.html` with inli
 | Package | Version | License | Source |
 | :--- | :--- | :--- | :--- |
 | `@chenglou/pretext` | `1.0.0` | MIT | https://github.com/chenglou/pretext |
-| `@openchamber/sdk` | `2.10.1` | MIT | https://github.com/openchamber/openchamber |
+| `@openchamber/sdk` | `2.10.2` | MIT | https://github.com/openchamber/openchamber |
 | `@vscode/tree-sitter-wasm` | `0.3.1` | MIT | https://github.com/Microsoft/vscode-tree-sitter-wasm |
 | `@xyflow/react` | `13.1.0` | MIT | https://github.com/xyflow/xyflow |
 | `@xyflow/system` | `1.0.2` | MIT | https://github.com/xyflow/xyflow |
@@ -274,7 +274,7 @@ All trademarks and registered trademarks mentioned herein are the
 property of their respective owners.
 ```
 
-### @openchamber/sdk (2.10.1) — MIT
+### @openchamber/sdk (2.10.2) — MIT
 
 Source: https://github.com/openchamber/openchamber
 
