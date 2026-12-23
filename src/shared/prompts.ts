@@ -4,6 +4,7 @@ import type {
   DiagramNode,
   WhiteboardReview,
 } from './schema.ts';
+import type { Locale } from './i18n.ts';
 
 function formatAnchor(anchor?: CodeAnchor): string {
   if (!anchor) return '';
@@ -12,11 +13,32 @@ function formatAnchor(anchor?: CodeAnchor): string {
   return `${anchor.filePath}:${range}${symbolPart}`;
 }
 
+/** Shared review reference heading used by the challenge/unexplained-file prompts (en/zh). */
+function reviewRefHeading(review: WhiteboardReview, locale: Locale): string {
+  if (locale === 'zh') {
+    return `关于 Whiteboard 评审 \`${review.id}\`（${review.baseRef}...${review.headRef}）：`;
+  }
+  return `Regarding Whiteboard review \`${review.id}\` (${review.baseRef}...${review.headRef}):`;
+}
+
 /** Builds the composer prompt asking OpenCode to generate a full Whiteboard review. */
 export function buildWhiteboardReviewPrompt(
   directory: string | null,
   sessionTitle?: string,
+  locale: Locale = 'en',
 ): string {
+  if (locale === 'zh') {
+    const scope = directory ? `（项目目录：\`${directory}\`）` : '';
+    const titleHint = sessionTitle ? `（会话：“${sessionTitle}”）` : '';
+    return [
+      `创建一份 Whiteboard 评审${scope}${titleHint}，对比当前分支与其基准分支（例如 \`main\` 或 \`HEAD~1\`）。`,
+      '1. 调用 `whiteboard_create_review`，传入 `baseRef`、`headRef` 和简洁的 `summary`。',
+      '2. 调用 `whiteboard_add_diagram` 绘制架构和/或时序流程变更，确保每个被修改的节点和边都包含有效的 `anchor`（`filePath`、`startLine`，可选 `endLine`、`symbol`）。',
+      '3. 调用 `whiteboard_annotate_diff`，为任何大型或复杂的被修改函数提供易读的 `pseudocode` 摘要。',
+      '4. 调用 `whiteboard_add_decision` 记录关键实现选择（`agent-autonomous` 与 `user-directed`）、考虑过的备选方案以及代码 `anchors`。',
+      '5. 可选：调用 `whiteboard_set_lenses` 将变更文件分组成逻辑评审章节，并调用 `whiteboard_add_callout` 标注破坏性变更、安全检查或不变量。',
+    ].join('\n');
+  }
   const scope = directory ? ` in \`${directory}\`` : '';
   const titleHint = sessionTitle ? ` (session: "${sessionTitle}")` : '';
   return [
@@ -30,7 +52,22 @@ export function buildWhiteboardReviewPrompt(
 }
 
 /** Builds a composer prompt asking OpenCode to explain a codebase data flow in Whiteboard. */
-export function buildExplainFlowPrompt(topic: string, directory: string | null): string {
+export function buildExplainFlowPrompt(
+  topic: string,
+  directory: string | null,
+  locale: Locale = 'en',
+): string {
+  if (locale === 'zh') {
+    const cleanTopic = topic.trim() || '主要请求与数据流';
+    const scope = directory ? `（项目目录：\`${directory}\`）` : '';
+    return [
+      `绘制一份实时 Whiteboard 讲解，说明“${cleanTopic}”${scope}。`,
+      '1. 追踪此流程涉及的实际源码。',
+      `2. 调用 \`whiteboard_create_review\`，传入 \`mode: "explain"\` 和 \`summary: "数据流：${cleanTopic}"\`（无需 \`baseRef\`）。`,
+      '3. 调用 `whiteboard_add_diagram`（`type: "sequence"` 或 `"architecture"`），在边上标注编号 `order`（`1, 2, 3...`），并为每个节点和边提供有效的 `anchor`（`filePath`、`startLine`，可选 `endLine`、`symbol`）。',
+      '4. 可选：调用 `whiteboard_add_decision` 记录发现的关键不变量、边界情况或设计选择。',
+    ].join('\n');
+  }
   const cleanTopic = topic.trim() || 'the main request and data flow';
   const scope = directory ? ` in \`${directory}\`` : '';
   return [
@@ -43,9 +80,28 @@ export function buildExplainFlowPrompt(topic: string, directory: string | null):
 }
 
 /** Builds a targeted claim-challenge prompt for a diagram node. */
-export function buildNodeChallengePrompt(review: WhiteboardReview, node: DiagramNode): string {
+export function buildNodeChallengePrompt(
+  review: WhiteboardReview,
+  node: DiagramNode,
+  locale: Locale = 'en',
+): string {
+  if (locale === 'zh') {
+    const lines = [
+      reviewRefHeading(review, locale),
+      `节点：**${node.label}**（${node.kind}${node.changeStatus ? `，${node.changeStatus}` : ''}）`,
+      `声明的摘要：“${node.summary}”`,
+    ];
+    if (node.anchor) {
+      lines.push(`锚定代码：\`${formatAnchor(node.anchor)}\``);
+    }
+    lines.push(
+      '',
+      '请对照实际代码核实此节点，说明其实现、边界契约与假设是否成立——如有不符请修正。',
+    );
+    return lines.join('\n');
+  }
   const lines = [
-    `Regarding Whiteboard review \`${review.id}\` (${review.baseRef}...${review.headRef}):`,
+    reviewRefHeading(review, locale),
     `Node: **${node.label}** (${node.kind}${node.changeStatus ? `, ${node.changeStatus}` : ''})`,
     `Claimed summary: "${node.summary}"`,
   ];
@@ -63,9 +119,28 @@ export function buildNodeChallengePrompt(review: WhiteboardReview, node: Diagram
 export function buildDecisionChallengePrompt(
   review: WhiteboardReview,
   decision: DecisionEntry,
+  locale: Locale = 'en',
 ): string {
+  if (locale === 'zh') {
+    const lines = [
+      reviewRefHeading(review, locale),
+      `决策（${decision.autonomy}）：**${decision.title}**`,
+      `理由：“${decision.rationale}”`,
+    ];
+    if (decision.alternativesConsidered && decision.alternativesConsidered.length > 0) {
+      lines.push(`考虑过的备选方案：${decision.alternativesConsidered.join('；')}`);
+    }
+    if (decision.anchors.length > 0) {
+      lines.push(`锚点：${decision.anchors.map((a) => `\`${formatAnchor(a)}\``).join('，')}`);
+    }
+    lines.push(
+      '',
+      '我们来复盘这个决策：为什么选择这种做法而不是备选方案？是否需要调整？',
+    );
+    return lines.join('\n');
+  }
   const lines = [
-    `Regarding Whiteboard review \`${review.id}\` (${review.baseRef}...${review.headRef}):`,
+    reviewRefHeading(review, locale),
     `Decision (${decision.autonomy}): **${decision.title}**`,
     `Rationale: "${decision.rationale}"`,
   ];
@@ -83,7 +158,18 @@ export function buildDecisionChallengePrompt(
 }
 
 /** Builds a prompt asking OpenCode to refresh a stale Whiteboard review against new commits. */
-export function buildRefreshReviewPrompt(review: WhiteboardReview, commitsBehind: number): string {
+export function buildRefreshReviewPrompt(
+  review: WhiteboardReview,
+  commitsBehind: number,
+  locale: Locale = 'en',
+): string {
+  if (locale === 'zh') {
+    const ref = `Whiteboard 评审 \`${review.id}\`（${review.baseRef}...${review.headRef}）`;
+    return [
+      commitsBehind > 0 ? `${ref}已落后 ${commitsBehind} 个新提交。` : `${ref}之后已有更新的提交。`,
+      '请检查更新后的分支差异：要么用新的图示/批注/决策更新这份评审，要么新建一份覆盖最新变更的 Whiteboard 评审。',
+    ].join('\n');
+  }
   const behindLabel =
     commitsBehind > 0 ? `${commitsBehind} new commit${commitsBehind === 1 ? '' : 's'}` : 'newer commits';
   return [
@@ -93,9 +179,21 @@ export function buildRefreshReviewPrompt(review: WhiteboardReview, commitsBehind
 }
 
 /** Builds a prompt asking OpenCode why a logic file in the diff has no anchors in the review. */
-export function buildUnexplainedFilePrompt(review: WhiteboardReview, filePath: string): string {
+export function buildUnexplainedFilePrompt(
+  review: WhiteboardReview,
+  filePath: string,
+  locale: Locale = 'en',
+): string {
+  if (locale === 'zh') {
+    return [
+      reviewRefHeading(review, locale),
+      `已修改的逻辑文件 \`${filePath}\` 未在此评审的任何图示节点、边、决策或伪代码摘要中被引用。`,
+      '',
+      '请说明此文件为何被修改；如相关，请补充一个图示节点或决策锚点，将其关联到这份评审。',
+    ].join('\n');
+  }
   return [
-    `Regarding Whiteboard review \`${review.id}\` (${review.baseRef}...${review.headRef}):`,
+    reviewRefHeading(review, locale),
     `Modified logic file \`${filePath}\` is not referenced by any diagram node, edge, decision, or pseudocode summary in this review.`,
     '',
     'Please explain why this file was changed and add a diagram node or decision anchor linking it to the review if relevant.',
