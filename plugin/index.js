@@ -107,12 +107,36 @@ var execFileAsync = promisify(execFile);
 var GIT_REF_PATTERN = /^[a-zA-Z0-9._/\-~^]+$/;
 var BadRequestError = class extends Error {
   status = 400;
+  code;
+  params;
+  constructor(message, code, params) {
+    super(message);
+    this.name = "BadRequestError";
+    this.code = code;
+    if (params) this.params = params;
+  }
 };
 var PathTraversalError = class extends Error {
   status = 403;
+  code;
+  params;
+  constructor(message, code, params) {
+    super(message);
+    this.name = "PathTraversalError";
+    this.code = code;
+    if (params) this.params = params;
+  }
 };
 var NotFoundError = class extends Error {
   status = 404;
+  code;
+  params;
+  constructor(message, code, params) {
+    super(message);
+    this.name = "NotFoundError";
+    this.code = code;
+    if (params) this.params = params;
+  }
 };
 function isValidGitRef(ref) {
   if (!ref || ref.length > 200) return false;
@@ -123,20 +147,20 @@ function isValidGitRef(ref) {
 }
 function resolveSafeProjectPath(projectDir, relPath) {
   if (!relPath || relPath.includes("\0") || path.isAbsolute(relPath)) {
-    throw new PathTraversalError("Invalid relative file path.");
+    throw new PathTraversalError("Invalid relative file path.", "INVALID_FILE_PATH");
   }
   const root = path.resolve(projectDir);
   const resolved = path.resolve(root, relPath);
   const rootPrefix = root.endsWith(path.sep) ? root : `${root}${path.sep}`;
   if (!resolved.startsWith(rootPrefix)) {
-    throw new PathTraversalError("Path escapes project directory.");
+    throw new PathTraversalError("Path escapes project directory.", "PATH_ESCAPES_PROJECT");
   }
   try {
     const realRoot = fs.realpathSync(root);
     const realTarget = fs.realpathSync(resolved);
     const realPrefix = realRoot.endsWith(path.sep) ? realRoot : `${realRoot}${path.sep}`;
     if (!realTarget.startsWith(realPrefix)) {
-      throw new PathTraversalError("Symlink target escapes project directory.");
+      throw new PathTraversalError("Symlink target escapes project directory.", "SYMLINK_ESCAPES_PROJECT");
     }
   } catch (err) {
     if (err?.code !== "ENOENT") {
@@ -242,10 +266,10 @@ function splitRawDiffByFile(rawOutput) {
 }
 async function getReviewDiff(projectDir, baseRef, headRef, fileFilter) {
   if (!isValidGitRef(baseRef)) {
-    throw new BadRequestError(`Invalid baseRef "${baseRef}".`);
+    throw new BadRequestError(`Invalid baseRef "${baseRef}".`, "INVALID_BASE_REF", { ref: baseRef });
   }
   if (!isValidGitRef(headRef)) {
-    throw new BadRequestError(`Invalid headRef "${headRef}".`);
+    throw new BadRequestError(`Invalid headRef "${headRef}".`, "INVALID_HEAD_REF", { ref: headRef });
   }
   let normalizedFilter;
   if (fileFilter && fileFilter.trim()) {
@@ -294,17 +318,17 @@ function readSafeProjectFile(projectDir, relPath) {
   } catch (err) {
     const code = err?.code;
     if (code === "ENOENT") {
-      throw new NotFoundError(`File not found: ${relPath}`);
+      throw new NotFoundError(`File not found: ${relPath}`, "FILE_NOT_FOUND", { path: relPath });
     }
     if (code === "EISDIR") {
-      throw new BadRequestError(`Target is not a regular file: ${relPath}`);
+      throw new BadRequestError(`Target is not a regular file: ${relPath}`, "NOT_REGULAR_FILE", { path: relPath });
     }
     throw err;
   }
   try {
     const stat = fs.fstatSync(fd);
     if (!stat.isFile()) {
-      throw new BadRequestError(`Target is not a regular file: ${relPath}`);
+      throw new BadRequestError(`Target is not a regular file: ${relPath}`, "NOT_REGULAR_FILE", { path: relPath });
     }
     return fs.readFileSync(fd, "utf8");
   } finally {
@@ -425,6 +449,627 @@ function buildClassifiedDiffs(parsedFiles, overrides = [], gitAttributes = []) {
   return classified;
 }
 
+// src/shared/i18n.ts
+var EN = {
+  "common.noProject": "No project",
+  "common.refresh": "Refresh",
+  "common.close": "Close",
+  "common.askAgent": "Ask Agent",
+  "time.justNow": "just now",
+  "time.minutesAgo": "{n}m ago",
+  "time.hoursAgo": "{n}h ago",
+  "time.daysAgo": "{n}d ago",
+  "status.nudging": "{count} logic file{s} changed (+{add}/-{del} vs {base}) \u2014 no review for this commit yet",
+  "status.fresh": "Reviewed \u2022 {head} up to date",
+  "status.changedVsBase": "{logic} logic / {total} file{s} changed vs {base}",
+  "status.ready": "Ready to draft a review or explain a flow",
+  "toast.promptDrafted": "Drafted Whiteboard review prompt in the chat box.",
+  "toast.smallModelFailed": "Small Model failed: {error}",
+  "toast.quickDraftSaved": "Quick Draft review saved from Small Model.",
+  "toast.hunkSummarySaved": "Saved Small Model summary for {filePath}.",
+  "toast.contextSent": "Sent context to chat composer \u2014 review and press Send.",
+  "toast.verifyNode": "Verify {label}",
+  "toast.decisionTitle": "Decision: {title}",
+  "toast.promptInserted": "Inserted branch review prompt into chat composer.",
+  "toast.noChangedFiles": "No changed files found between {base} and {head}.",
+  "toast.quickDraftCreatedTruncated": "Quick Draft created ({included}/{total} files fit Small Model budget).",
+  "toast.quickDraftCreated": "Quick Draft created from {base}...{head}.",
+  "toast.liveLoopEnabled": "Live Loop decision tracking enabled for {project}.",
+  "toast.liveLoopCleared": "Cleared Live Loop instruction for {project} (On Demand mode).",
+  "toast.instructionsRejected": 'Could not apply workspace instruction: host rejected workspace instructions update. Approve "instructions" in Settings \u2192 Extensions.',
+  "toast.instructionsWarning": 'Could not apply workspace instruction: {warning}. Approve "instructions" in Settings \u2192 Extensions.',
+  "toast.summarizeAdded": "Added {count} pseudocode summary item(s) for {filePath}.",
+  "toast.refreshPromptInserted": "Inserted review refresh prompt into chat composer.",
+  "toast.unexplainedFileTitle": "Unexplained file: {filePath}",
+  "toast.explainFlowPromptInserted": "Inserted data-flow walkthrough prompt into chat composer \u2014 press Send to watch it draw.",
+  "toast.copiedMarkdown": "Copied Markdown + Mermaid review to clipboard.",
+  "toast.copyMarkdownFailed": "Could not access clipboard \u2014 use Export \u2192 Save Markdown (.md) instead.",
+  "toast.exportSaved": "Saved {filename} ({sizeKb} KB) to {outputPath}",
+  "toast.exportSavedTruncated": "Saved {filename} ({sizeKb} KB) to ...{tail}",
+  "settings.postTurn": "Post-turn:",
+  "settings.modeOff": "Off",
+  "settings.modeNudge": "Nudge",
+  "settings.modeAutoDraft": "Auto Draft",
+  "settings.minLogicFiles": "Min logic files:",
+  "settings.decisions": "Decisions:",
+  "settings.onDemand": "On Demand",
+  "settings.liveLoop": "Live Loop",
+  "settings.decisionTrackingTitle": "Choose whether decisions are logged only on Review in Chat (On Demand) or mid-session via workspace instructions (Live Loop)",
+  "settings.decisionsHint": "Known limitation: Quick Draft (Small Model) only reads git diff and cannot capture decisions \u2014 use Review in Chat or Live Loop.",
+  "settings.done": "Done",
+  "settings.language": "Language",
+  "settings.localeAuto": "Auto",
+  "settings.localeZh": "\u7B80\u4F53\u4E2D\u6587",
+  "settings.localeEn": "English",
+  "settings.button": "Settings",
+  "settings.title": "Configure post-turn review automation and Live Loop decision tracking",
+  "export.title": "Export review as Markdown or self-contained interactive HTML",
+  "export.button": "Export",
+  "export.saving": "Saving\u2026",
+  "export.copyMarkdown": "Copy Markdown",
+  "export.copyMarkdownDesc": "Paste into a PR / MR description or comment",
+  "export.saveMarkdown": "Save Markdown (.md)",
+  "export.saveMarkdownDesc": "Saves to Whiteboard exports/ & offers Copy Path",
+  "export.saveHtml": "Save Interactive HTML (.html)",
+  "export.saveHtmlDesc": "Saves standalone viewer to exports/ for PR / MR Artifacts",
+  "review.backToReviews": "\u2190 Reviews",
+  "review.switchProjectTitle": "Switch project workspace",
+  "review.staleTitle": "Recorded HEAD {recorded} \u2192 current {current}. Click to draft a refresh prompt.",
+  "review.staleRefreshCount": "Stale (+{count}) \u2022 Refresh",
+  "review.staleRefresh": "Stale \u2022 Refresh",
+  "review.viewModeTitle": "Switch between Swimlane and Graph views",
+  "review.viewSwimlane": "Swimlane",
+  "review.viewGraph": "Graph",
+  "review.densityTitle": "Switch diagram spacing density",
+  "review.densityCompact": "Compact",
+  "review.densityWide": "Wide",
+  "review.tabCanvas": "Canvas",
+  "review.tabWalkthrough": "Walkthrough",
+  "review.tabDiff": "Diff ({count})",
+  "review.tabDecisions": "Decisions ({count})",
+  "review.autonomousCount": "{count} agent-autonomous decision(s)",
+  "review.drawerToggleTitleHide": "Expand diagram to full width",
+  "review.drawerToggleTitleShow": "Show side drawer",
+  "review.hideDrawer": "Hide Drawer",
+  "review.showDrawer": "Show Drawer",
+  "list.openProjectHint": "Open a project workspace to browse Whiteboard reviews.",
+  "list.emptyTitle": "No reviews in this project yet",
+  "list.emptyHint": "Ask your agent to map branch changes onto a visual Whiteboard review.",
+  "list.explainChanges": "Explain changes in Whiteboard",
+  "list.explainPrefix": "Explain",
+  "list.diagrams_one": "{count} diagram",
+  "list.diagrams_many": "{count} diagrams",
+  "list.decisions_one": "{count} decision",
+  "list.decisions_many": "{count} decisions",
+  "list.explainPlaceholder": "Explain a data flow\u2026",
+  "list.explainButton": "Explain",
+  "explain.placeholder": 'What data flow should the agent draw? (e.g. "cost-centre handover flow")',
+  "explain.draftPrompt": "Draft Prompt",
+  "explain.cancel": "Cancel",
+  "explain.explainFlow": "Explain Flow",
+  "explain.quickDraftTitle": "Generate a draft review from git diff using OpenChamber's Small Model (known limitation: git diff only \u2014 does not capture chat decisions)",
+  "explain.drafting": "Drafting\u2026",
+  "explain.quickDraft": "Quick Draft",
+  "explain.reviewInChat": "Review in Chat",
+  "explain.muteTitle": "Mute nudge highlight for this commit",
+  "explain.mute": "Mute",
+  "canvas.noDiagrams": "This review has no diagrams yet.",
+  "canvas.noDiagramsTitle": "No Whiteboard diagrams yet",
+  "canvas.noDiagramsTitleFor": "No Whiteboard diagrams yet for {project}",
+  "canvas.emptyHint": "Ask your OpenCode agent to explain how a data flow works on any branch, or review branch changes with code-anchored diagrams.",
+  "canvas.openWorkspaceHint": "Open a project workspace in OpenChamber to inspect Whiteboard reviews.",
+  "canvas.explainPlaceholder": 'Explain data flow for\u2026 (e.g. "handover dialog")',
+  "canvas.explainDataFlow": "Explain Data Flow",
+  "canvas.quickDraftTitle": "Generate a draft review directly using OpenChamber's Small Model (known limitation: git diff only \u2014 does not capture chat decisions)",
+  "canvas.draftingReview": "Drafting Review\u2026",
+  "canvas.quickDraftSmallModel": "Quick Draft (Small Model)",
+  "canvas.reviewBranchDiffChat": "Review Branch Diff (Chat)",
+  "canvas.resizeTitle": "Drag to resize canvas and drawer",
+  "canvas.layoutFailed": "Failed to lay out diagram: {message}",
+  "canvas.prev": "Prev",
+  "canvas.next": "Next",
+  "canvas.start": "Start",
+  "canvas.reset": "Reset",
+  "canvas.walkthroughSteps": "Walkthrough ({count} steps)",
+  "canvas.stepProgress": "Step {index}/{total}",
+  "canvas.stepProgressLabel": "Step {index}/{total}: {label}",
+  "canvas.stepLabel": "Step {n}",
+  "canvas.askAgent": "Ask Agent",
+  "canvas.askAgentTitle": "Ask OpenCode agent about this node",
+  "canvas.sequenceNoParticipants": "This sequence diagram has no participants yet.",
+  "canvas.sequenceNoMessages": "No sequence messages recorded in this diagram yet.",
+  "nodeKind.service": "Service",
+  "nodeKind.component": "Component",
+  "nodeKind.database": "Database",
+  "nodeKind.actor": "Actor",
+  "nodeKind.function": "Function",
+  "nodeKind.entity": "Entity",
+  "changeStatus.added": "added",
+  "changeStatus.modified": "modified",
+  "changeStatus.deleted": "deleted",
+  "changeStatus.unchanged": "unchanged",
+  "severity.security": "SECURITY",
+  "severity.breaking": "BREAKING",
+  "severity.warning": "WARNING",
+  "severity.info": "NOTE",
+  "category.logic": "logic",
+  "category.test": "test",
+  "category.docs": "docs",
+  "category.config": "config",
+  "category.generated": "generated",
+  "importance.high": "high",
+  "importance.medium": "medium",
+  "importance.low": "low",
+  "autonomy.agent-autonomous": "agent-autonomous",
+  "autonomy.user-directed": "user-directed",
+  "diff.verifiedCount": "Verified {verified}/{total} logic",
+  "diff.foldedNonLogic": "{count} non-logic folded",
+  "diff.unexplainedCount": "{count} unexplained",
+  "diff.verifyLogic": "Verify Logic",
+  "diff.reset": "Reset",
+  "diff.lensesLabel": "LENSES",
+  "diff.lensAll": "All ({count})",
+  "diff.filterAll": "All",
+  "diff.filterLogic": "Logic Only",
+  "diff.filterUnexplained": "Unexplained",
+  "diff.filterTests": "Tests",
+  "diff.filterDocs": "Docs",
+  "diff.filterOther": "Other",
+  "diff.searchPlaceholder": "Filter file or symbol (/)",
+  "diff.loading": "Loading git diff...",
+  "diff.emptyNoChanges": "No file changes found for this branch comparison.",
+  "diff.emptyNoMatch": "No changed files match the selected filter.",
+  "diff.verifiedTitleOn": "Marked as verified (click to unmark)",
+  "diff.verifiedTitleOff": "Mark file as verified",
+  "diff.highlightTitle": "Highlight diagram nodes and edges referencing this file",
+  "diff.canvas": "Canvas",
+  "diff.unexplainedTitle": "Modified logic file has no anchor in diagrams, decisions, or pseudocode summaries",
+  "diff.unexplainedBadge": "unexplained",
+  "diff.overrides_one": "{count} summary",
+  "diff.overrides_many": "{count} summaries",
+  "diff.notReferenced": "Not referenced in any diagram node, edge, or decision.",
+  "diff.symbolTitle": "{kind} {symbol} (lines {start}-{end}, {source})",
+  "diff.pseudocodeSummary": "PSEUDOCODE SUMMARY",
+  "diff.resummarizeTitle": "Re-generate pseudocode summary using OpenChamber's Small Model",
+  "diff.summarizing": "Summarizing\u2026",
+  "diff.resummarize": "Re-summarize",
+  "diff.hideRawDiff": "Hide Raw Diff",
+  "diff.showRawDiff": "Show Raw Diff",
+  "diff.noPseudocode": "No pseudocode summary yet.",
+  "diff.summarizeTitle": "Summarize changed functions/hunks using OpenChamber's Small Model",
+  "diff.summarizeSmallModel": "Summarize (Small Model)",
+  "diff.binaryOrEmpty": "Binary or empty diff ({status})",
+  "decisions.all": "All",
+  "decisions.agentAutonomous": "Agent-Autonomous",
+  "decisions.userDirected": "User-Directed",
+  "decisions.emptyHint": 'No decisions logged for this review yet. Known limitation: Quick Draft (Small Model) only reads git diff and cannot capture decisions. Run "Review in Chat" in the coding session or enable Settings \u2192 Decisions: Live Loop so the agent records autonomous vs user-directed choices via whiteboard_add_decision.',
+  "decisions.emptyFilter": "No decisions match this filter.",
+  "decisions.alternatives": "Alternatives considered:",
+  "decisions.askAgent": "Ask Agent About This",
+  "flow.overview": "OVERVIEW",
+  "flow.steps": "FLOW STEPS ({count})",
+  "flow.anchoredComponents": "ANCHORED COMPONENTS ({count})",
+  "snippet.anchoredCode": "Anchored Code",
+  "snippet.viewInDiff": "View in Diff",
+  "snippet.close": "Close",
+  "snippet.loading": "Loading file snippet...",
+  "callouts.title": "Callouts & Risks ({n})",
+  "md.title": "# Whiteboard Review: {summary}",
+  "md.scope": "- **Scope:** {scope}{shaNote}",
+  "md.reviewId": "- **Review ID:** `{id}`",
+  "md.updated": "- **Updated:** {updatedAt}",
+  "md.parentReview": "- **Parent Stack Review:** `{parentId}`",
+  "md.calloutsHeading": "## Callouts & Risks",
+  "md.diagramsHeading": "## Diagrams",
+  "md.decisionsHeading": "## Decisions",
+  "md.changedFilesHeading": "## Changed Files",
+  "md.otherChangedFilesHeading": "### Other Changed Files",
+  "md.tableHeader": "| File | Category | Diff |",
+  "md.rationale": "Rationale: {text}",
+  "md.alternatives": "Alternatives considered: {text}",
+  "md.explainFlow": "Explain Flow",
+  "md.step": "step",
+  "wb.untitled": "Whiteboard Review",
+  "wb.explainFlow": "Explain Flow",
+  "wb.updated": "Updated {time} UTC",
+  "wb.toggleTheme": "Toggle Theme",
+  "wb.filesSummary": "{files} files ({logic} logic, +{add}/-{del})",
+  "wb.calloutsCount": "{count} callouts",
+  "wb.decisionsCount": "{count} decisions",
+  "wb.sessionReviewed": "Session reviewed {verified}/{total} logic",
+  "wb.unexplainedFilter": "Unexplained ({count})",
+  "wb.diagramTab": "{title} ({type})",
+  "wb.zoomOut": "Zoom -",
+  "wb.fit": "Fit ({percent}%)",
+  "wb.zoomIn": "Zoom +",
+  "wb.selectedAnchor": "Selected anchor: {anchor}",
+  "wb.clear": "Clear",
+  "wb.calloutsTitle": "Callouts & Risks ({count})",
+  "wb.severity.security": "SECURITY",
+  "wb.severity.breaking": "BREAKING",
+  "wb.severity.warning": "WARNING",
+  "wb.severity.info": "INFO",
+  "wb.decisionsTitle": "Decision Log ({count})",
+  "wb.decisionsAll": "All ({count})",
+  "wb.autonomyAgentTab": "Agent-Autonomous",
+  "wb.autonomyUserTab": "User-Directed",
+  "wb.autonomy.agent-autonomous": "agent-autonomous",
+  "wb.autonomy.user-directed": "user-directed",
+  "wb.alternatives": "Alternatives considered:",
+  "wb.changedFilesTitle": "Changed Files ({count})",
+  "wb.searchPlaceholder": "Filter file or symbol (/)",
+  "wb.lenses": "Lenses:",
+  "wb.all": "All",
+  "wb.filesAll": "All ({count})",
+  "wb.filterLogic": "Logic Only",
+  "wb.filterTests": "Tests",
+  "wb.filterDocs": "Docs",
+  "wb.noMatch": "No files match the current filter.",
+  "wb.markReviewed": "Mark reviewed in this session",
+  "wb.unexplainedBadge": "unexplained",
+  "wb.showSummary": "Show Summary",
+  "wb.showRawDiff": "Show Raw Diff",
+  "wb.importance.high": "HIGH",
+  "wb.importance.medium": "MEDIUM",
+  "wb.importance.low": "LOW",
+  "wb.nodeKind.service": "SERVICE",
+  "wb.nodeKind.component": "COMPONENT",
+  "wb.nodeKind.database": "DATABASE",
+  "wb.nodeKind.actor": "ACTOR",
+  "wb.nodeKind.function": "FUNCTION",
+  "wb.nodeKind.entity": "ENTITY",
+  "wb.changeStatus.added": "ADDED",
+  "wb.changeStatus.modified": "MODIFIED",
+  "wb.changeStatus.deleted": "DELETED",
+  "wb.changeStatus.unchanged": "UNCHANGED",
+  "serviceClient.noService": "Whiteboard local service is not approved yet. Enable it in Settings \u2192 Extensions.",
+  "serviceClient.disabled": "Whiteboard extension is disabled in Settings \u2192 Extensions.",
+  "serviceClient.invalidJson": "Invalid JSON from service ({status}).",
+  "serviceClient.httpStatus": "Service returned HTTP {status}",
+  "serviceError.BODY_TOO_LARGE": "Request body too large.",
+  "serviceError.DIR_REQUIRED": 'Missing required "dir" query parameter.',
+  "serviceError.PROJECT_DIR_NOT_FOUND": "Project directory not found: {projectDir}",
+  "serviceError.INVALID_INTEGER_PARAM": 'Invalid integer parameter "{value}".',
+  "serviceError.BODY_INVALID_JSON": "Request body must be valid JSON.",
+  "serviceError.BODY_NOT_OBJECT": "Request body must be a JSON object.",
+  "serviceError.OVERRIDES_NOT_ARRAY": '"overrides" must be an array.',
+  "serviceError.UNAUTHORIZED": "Unauthorized",
+  "serviceError.INVALID_SESSION_EVENT": "Invalid session event payload.",
+  "serviceError.INVALID_DECISION_TRACKING": 'decisionTracking must be "on-demand" or "live-loop".',
+  "serviceError.INVALID_BASE_REF": 'Invalid baseRef "{ref}".',
+  "serviceError.INVALID_HEAD_REF": 'Invalid headRef "{ref}".',
+  "serviceError.SUMMARY_REQUIRED": 'Review "summary" is required.',
+  "serviceError.INVALID_REVIEW_ID": 'Invalid reviewId "{reviewId}".',
+  "serviceError.REVIEW_NOT_FOUND": 'Review "{reviewId}" not found.',
+  "serviceError.NO_VALID_OVERRIDES": "No valid hunk overrides provided.",
+  "serviceError.INVALID_EXPORT_FORMAT": 'format must be "html" or "markdown".',
+  "serviceError.NOT_FOUND": "Not found",
+  "serviceError.INTERNAL_ERROR": "Internal server error",
+  "serviceError.INVALID_FILE_PATH": "Invalid relative file path.",
+  "serviceError.PATH_ESCAPES_PROJECT": "Path escapes project directory.",
+  "serviceError.SYMLINK_ESCAPES_PROJECT": "Symlink target escapes project directory.",
+  "serviceError.FILE_NOT_FOUND": "File not found: {path}",
+  "serviceError.NOT_REGULAR_FILE": "Target is not a regular file: {path}"
+};
+var ZH = {
+  "common.noProject": "\u65E0\u9879\u76EE",
+  "common.refresh": "\u5237\u65B0",
+  "common.close": "\u5173\u95ED",
+  "common.askAgent": "\u8BE2\u95EE\u667A\u80FD\u4F53",
+  "time.justNow": "\u521A\u521A",
+  "time.minutesAgo": "{n} \u5206\u949F\u524D",
+  "time.hoursAgo": "{n} \u5C0F\u65F6\u524D",
+  "time.daysAgo": "{n} \u5929\u524D",
+  "status.nudging": "{count} \u4E2A\u903B\u8F91\u6587\u4EF6\u5DF2\u53D8\u66F4\uFF08+{add}/-{del}\uFF0C\u5BF9\u6BD4 {base}\uFF09\u2014 \u8BE5\u63D0\u4EA4\u5C1A\u65E0\u8BC4\u5BA1",
+  "status.fresh": "\u5DF2\u8BC4\u5BA1 \u2022 {head} \u4E3A\u6700\u65B0",
+  "status.changedVsBase": "{logic} \u4E2A\u903B\u8F91\u6587\u4EF6 / {total} \u4E2A\u6587\u4EF6\u5DF2\u53D8\u66F4\uFF08\u5BF9\u6BD4 {base}\uFF09",
+  "status.ready": "\u53EF\u8D77\u8349\u8BC4\u5BA1\u6216\u8BF4\u660E\u6570\u636E\u6D41",
+  "toast.promptDrafted": "\u5DF2\u5728\u804A\u5929\u8F93\u5165\u6846\u4E2D\u8D77\u8349\u767D\u677F\u8BC4\u5BA1\u63D0\u793A\u8BCD\u3002",
+  "toast.smallModelFailed": "Small Model \u5931\u8D25\uFF1A{error}",
+  "toast.quickDraftSaved": "\u5DF2\u901A\u8FC7 Small Model \u4FDD\u5B58\u5FEB\u901F\u8349\u7A3F\u8BC4\u5BA1\u3002",
+  "toast.hunkSummarySaved": "\u5DF2\u4E3A {filePath} \u4FDD\u5B58 Small Model \u6458\u8981\u3002",
+  "toast.contextSent": "\u5DF2\u5C06\u4E0A\u4E0B\u6587\u53D1\u9001\u5230\u804A\u5929\u8F93\u5165\u6846 \u2014 \u8BF7\u68C0\u67E5\u540E\u6309\u53D1\u9001\u3002",
+  "toast.verifyNode": "\u6838\u5B9E {label}",
+  "toast.decisionTitle": "\u51B3\u7B56\uFF1A{title}",
+  "toast.promptInserted": "\u5DF2\u5C06\u5206\u652F\u8BC4\u5BA1\u63D0\u793A\u8BCD\u63D2\u5165\u804A\u5929\u8F93\u5165\u6846\u3002",
+  "toast.noChangedFiles": "\u5728 {base} \u4E0E {head} \u4E4B\u95F4\u672A\u627E\u5230\u53D8\u66F4\u6587\u4EF6\u3002",
+  "toast.quickDraftCreatedTruncated": "\u5DF2\u521B\u5EFA\u5FEB\u901F\u8349\u7A3F\uFF08{included}/{total} \u4E2A\u6587\u4EF6\u7B26\u5408 Small Model \u9884\u7B97\uFF09\u3002",
+  "toast.quickDraftCreated": "\u5DF2\u6839\u636E {base}...{head} \u521B\u5EFA\u5FEB\u901F\u8349\u7A3F\u3002",
+  "toast.liveLoopEnabled": "\u5DF2\u4E3A {project} \u542F\u7528\u5B9E\u65F6\u5FAA\u73AF\u51B3\u7B56\u8DDF\u8E2A\u3002",
+  "toast.liveLoopCleared": "\u5DF2\u6E05\u9664 {project} \u7684\u5B9E\u65F6\u5FAA\u73AF\u6307\u4EE4\uFF08\u6309\u9700\u6A21\u5F0F\uFF09\u3002",
+  "toast.instructionsRejected": '\u65E0\u6CD5\u5E94\u7528\u5DE5\u4F5C\u533A\u6307\u4EE4\uFF1A\u4E3B\u8FDB\u7A0B\u62D2\u7EDD\u4E86\u5DE5\u4F5C\u533A\u6307\u4EE4\u66F4\u65B0\u3002\u8BF7\u5728 \u8BBE\u7F6E \u2192 \u6269\u5C55 \u4E2D\u6279\u51C6 "instructions"\u3002',
+  "toast.instructionsWarning": '\u65E0\u6CD5\u5E94\u7528\u5DE5\u4F5C\u533A\u6307\u4EE4\uFF1A{warning}\u3002\u8BF7\u5728 \u8BBE\u7F6E \u2192 \u6269\u5C55 \u4E2D\u6279\u51C6 "instructions"\u3002',
+  "toast.summarizeAdded": "\u5DF2\u4E3A {filePath} \u6DFB\u52A0 {count} \u6761\u4F2A\u4EE3\u7801\u6458\u8981\u3002",
+  "toast.refreshPromptInserted": "\u5DF2\u5C06\u8BC4\u5BA1\u5237\u65B0\u63D0\u793A\u8BCD\u63D2\u5165\u804A\u5929\u8F93\u5165\u6846\u3002",
+  "toast.unexplainedFileTitle": "\u672A\u5F15\u7528\u6587\u4EF6\uFF1A{filePath}",
+  "toast.explainFlowPromptInserted": "\u5DF2\u5C06\u6570\u636E\u6D41\u8BB2\u89E3\u63D0\u793A\u8BCD\u63D2\u5165\u804A\u5929\u8F93\u5165\u6846 \u2014 \u6309\u53D1\u9001\u5373\u53EF\u67E5\u770B\u7ED8\u5236\u3002",
+  "toast.copiedMarkdown": "\u5DF2\u5C06 Markdown + Mermaid \u8BC4\u5BA1\u590D\u5236\u5230\u526A\u8D34\u677F\u3002",
+  "toast.copyMarkdownFailed": "\u65E0\u6CD5\u8BBF\u95EE\u526A\u8D34\u677F \u2014 \u8BF7\u6539\u7528 \u5BFC\u51FA \u2192 \u4FDD\u5B58 Markdown\uFF08.md\uFF09\u3002",
+  "toast.exportSaved": "\u5DF2\u4FDD\u5B58 {filename}\uFF08{sizeKb} KB\uFF09\u81F3 {outputPath}",
+  "toast.exportSavedTruncated": "\u5DF2\u4FDD\u5B58 {filename}\uFF08{sizeKb} KB\uFF09\u81F3 ...{tail}",
+  "settings.postTurn": "\u8F6E\u540E\uFF1A",
+  "settings.modeOff": "\u5173\u95ED",
+  "settings.modeNudge": "\u63D0\u793A",
+  "settings.modeAutoDraft": "\u81EA\u52A8\u8349\u7A3F",
+  "settings.minLogicFiles": "\u6700\u5C11\u903B\u8F91\u6587\u4EF6\u6570\uFF1A",
+  "settings.decisions": "\u51B3\u7B56\uFF1A",
+  "settings.onDemand": "\u6309\u9700",
+  "settings.liveLoop": "\u5B9E\u65F6\u5FAA\u73AF",
+  "settings.decisionTrackingTitle": "\u9009\u62E9\u4EC5\u5728\u201C\u5728\u804A\u5929\u4E2D\u8BC4\u5BA1\u201D\u65F6\u8BB0\u5F55\u51B3\u7B56\uFF08\u6309\u9700\uFF09\uFF0C\u8FD8\u662F\u5728\u4F1A\u8BDD\u4E2D\u901A\u8FC7\u5DE5\u4F5C\u533A\u6307\u4EE4\u8BB0\u5F55\uFF08\u5B9E\u65F6\u5FAA\u73AF\uFF09",
+  "settings.decisionsHint": "\u5DF2\u77E5\u9650\u5236\uFF1A\u5FEB\u901F\u8349\u7A3F\uFF08Small Model\uFF09\u53EA\u8BFB\u53D6 git diff\uFF0C\u65E0\u6CD5\u8BB0\u5F55\u51B3\u7B56 \u2014 \u8BF7\u4F7F\u7528\u201C\u5728\u804A\u5929\u4E2D\u8BC4\u5BA1\u201D\u6216\u5B9E\u65F6\u5FAA\u73AF\u3002",
+  "settings.done": "\u5B8C\u6210",
+  "settings.language": "\u8BED\u8A00",
+  "settings.localeAuto": "\u81EA\u52A8",
+  "settings.localeZh": "\u7B80\u4F53\u4E2D\u6587",
+  "settings.localeEn": "English",
+  "settings.button": "\u8BBE\u7F6E",
+  "settings.title": "\u914D\u7F6E\u8F6E\u540E\u8BC4\u5BA1\u81EA\u52A8\u5316\u548C\u5B9E\u65F6\u5FAA\u73AF\u51B3\u7B56\u8DDF\u8E2A",
+  "export.title": "\u5C06\u8BC4\u5BA1\u5BFC\u51FA\u4E3A Markdown \u6216\u81EA\u5305\u542B\u4EA4\u4E92\u5F0F HTML",
+  "export.button": "\u5BFC\u51FA",
+  "export.saving": "\u4FDD\u5B58\u4E2D\u2026",
+  "export.copyMarkdown": "\u590D\u5236 Markdown",
+  "export.copyMarkdownDesc": "\u7C98\u8D34\u5230 PR / MR \u63CF\u8FF0\u6216\u8BC4\u8BBA\u4E2D",
+  "export.saveMarkdown": "\u4FDD\u5B58 Markdown\uFF08.md\uFF09",
+  "export.saveMarkdownDesc": "\u4FDD\u5B58\u5230 Whiteboard exports/ \u5E76\u63D0\u4F9B\u590D\u5236\u8DEF\u5F84",
+  "export.saveHtml": "\u4FDD\u5B58\u4EA4\u4E92\u5F0F HTML\uFF08.html\uFF09",
+  "export.saveHtmlDesc": "\u5C06\u72EC\u7ACB\u67E5\u770B\u5668\u4FDD\u5B58\u5230 exports/\uFF0C\u7528\u4E8E PR / MR \u9644\u4EF6",
+  "review.backToReviews": "\u2190 \u8BC4\u5BA1\u5217\u8868",
+  "review.switchProjectTitle": "\u5207\u6362\u9879\u76EE\u5DE5\u4F5C\u533A",
+  "review.staleTitle": "\u8BB0\u5F55\u7684 HEAD {recorded} \u2192 \u5F53\u524D {current}\u3002\u70B9\u51FB\u8D77\u8349\u5237\u65B0\u63D0\u793A\u8BCD\u3002",
+  "review.staleRefreshCount": "\u5DF2\u8FC7\u671F\uFF08+{count}\uFF09\u2022 \u5237\u65B0",
+  "review.staleRefresh": "\u5DF2\u8FC7\u671F \u2022 \u5237\u65B0",
+  "review.viewModeTitle": "\u5728\u6CF3\u9053\u89C6\u56FE\u4E0E\u56FE\u89C6\u56FE\u4E4B\u95F4\u5207\u6362",
+  "review.viewSwimlane": "\u6CF3\u9053",
+  "review.viewGraph": "\u56FE",
+  "review.densityTitle": "\u5207\u6362\u56FE\u793A\u95F4\u8DDD\u5BC6\u5EA6",
+  "review.densityCompact": "\u7D27\u51D1",
+  "review.densityWide": "\u5BBD\u677E",
+  "review.tabCanvas": "\u753B\u5E03",
+  "review.tabWalkthrough": "\u8BB2\u89E3",
+  "review.tabDiff": "\u5DEE\u5F02\uFF08{count}\uFF09",
+  "review.tabDecisions": "\u51B3\u7B56\uFF08{count}\uFF09",
+  "review.autonomousCount": "{count} \u4E2A\u667A\u80FD\u4F53\u81EA\u4E3B\u51B3\u7B56",
+  "review.drawerToggleTitleHide": "\u5C06\u56FE\u793A\u5C55\u5F00\u5230\u5168\u5BBD",
+  "review.drawerToggleTitleShow": "\u663E\u793A\u4FA7\u8FB9\u62BD\u5C49",
+  "review.hideDrawer": "\u9690\u85CF\u62BD\u5C49",
+  "review.showDrawer": "\u663E\u793A\u62BD\u5C49",
+  "list.openProjectHint": "\u6253\u5F00\u9879\u76EE\u5DE5\u4F5C\u533A\u4EE5\u6D4F\u89C8 Whiteboard \u8BC4\u5BA1\u3002",
+  "list.emptyTitle": "\u6B64\u9879\u76EE\u5C1A\u65E0\u8BC4\u5BA1",
+  "list.emptyHint": "\u8BA9\u4F60\u7684\u667A\u80FD\u4F53\u628A\u5206\u652F\u53D8\u66F4\u6620\u5C04\u4E3A\u53EF\u89C6\u5316 Whiteboard \u8BC4\u5BA1\u3002",
+  "list.explainChanges": "\u5728 Whiteboard \u4E2D\u8BF4\u660E\u53D8\u66F4",
+  "list.explainPrefix": "\u8BF4\u660E",
+  "list.diagrams_one": "{count} \u4E2A\u56FE\u793A",
+  "list.diagrams_many": "{count} \u4E2A\u56FE\u793A",
+  "list.decisions_one": "{count} \u6761\u51B3\u7B56",
+  "list.decisions_many": "{count} \u6761\u51B3\u7B56",
+  "list.explainPlaceholder": "\u8BF4\u660E\u6570\u636E\u6D41\u2026",
+  "list.explainButton": "\u8BF4\u660E",
+  "explain.placeholder": "\u8BA9\u667A\u80FD\u4F53\u7ED8\u5236\u4EC0\u4E48\u6570\u636E\u6D41\uFF1F\uFF08\u4F8B\u5982\uFF1A\u201C\u6210\u672C\u4E2D\u5FC3\u4EA4\u63A5\u6D41\u7A0B\u201D\uFF09",
+  "explain.draftPrompt": "\u8D77\u8349\u63D0\u793A\u8BCD",
+  "explain.cancel": "\u53D6\u6D88",
+  "explain.explainFlow": "\u8BF4\u660E\u6D41\u7A0B",
+  "explain.quickDraftTitle": "\u4F7F\u7528 OpenChamber \u7684 Small Model \u6839\u636E git diff \u751F\u6210\u8349\u7A3F\u8BC4\u5BA1\uFF08\u5DF2\u77E5\u9650\u5236\uFF1A\u53EA\u8BFB\u53D6 git diff \u2014 \u4E0D\u8BB0\u5F55\u804A\u5929\u51B3\u7B56\uFF09",
+  "explain.drafting": "\u8D77\u8349\u4E2D\u2026",
+  "explain.quickDraft": "\u5FEB\u901F\u8349\u7A3F",
+  "explain.reviewInChat": "\u5728\u804A\u5929\u4E2D\u8BC4\u5BA1",
+  "explain.muteTitle": "\u5FFD\u7565\u8BE5\u63D0\u4EA4\u7684\u63D0\u793A\u9AD8\u4EAE",
+  "explain.mute": "\u5FFD\u7565",
+  "canvas.noDiagrams": "\u6B64\u8BC4\u5BA1\u5C1A\u65E0\u56FE\u793A\u3002",
+  "canvas.noDiagramsTitle": "\u5C1A\u65E0 Whiteboard \u56FE\u793A",
+  "canvas.noDiagramsTitleFor": "{project} \u5C1A\u65E0 Whiteboard \u56FE\u793A",
+  "canvas.emptyHint": "\u8BA9\u4F60\u7684 OpenCode \u667A\u80FD\u4F53\u8BF4\u660E\u4EFB\u610F\u5206\u652F\u7684\u6570\u636E\u6D41\u5DE5\u4F5C\u539F\u7406\uFF0C\u6216\u7528\u4EE3\u7801\u951A\u5B9A\u56FE\u793A\u8BC4\u5BA1\u5206\u652F\u53D8\u66F4\u3002",
+  "canvas.openWorkspaceHint": "\u5728 OpenChamber \u4E2D\u6253\u5F00\u9879\u76EE\u5DE5\u4F5C\u533A\u4EE5\u67E5\u770B Whiteboard \u8BC4\u5BA1\u3002",
+  "canvas.explainPlaceholder": "\u8BF4\u660E\u6570\u636E\u6D41\u2026\uFF08\u4F8B\u5982\uFF1A\u201C\u4EA4\u63A5\u5BF9\u8BDD\u6846\u201D\uFF09",
+  "canvas.explainDataFlow": "\u8BF4\u660E\u6570\u636E\u6D41",
+  "canvas.quickDraftTitle": "\u76F4\u63A5\u4F7F\u7528 OpenChamber \u7684 Small Model \u751F\u6210\u8349\u7A3F\u8BC4\u5BA1\uFF08\u5DF2\u77E5\u9650\u5236\uFF1A\u53EA\u8BFB\u53D6 git diff \u2014 \u4E0D\u8BB0\u5F55\u804A\u5929\u51B3\u7B56\uFF09",
+  "canvas.draftingReview": "\u6B63\u5728\u8D77\u8349\u8BC4\u5BA1\u2026",
+  "canvas.quickDraftSmallModel": "\u5FEB\u901F\u8349\u7A3F\uFF08Small Model\uFF09",
+  "canvas.reviewBranchDiffChat": "\u8BC4\u5BA1\u5206\u652F\u5DEE\u5F02\uFF08\u804A\u5929\uFF09",
+  "canvas.resizeTitle": "\u62D6\u52A8\u4EE5\u8C03\u6574\u753B\u5E03\u548C\u62BD\u5C49\u5927\u5C0F",
+  "canvas.layoutFailed": "\u56FE\u793A\u5E03\u5C40\u5931\u8D25\uFF1A{message}",
+  "canvas.prev": "\u4E0A\u4E00\u6B65",
+  "canvas.next": "\u4E0B\u4E00\u6B65",
+  "canvas.start": "\u5F00\u59CB",
+  "canvas.reset": "\u91CD\u7F6E",
+  "canvas.walkthroughSteps": "\u8BB2\u89E3\uFF08{count} \u6B65\uFF09",
+  "canvas.stepProgress": "\u6B65\u9AA4 {index}/{total}",
+  "canvas.stepProgressLabel": "\u6B65\u9AA4 {index}/{total}\uFF1A{label}",
+  "canvas.stepLabel": "\u6B65\u9AA4 {n}",
+  "canvas.askAgent": "\u8BE2\u95EE\u667A\u80FD\u4F53",
+  "canvas.askAgentTitle": "\u5411 OpenCode \u667A\u80FD\u4F53\u8BE2\u95EE\u6B64\u8282\u70B9",
+  "canvas.sequenceNoParticipants": "\u6B64\u5E8F\u5217\u56FE\u5C1A\u65E0\u53C2\u4E0E\u8005\u3002",
+  "canvas.sequenceNoMessages": "\u6B64\u56FE\u793A\u5C1A\u672A\u8BB0\u5F55\u5E8F\u5217\u6D88\u606F\u3002",
+  "nodeKind.service": "\u670D\u52A1",
+  "nodeKind.component": "\u7EC4\u4EF6",
+  "nodeKind.database": "\u6570\u636E\u5E93",
+  "nodeKind.actor": "\u53C2\u4E0E\u8005",
+  "nodeKind.function": "\u51FD\u6570",
+  "nodeKind.entity": "\u5B9E\u4F53",
+  "changeStatus.added": "\u65B0\u589E",
+  "changeStatus.modified": "\u5DF2\u4FEE\u6539",
+  "changeStatus.deleted": "\u5DF2\u5220\u9664",
+  "changeStatus.unchanged": "\u672A\u53D8\u66F4",
+  "severity.security": "\u5B89\u5168",
+  "severity.breaking": "\u7834\u574F\u6027\u53D8\u66F4",
+  "severity.warning": "\u8B66\u544A",
+  "severity.info": "\u63D0\u793A",
+  "category.logic": "\u903B\u8F91",
+  "category.test": "\u6D4B\u8BD5",
+  "category.docs": "\u6587\u6863",
+  "category.config": "\u914D\u7F6E",
+  "category.generated": "\u751F\u6210",
+  "importance.high": "\u9AD8",
+  "importance.medium": "\u4E2D",
+  "importance.low": "\u4F4E",
+  "autonomy.agent-autonomous": "\u667A\u80FD\u4F53\u81EA\u4E3B",
+  "autonomy.user-directed": "\u7528\u6237\u4E3B\u5BFC",
+  "diff.verifiedCount": "\u5DF2\u6838\u5BF9 {verified}/{total} \u4E2A\u903B\u8F91\u6587\u4EF6",
+  "diff.foldedNonLogic": "\u5DF2\u6298\u53E0 {count} \u4E2A\u975E\u903B\u8F91\u6587\u4EF6",
+  "diff.unexplainedCount": "{count} \u4E2A\u672A\u5F15\u7528",
+  "diff.verifyLogic": "\u6838\u5BF9\u903B\u8F91\u6587\u4EF6",
+  "diff.reset": "\u91CD\u7F6E",
+  "diff.lensesLabel": "\u89C6\u89D2",
+  "diff.lensAll": "\u5168\u90E8\uFF08{count}\uFF09",
+  "diff.filterAll": "\u5168\u90E8",
+  "diff.filterLogic": "\u4EC5\u903B\u8F91",
+  "diff.filterUnexplained": "\u672A\u5F15\u7528",
+  "diff.filterTests": "\u6D4B\u8BD5",
+  "diff.filterDocs": "\u6587\u6863",
+  "diff.filterOther": "\u5176\u4ED6",
+  "diff.searchPlaceholder": "\u7B5B\u9009\u6587\u4EF6\u6216\u7B26\u53F7\uFF08/\uFF09",
+  "diff.loading": "\u6B63\u5728\u52A0\u8F7D git diff...",
+  "diff.emptyNoChanges": "\u6B64\u5206\u652F\u5BF9\u6BD4\u672A\u627E\u5230\u6587\u4EF6\u53D8\u66F4\u3002",
+  "diff.emptyNoMatch": "\u6CA1\u6709\u7B26\u5408\u6240\u9009\u7B5B\u9009\u6761\u4EF6\u7684\u53D8\u66F4\u6587\u4EF6\u3002",
+  "diff.verifiedTitleOn": "\u5DF2\u6807\u8BB0\u4E3A\u5DF2\u6838\u5BF9\uFF08\u70B9\u51FB\u53D6\u6D88\uFF09",
+  "diff.verifiedTitleOff": "\u6807\u8BB0\u6587\u4EF6\u4E3A\u5DF2\u6838\u5BF9",
+  "diff.highlightTitle": "\u9AD8\u4EAE\u5F15\u7528\u6B64\u6587\u4EF6\u7684\u56FE\u793A\u8282\u70B9\u548C\u8FB9",
+  "diff.canvas": "\u753B\u5E03",
+  "diff.unexplainedTitle": "\u5DF2\u4FEE\u6539\u7684\u903B\u8F91\u6587\u4EF6\u5728\u56FE\u793A\u3001\u51B3\u7B56\u6216\u4F2A\u4EE3\u7801\u6458\u8981\u4E2D\u5747\u65E0\u951A\u70B9",
+  "diff.unexplainedBadge": "\u672A\u5F15\u7528",
+  "diff.overrides_one": "{count} \u6761\u6458\u8981",
+  "diff.overrides_many": "{count} \u6761\u6458\u8981",
+  "diff.notReferenced": "\u672A\u5728\u4EFB\u4F55\u56FE\u793A\u8282\u70B9\u3001\u8FB9\u6216\u51B3\u7B56\u4E2D\u88AB\u5F15\u7528\u3002",
+  "diff.symbolTitle": "{kind} {symbol}\uFF08\u7B2C {start}-{end} \u884C\uFF0C{source}\uFF09",
+  "diff.pseudocodeSummary": "\u4F2A\u4EE3\u7801\u6458\u8981",
+  "diff.resummarizeTitle": "\u4F7F\u7528 OpenChamber \u7684 Small Model \u91CD\u65B0\u751F\u6210\u4F2A\u4EE3\u7801\u6458\u8981",
+  "diff.summarizing": "\u6458\u8981\u751F\u6210\u4E2D\u2026",
+  "diff.resummarize": "\u91CD\u65B0\u751F\u6210\u6458\u8981",
+  "diff.hideRawDiff": "\u9690\u85CF\u539F\u59CB\u5DEE\u5F02",
+  "diff.showRawDiff": "\u663E\u793A\u539F\u59CB\u5DEE\u5F02",
+  "diff.noPseudocode": "\u5C1A\u65E0\u4F2A\u4EE3\u7801\u6458\u8981\u3002",
+  "diff.summarizeTitle": "\u4F7F\u7528 OpenChamber \u7684 Small Model \u6458\u8981\u5DF2\u53D8\u66F4\u7684\u51FD\u6570/\u5DEE\u5F02\u5757",
+  "diff.summarizeSmallModel": "\u751F\u6210\u6458\u8981\uFF08Small Model\uFF09",
+  "diff.binaryOrEmpty": "\u4E8C\u8FDB\u5236\u6216\u7A7A\u5DEE\u5F02\uFF08{status}\uFF09",
+  "decisions.all": "\u5168\u90E8",
+  "decisions.agentAutonomous": "\u667A\u80FD\u4F53\u81EA\u4E3B",
+  "decisions.userDirected": "\u7528\u6237\u4E3B\u5BFC",
+  "decisions.emptyHint": "\u6B64\u8BC4\u5BA1\u5C1A\u672A\u8BB0\u5F55\u51B3\u7B56\u3002\u5DF2\u77E5\u9650\u5236\uFF1A\u5FEB\u901F\u8349\u7A3F\uFF08Small Model\uFF09\u53EA\u8BFB\u53D6 git diff\uFF0C\u65E0\u6CD5\u8BB0\u5F55\u51B3\u7B56\u3002\u8BF7\u5728\u7F16\u7801\u4F1A\u8BDD\u4E2D\u8FD0\u884C\u201C\u5728\u804A\u5929\u4E2D\u8BC4\u5BA1\u201D\uFF0C\u6216\u542F\u7528 \u8BBE\u7F6E \u2192 \u51B3\u7B56\uFF1A\u5B9E\u65F6\u5FAA\u73AF\uFF0C\u4EE5\u4FBF\u667A\u80FD\u4F53\u901A\u8FC7 whiteboard_add_decision \u8BB0\u5F55\u81EA\u4E3B\u4E0E\u7528\u6237\u4E3B\u5BFC\u7684\u51B3\u7B56\u3002",
+  "decisions.emptyFilter": "\u6CA1\u6709\u7B26\u5408\u6B64\u7B5B\u9009\u6761\u4EF6\u7684\u51B3\u7B56\u3002",
+  "decisions.alternatives": "\u8003\u8651\u8FC7\u7684\u5907\u9009\u65B9\u6848\uFF1A",
+  "decisions.askAgent": "\u5C31\u6B64\u8BE2\u95EE\u667A\u80FD\u4F53",
+  "flow.overview": "\u6982\u89C8",
+  "flow.steps": "\u6D41\u7A0B\u6B65\u9AA4\uFF08{count}\uFF09",
+  "flow.anchoredComponents": "\u951A\u5B9A\u7EC4\u4EF6\uFF08{count}\uFF09",
+  "snippet.anchoredCode": "\u951A\u5B9A\u4EE3\u7801",
+  "snippet.viewInDiff": "\u5728\u5DEE\u5F02\u4E2D\u67E5\u770B",
+  "snippet.close": "\u5173\u95ED",
+  "snippet.loading": "\u6B63\u5728\u52A0\u8F7D\u6587\u4EF6\u7247\u6BB5...",
+  "callouts.title": "\u98CE\u9669\u63D0\u793A\uFF08{n}\uFF09",
+  "md.title": "# Whiteboard \u8BC4\u5BA1\uFF1A{summary}",
+  "md.scope": "- **\u8303\u56F4\uFF1A** {scope}{shaNote}",
+  "md.reviewId": "- **\u8BC4\u5BA1 ID\uFF1A** `{id}`",
+  "md.updated": "- **\u66F4\u65B0\u65F6\u95F4\uFF1A** {updatedAt}",
+  "md.parentReview": "- **\u7236\u7EA7\u8BC4\u5BA1\uFF1A** `{parentId}`",
+  "md.calloutsHeading": "## \u98CE\u9669\u63D0\u793A",
+  "md.diagramsHeading": "## \u56FE\u793A",
+  "md.decisionsHeading": "## \u51B3\u7B56\u8BB0\u5F55",
+  "md.changedFilesHeading": "## \u53D8\u66F4\u6587\u4EF6",
+  "md.otherChangedFilesHeading": "### \u5176\u4ED6\u53D8\u66F4\u6587\u4EF6",
+  "md.tableHeader": "| \u6587\u4EF6 | \u7C7B\u522B | \u5DEE\u5F02 |",
+  "md.rationale": "\u7406\u7531\uFF1A{text}",
+  "md.alternatives": "\u5907\u9009\u65B9\u6848\uFF1A{text}",
+  "md.explainFlow": "\u6D41\u7A0B\u8BF4\u660E",
+  "md.step": "\u6B65\u9AA4",
+  "wb.untitled": "\u767D\u677F\u8BC4\u5BA1",
+  "wb.explainFlow": "\u6D41\u7A0B\u8BF4\u660E",
+  "wb.updated": "\u66F4\u65B0\u4E8E {time} UTC",
+  "wb.toggleTheme": "\u5207\u6362\u4E3B\u9898",
+  "wb.filesSummary": "{files} \u4E2A\u6587\u4EF6\uFF08{logic} \u4E2A\u903B\u8F91\u6587\u4EF6\uFF0C+{add}/-{del}\uFF09",
+  "wb.calloutsCount": "{count} \u6761\u98CE\u9669\u63D0\u793A",
+  "wb.decisionsCount": "{count} \u6761\u51B3\u7B56",
+  "wb.sessionReviewed": "\u5DF2\u6838\u5BF9 {verified}/{total} \u4E2A\u903B\u8F91\u6587\u4EF6",
+  "wb.unexplainedFilter": "\u672A\u5F15\u7528\uFF08{count}\uFF09",
+  "wb.diagramTab": "{title}\uFF08{type}\uFF09",
+  "wb.zoomOut": "\u7F29\u5C0F",
+  "wb.fit": "\u9002\u5E94\u7A97\u53E3\uFF08{percent}%\uFF09",
+  "wb.zoomIn": "\u653E\u5927",
+  "wb.selectedAnchor": "\u5DF2\u9009\u951A\u70B9\uFF1A{anchor}",
+  "wb.clear": "\u6E05\u9664",
+  "wb.calloutsTitle": "\u98CE\u9669\u63D0\u793A\uFF08{count}\uFF09",
+  "wb.severity.security": "\u5B89\u5168",
+  "wb.severity.breaking": "\u7834\u574F\u6027\u53D8\u66F4",
+  "wb.severity.warning": "\u8B66\u544A",
+  "wb.severity.info": "\u63D0\u793A",
+  "wb.decisionsTitle": "\u51B3\u7B56\u8BB0\u5F55\uFF08{count}\uFF09",
+  "wb.decisionsAll": "\u5168\u90E8\uFF08{count}\uFF09",
+  "wb.autonomyAgentTab": "\u667A\u80FD\u4F53\u81EA\u4E3B",
+  "wb.autonomyUserTab": "\u7528\u6237\u4E3B\u5BFC",
+  "wb.autonomy.agent-autonomous": "\u667A\u80FD\u4F53\u81EA\u4E3B",
+  "wb.autonomy.user-directed": "\u7528\u6237\u4E3B\u5BFC",
+  "wb.alternatives": "\u8003\u8651\u8FC7\u7684\u5907\u9009\u65B9\u6848\uFF1A",
+  "wb.changedFilesTitle": "\u53D8\u66F4\u6587\u4EF6\uFF08{count}\uFF09",
+  "wb.searchPlaceholder": "\u7B5B\u9009\u6587\u4EF6\u6216\u7B26\u53F7\uFF08/\uFF09",
+  "wb.lenses": "\u89C6\u89D2\uFF1A",
+  "wb.all": "\u5168\u90E8",
+  "wb.filesAll": "\u5168\u90E8\uFF08{count}\uFF09",
+  "wb.filterLogic": "\u4EC5\u903B\u8F91",
+  "wb.filterTests": "\u6D4B\u8BD5",
+  "wb.filterDocs": "\u6587\u6863",
+  "wb.noMatch": "\u6CA1\u6709\u7B26\u5408\u5F53\u524D\u7B5B\u9009\u6761\u4EF6\u7684\u6587\u4EF6\u3002",
+  "wb.markReviewed": "\u6807\u8BB0\u4E3A\u672C\u6B21\u4F1A\u8BDD\u5DF2\u6838\u5BF9",
+  "wb.unexplainedBadge": "\u672A\u5F15\u7528",
+  "wb.showSummary": "\u663E\u793A\u6458\u8981",
+  "wb.showRawDiff": "\u663E\u793A\u539F\u59CB\u5DEE\u5F02",
+  "wb.importance.high": "\u9AD8",
+  "wb.importance.medium": "\u4E2D",
+  "wb.importance.low": "\u4F4E",
+  "wb.nodeKind.service": "\u670D\u52A1",
+  "wb.nodeKind.component": "\u7EC4\u4EF6",
+  "wb.nodeKind.database": "\u6570\u636E\u5E93",
+  "wb.nodeKind.actor": "\u53C2\u4E0E\u8005",
+  "wb.nodeKind.function": "\u51FD\u6570",
+  "wb.nodeKind.entity": "\u5B9E\u4F53",
+  "wb.changeStatus.added": "\u65B0\u589E",
+  "wb.changeStatus.modified": "\u5DF2\u4FEE\u6539",
+  "wb.changeStatus.deleted": "\u5DF2\u5220\u9664",
+  "wb.changeStatus.unchanged": "\u672A\u53D8\u66F4",
+  "serviceClient.noService": "Whiteboard \u672C\u5730\u670D\u52A1\u5C1A\u672A\u83B7\u6279\u51C6\u3002\u8BF7\u5728 \u8BBE\u7F6E \u2192 \u6269\u5C55 \u4E2D\u542F\u7528\u3002",
+  "serviceClient.disabled": "Whiteboard \u6269\u5C55\u5DF2\u5728 \u8BBE\u7F6E \u2192 \u6269\u5C55 \u4E2D\u7981\u7528\u3002",
+  "serviceClient.invalidJson": "\u6765\u81EA\u670D\u52A1\u7684\u65E0\u6548 JSON\uFF08{status}\uFF09\u3002",
+  "serviceClient.httpStatus": "\u670D\u52A1\u8FD4\u56DE\u4E86 HTTP {status}",
+  "serviceError.BODY_TOO_LARGE": "\u8BF7\u6C42\u4F53\u8FC7\u5927\u3002",
+  "serviceError.DIR_REQUIRED": '\u7F3A\u5C11\u5FC5\u9700\u7684 "dir" \u67E5\u8BE2\u53C2\u6570\u3002',
+  "serviceError.PROJECT_DIR_NOT_FOUND": "\u672A\u627E\u5230\u9879\u76EE\u76EE\u5F55\uFF1A{projectDir}",
+  "serviceError.INVALID_INTEGER_PARAM": '\u6574\u6570\u53C2\u6570 "{value}" \u65E0\u6548\u3002',
+  "serviceError.BODY_INVALID_JSON": "\u8BF7\u6C42\u4F53\u5FC5\u987B\u662F\u6709\u6548\u7684 JSON\u3002",
+  "serviceError.BODY_NOT_OBJECT": "\u8BF7\u6C42\u4F53\u5FC5\u987B\u662F JSON \u5BF9\u8C61\u3002",
+  "serviceError.OVERRIDES_NOT_ARRAY": '"overrides" \u5FC5\u987B\u662F\u6570\u7EC4\u3002',
+  "serviceError.UNAUTHORIZED": "\u672A\u6388\u6743",
+  "serviceError.INVALID_SESSION_EVENT": "\u4F1A\u8BDD\u4E8B\u4EF6\u8D1F\u8F7D\u65E0\u6548\u3002",
+  "serviceError.INVALID_DECISION_TRACKING": 'decisionTracking \u5FC5\u987B\u662F "on-demand" \u6216 "live-loop"\u3002',
+  "serviceError.INVALID_BASE_REF": 'baseRef "{ref}" \u65E0\u6548\u3002',
+  "serviceError.INVALID_HEAD_REF": 'headRef "{ref}" \u65E0\u6548\u3002',
+  "serviceError.SUMMARY_REQUIRED": '\u5FC5\u987B\u63D0\u4F9B Review "summary"\u3002',
+  "serviceError.INVALID_REVIEW_ID": 'reviewId "{reviewId}" \u65E0\u6548\u3002',
+  "serviceError.REVIEW_NOT_FOUND": '\u672A\u627E\u5230\u8BC4\u5BA1 "{reviewId}"\u3002',
+  "serviceError.NO_VALID_OVERRIDES": "\u672A\u63D0\u4F9B\u6709\u6548\u7684 hunk \u8986\u76D6\u9879\u3002",
+  "serviceError.INVALID_EXPORT_FORMAT": 'format \u5FC5\u987B\u662F "html" \u6216 "markdown"\u3002',
+  "serviceError.NOT_FOUND": "\u672A\u627E\u5230\u63A5\u53E3",
+  "serviceError.INTERNAL_ERROR": "\u670D\u52A1\u5185\u90E8\u9519\u8BEF",
+  "serviceError.INVALID_FILE_PATH": "\u76F8\u5BF9\u6587\u4EF6\u8DEF\u5F84\u65E0\u6548\u3002",
+  "serviceError.PATH_ESCAPES_PROJECT": "\u8DEF\u5F84\u8D8A\u51FA\u9879\u76EE\u76EE\u5F55\u3002",
+  "serviceError.SYMLINK_ESCAPES_PROJECT": "\u7B26\u53F7\u94FE\u63A5\u76EE\u6807\u8D8A\u51FA\u9879\u76EE\u76EE\u5F55\u3002",
+  "serviceError.FILE_NOT_FOUND": "\u672A\u627E\u5230\u6587\u4EF6\uFF1A{path}",
+  "serviceError.NOT_REGULAR_FILE": "\u76EE\u6807\u4E0D\u662F\u666E\u901A\u6587\u4EF6\uFF1A{path}"
+};
+function translate(locale, key, vars) {
+  const table = locale === "zh" ? ZH : EN;
+  const template = table[key] ?? EN[key] ?? key;
+  if (!vars) return template;
+  return template.replace(
+    /\{(\w+)\}/g,
+    (match, name) => Object.prototype.hasOwnProperty.call(vars, name) ? String(vars[name]) : match
+  );
+}
+function viewerMessages(locale) {
+  const table = locale === "zh" ? ZH : EN;
+  const out = {};
+  for (const [key, value] of Object.entries(table)) {
+    if (key.startsWith("wb.")) out[key] = value;
+  }
+  return out;
+}
+
 // src/shared/exporter.ts
 function sanitizeMermaidId(raw, index, idMap) {
   const existing = idMap.get(raw);
@@ -449,7 +1094,7 @@ function formatAnchor(anchor) {
   const range = anchor.endLine && anchor.endLine > anchor.startLine ? `${anchor.startLine}-${anchor.endLine}` : `${anchor.startLine}`;
   return `\`${anchor.filePath}:${range}\``;
 }
-function renderDiagramToMermaid(diagram) {
+function renderDiagramToMermaid(diagram, locale) {
   const idMap = /* @__PURE__ */ new Map();
   diagram.nodes.forEach((node, idx) => {
     sanitizeMermaidId(node.id, idx, idMap);
@@ -466,7 +1111,7 @@ function renderDiagramToMermaid(diagram) {
       const dst = idMap.get(edge.target);
       if (!src || !dst) continue;
       const prefix = edge.order !== void 0 ? `${edge.order}. ` : "";
-      const msg = escapeMermaidText(`${prefix}${edge.label ?? "step"}`).replace(/:/g, " -");
+      const msg = escapeMermaidText(`${prefix}${edge.label ?? translate(locale, "md.step")}`).replace(/:/g, " -");
       lines2.push(`  ${src}->>${dst}: ${msg}`);
     }
     lines2.push("```");
@@ -494,48 +1139,52 @@ function renderDiagramToMermaid(diagram) {
   lines.push("```");
   return lines.join("\n");
 }
-function exportReviewToMarkdown(review, files) {
+function exportReviewToMarkdown(review, files, locale = "en") {
   const isExplain = review.mode === "explain" || !review.baseRef?.trim();
-  const scope = isExplain ? "Explain Flow" : `\`${review.baseRef}...${review.headRef}\``;
+  const scope = isExplain ? translate(locale, "md.explainFlow") : `\`${review.baseRef}...${review.headRef}\``;
   const shaNote = review.headSha ? ` (\`${review.headSha.slice(0, 7)}\`)` : "";
   const out = [
-    `# Whiteboard Review: ${review.summary}`,
+    translate(locale, "md.title", { summary: review.summary }),
     "",
-    `- **Scope:** ${scope}${shaNote}`,
-    `- **Review ID:** \`${review.id}\``,
-    `- **Updated:** ${review.updatedAt}`
+    translate(locale, "md.scope", { scope, shaNote }),
+    translate(locale, "md.reviewId", { id: review.id }),
+    translate(locale, "md.updated", { updatedAt: review.updatedAt })
   ];
   if (review.parentReviewId) {
-    out.push(`- **Parent Stack Review:** \`${review.parentReviewId}\``);
+    out.push(translate(locale, "md.parentReview", { parentId: review.parentReviewId }));
   }
   const callouts = review.callouts ?? [];
   if (callouts.length > 0) {
-    out.push("", "## Callouts & Risks", "");
+    out.push("", translate(locale, "md.calloutsHeading"), "");
     for (const c of callouts) {
       const anchorStr = c.anchor ? ` (${formatAnchor(c.anchor)})` : "";
       out.push(`- **[${c.severity.toUpperCase()}] ${c.title}**${anchorStr}: ${c.body}`);
     }
   }
   if (review.diagrams.length > 0) {
-    out.push("", "## Diagrams");
+    out.push("", translate(locale, "md.diagramsHeading"));
     for (const diag of review.diagrams) {
-      out.push("", `### ${diag.title} (\`${diag.type}\`)`, "", renderDiagramToMermaid(diag));
+      out.push("", `### ${diag.title} (\`${diag.type}\`)`, "", renderDiagramToMermaid(diag, locale));
     }
   }
   if (review.decisions.length > 0) {
-    out.push("", "## Decisions", "");
+    out.push("", translate(locale, "md.decisionsHeading"), "");
     for (const dec of review.decisions) {
       const badge = dec.autonomy === "agent-autonomous" ? "agent-autonomous" : "user-directed";
       const anchorList = dec.anchors.length > 0 ? ` \u2014 ${dec.anchors.map((a) => formatAnchor(a)).join(", ")}` : "";
       out.push(`- **${dec.title}** (\`${badge}\`)${anchorList}`);
-      out.push(`  - Rationale: ${dec.rationale}`);
+      out.push(`  - ${translate(locale, "md.rationale", { text: dec.rationale })}`);
       if (dec.alternativesConsidered && dec.alternativesConsidered.length > 0) {
-        out.push(`  - Alternatives considered: ${dec.alternativesConsidered.join("; ")}`);
+        out.push(
+          `  - ${translate(locale, "md.alternatives", {
+            text: dec.alternativesConsidered.join("; ")
+          })}`
+        );
       }
     }
   }
   if (files && files.length > 0) {
-    out.push("", "## Changed Files", "");
+    out.push("", translate(locale, "md.changedFilesHeading"), "");
     const lenses = review.lenses ?? [];
     if (lenses.length > 0) {
       const assigned = /* @__PURE__ */ new Set();
@@ -546,7 +1195,7 @@ function exportReviewToMarkdown(review, files) {
         if (matched.length === 0) continue;
         out.push(`### ${lens.title}`, "");
         if (lens.description) out.push(lens.description, "");
-        out.push("| File | Category | Diff |", "| :--- | :--- | :--- |");
+        out.push(translate(locale, "md.tableHeader"), "| :--- | :--- | :--- |");
         for (const f of matched) {
           assigned.add(f.filePath);
           out.push(`| \`${f.filePath}\` | ${f.category} | +${f.additions} / -${f.deletions} |`);
@@ -555,13 +1204,18 @@ function exportReviewToMarkdown(review, files) {
       }
       const ungrouped = files.filter((f) => !assigned.has(f.filePath));
       if (ungrouped.length > 0) {
-        out.push("### Other Changed Files", "", "| File | Category | Diff |", "| :--- | :--- | :--- |");
+        out.push(
+          translate(locale, "md.otherChangedFilesHeading"),
+          "",
+          translate(locale, "md.tableHeader"),
+          "| :--- | :--- | :--- |"
+        );
         for (const f of ungrouped) {
           out.push(`| \`${f.filePath}\` | ${f.category} | +${f.additions} / -${f.deletions} |`);
         }
       }
     } else {
-      out.push("| File | Category | Diff |", "| :--- | :--- | :--- |");
+      out.push(translate(locale, "md.tableHeader"), "| :--- | :--- | :--- |");
       for (const f of files) {
         out.push(`| \`${f.filePath}\` | ${f.category} | +${f.additions} / -${f.deletions} |`);
       }
@@ -885,7 +1539,63 @@ function buildViewerScript() {
 (function () {
   var rawEl = document.getElementById('wb-data');
   if (!rawEl) return;
-  var DATA = JSON.parse(rawEl.textContent || '{}');
+  const DATA = JSON.parse(rawEl.textContent || '{}');
+  var I18N = DATA.i18n || {};
+  function T(k, vars) {
+    var msg = Object.prototype.hasOwnProperty.call(I18N, k) ? I18N[k] : k;
+    if (vars) {
+      msg = String(msg).replace(/\\{(\\w+)\\}/g, function (m, name) {
+        return Object.prototype.hasOwnProperty.call(vars, name) ? String(vars[name]) : m;
+      });
+    }
+    return String(msg);
+  }
+  function kindLabel(kind) {
+    var labels = {
+      service: T('wb.nodeKind.service'),
+      component: T('wb.nodeKind.component'),
+      database: T('wb.nodeKind.database'),
+      actor: T('wb.nodeKind.actor'),
+      'function': T('wb.nodeKind.function'),
+      entity: T('wb.nodeKind.entity')
+    };
+    return Object.prototype.hasOwnProperty.call(labels, kind) ? labels[kind] : String(kind || '').toUpperCase();
+  }
+  function changeStatusLabel(status) {
+    var labels = {
+      added: T('wb.changeStatus.added'),
+      modified: T('wb.changeStatus.modified'),
+      deleted: T('wb.changeStatus.deleted'),
+      unchanged: T('wb.changeStatus.unchanged')
+    };
+    return Object.prototype.hasOwnProperty.call(labels, status) ? labels[status] : String(status || '').toUpperCase();
+  }
+  function severityLabel(sev) {
+    var labels = {
+      security: T('wb.severity.security'),
+      breaking: T('wb.severity.breaking'),
+      warning: T('wb.severity.warning'),
+      info: T('wb.severity.info')
+    };
+    return Object.prototype.hasOwnProperty.call(labels, sev) ? labels[sev] : String(sev || 'info').toUpperCase();
+  }
+  function autonomyLabel(autonomy) {
+    var labels = {
+      'agent-autonomous': T('wb.autonomy.agent-autonomous'),
+      'user-directed': T('wb.autonomy.user-directed')
+    };
+    return Object.prototype.hasOwnProperty.call(labels, autonomy) ? labels[autonomy] : String(autonomy || '');
+  }
+  function importanceLabel(importance) {
+    var labels = {
+      high: T('wb.importance.high'),
+      medium: T('wb.importance.medium'),
+      low: T('wb.importance.low')
+    };
+    return Object.prototype.hasOwnProperty.call(labels, importance)
+      ? labels[importance]
+      : String(importance || 'medium').toUpperCase();
+  }
   var review = DATA.review || {};
   var files = Array.isArray(DATA.files) ? DATA.files : [];
   var layouts = DATA.layouts || {};
@@ -1066,7 +1776,7 @@ function buildViewerScript() {
       }));
       g.appendChild(svgEl('text', {
         x: x + 10, y: 33, fill: kindColor(n.kind), 'font-size': 10, 'font-weight': 700
-      }, String(n.kind || '').toUpperCase()));
+      }, kindLabel(n.kind)));
       g.appendChild(svgEl('text', {
         x: x + 10, y: 52, fill: '#f3f4f6', 'font-size': 12, 'font-weight': 600
       }, (n.label || '').slice(0, 24)));
@@ -1163,7 +1873,7 @@ function buildViewerScript() {
       }));
       g.appendChild(svgEl('text', {
         x: box.x + 12, y: box.y + 20, fill: kindColor(node.kind), 'font-size': 10, 'font-weight': 700
-      }, String(node.kind || '').toUpperCase() + (node.changeStatus ? ' \xB7 ' + node.changeStatus.toUpperCase() : '')));
+      }, kindLabel(node.kind) + (node.changeStatus ? ' \xB7 ' + changeStatusLabel(node.changeStatus) : '')));
       g.appendChild(svgEl('text', {
         x: box.x + 12, y: box.y + 39, fill: '#f3f4f6', 'font-size': 13, 'font-weight': 600
       }, (node.label || '').slice(0, 28)));
@@ -1192,16 +1902,16 @@ function buildViewerScript() {
     var header = el('header', 'wb-header');
     var hTop = el('div', 'wb-header-top');
     var hLeft = el('div');
-    hLeft.appendChild(el('h1', 'wb-title', review.summary || 'Whiteboard Review'));
+    hLeft.appendChild(el('h1', 'wb-title', review.summary || T('wb.untitled')));
     var meta = el('div', 'wb-meta');
     if (DATA.projectName) meta.appendChild(el('span', 'wb-pill', DATA.projectName));
-    meta.appendChild(el('span', 'wb-pill accent', DATA.isExplain ? 'Explain Flow' : (review.baseRef + '...' + review.headRef)));
+    meta.appendChild(el('span', 'wb-pill accent', DATA.isExplain ? T('wb.explainFlow') : (review.baseRef + '...' + review.headRef)));
     if (review.headSha) meta.appendChild(el('span', 'wb-pill', review.headSha.slice(0, 7)));
-    if (review.updatedAt) meta.appendChild(el('span', '', 'Updated ' + review.updatedAt.slice(0, 19).replace('T', ' ') + ' UTC'));
+    if (review.updatedAt) meta.appendChild(el('span', '', T('wb.updated', { time: review.updatedAt.slice(0, 19).replace('T', ' ') })));
     hLeft.appendChild(meta);
     hTop.appendChild(hLeft);
 
-    var themeBtn = el('button', 'wb-btn', 'Toggle Theme');
+    var themeBtn = el('button', 'wb-btn', T('wb.toggleTheme'));
     themeBtn.type = 'button';
     themeBtn.addEventListener('click', function () {
       var cur = document.documentElement.getAttribute('data-theme');
@@ -1225,14 +1935,14 @@ function buildViewerScript() {
     });
 
     var stats = el('div', 'wb-stats');
-    stats.appendChild(el('span', '', files.length + ' files (' + logicCount + ' logic, +' + addSum + '/-' + delSum + ')'));
-    stats.appendChild(el('span', '', callouts.length + ' callouts'));
-    stats.appendChild(el('span', '', decisions.length + ' decisions'));
+    stats.appendChild(el('span', '', T('wb.filesSummary', { files: files.length, logic: logicCount, add: addSum, del: delSum })));
+    stats.appendChild(el('span', '', T('wb.calloutsCount', { count: callouts.length })));
+    stats.appendChild(el('span', '', T('wb.decisionsCount', { count: decisions.length })));
     if (logicCount > 0) {
-      stats.appendChild(el('span', 'wb-pill success', 'Session reviewed ' + verifiedLogic + '/' + logicCount + ' logic'));
+      stats.appendChild(el('span', 'wb-pill success', T('wb.sessionReviewed', { verified: verifiedLogic, total: logicCount })));
     }
     if (unexplainedSet.size > 0) {
-      var unexpBtn = el('button', 'wb-btn wb-pill warn', 'Unexplained (' + unexplainedSet.size + ')');
+      var unexpBtn = el('button', 'wb-btn wb-pill warn', T('wb.unexplainedFilter', { count: unexplainedSet.size }));
       unexpBtn.type = 'button';
       unexpBtn.addEventListener('click', function () {
         state.catFilter = 'unexplained';
@@ -1251,7 +1961,7 @@ function buildViewerScript() {
       var sHead = el('div', 'wb-sec-head');
       var tabs = el('div', 'wb-tabs');
       diagrams.forEach(function (d) {
-        var b = el('button', 'wb-btn' + (state.diagramId === d.id ? ' active' : ''), d.title + ' (' + d.type + ')');
+        var b = el('button', 'wb-btn' + (state.diagramId === d.id ? ' active' : ''), T('wb.diagramTab', { title: d.title, type: d.type }));
         b.type = 'button';
         b.addEventListener('click', function () {
           state.diagramId = d.id;
@@ -1264,9 +1974,9 @@ function buildViewerScript() {
 
       var zControls = el('div', 'wb-tabs');
       [
-        ['Zoom -', function () { state.zoom = Math.max(0.5, Number((state.zoom - 0.15).toFixed(2))); renderAll(); }],
-        ['Fit (' + Math.round(state.zoom * 100) + '%)', function () { state.zoom = 1; renderAll(); }],
-        ['Zoom +', function () { state.zoom = Math.min(2.0, Number((state.zoom + 0.15).toFixed(2))); renderAll(); }]
+        [T('wb.zoomOut'), function () { state.zoom = Math.max(0.5, Number((state.zoom - 0.15).toFixed(2))); renderAll(); }],
+        [T('wb.fit', { percent: Math.round(state.zoom * 100) }), function () { state.zoom = 1; renderAll(); }],
+        [T('wb.zoomIn'), function () { state.zoom = Math.min(2.0, Number((state.zoom + 0.15).toFixed(2))); renderAll(); }]
       ].forEach(function (pair) {
         var zb = el('button', 'wb-btn', pair[0]);
         zb.type = 'button';
@@ -1287,8 +1997,8 @@ function buildViewerScript() {
 
       if (state.selectedAnchor) {
         var abar = el('div', 'wb-anchor-bar');
-        abar.appendChild(el('span', '', 'Selected anchor: ' + formatAnchor(state.selectedAnchor)));
-        var clr = el('button', 'wb-btn', 'Clear');
+        abar.appendChild(el('span', '', T('wb.selectedAnchor', { anchor: formatAnchor(state.selectedAnchor) })));
+        var clr = el('button', 'wb-btn', T('wb.clear'));
         clr.type = 'button';
         clr.addEventListener('click', function () { state.selectedAnchor = null; state.highlightedFile = null; renderAll(); });
         abar.appendChild(clr);
@@ -1300,14 +2010,14 @@ function buildViewerScript() {
     // Callouts
     if (callouts.length > 0) {
       var cSec = el('section', 'wb-section');
-      cSec.appendChild(el('h2', 'wb-sec-title', 'Callouts & Risks (' + callouts.length + ')'));
+      cSec.appendChild(el('h2', 'wb-sec-title', T('wb.calloutsTitle', { count: callouts.length })));
       var cGrid = el('div', 'wb-grid');
       callouts.forEach(function (c) {
         var card = el('div', 'wb-card ' + (c.severity || 'info'));
         var top = el('div', 'wb-sec-head');
         top.appendChild(el('strong', '', c.title));
         var sevCls = c.severity === 'security' ? 'danger' : (c.severity === 'info' ? 'info' : 'warn');
-        top.appendChild(el('span', 'wb-pill ' + sevCls, String(c.severity || 'info').toUpperCase()));
+        top.appendChild(el('span', 'wb-pill ' + sevCls, severityLabel(c.severity)));
         card.appendChild(top);
         card.appendChild(el('div', 'wb-muted', c.body));
         if (c.anchor) {
@@ -1326,12 +2036,12 @@ function buildViewerScript() {
     if (decisions.length > 0) {
       var dSec = el('section', 'wb-section');
       var dHead = el('div', 'wb-sec-head');
-      dHead.appendChild(el('h2', 'wb-sec-title', 'Decision Log (' + decisions.length + ')'));
+      dHead.appendChild(el('h2', 'wb-sec-title', T('wb.decisionsTitle', { count: decisions.length })));
       var dTabs = el('div', 'wb-tabs');
       [
-        ['all', 'All (' + decisions.length + ')'],
-        ['agent-autonomous', 'Agent-Autonomous'],
-        ['user-directed', 'User-Directed']
+        ['all', T('wb.decisionsAll', { count: decisions.length })],
+        ['agent-autonomous', T('wb.autonomyAgentTab')],
+        ['user-directed', T('wb.autonomyUserTab')]
       ].forEach(function (pair) {
         var b = el('button', 'wb-btn' + (state.decFilter === pair[0] ? ' active' : ''), pair[1]);
         b.type = 'button';
@@ -1349,11 +2059,11 @@ function buildViewerScript() {
         var top = el('div', 'wb-sec-head');
         top.appendChild(el('strong', '', dec.title));
         var isAuto = dec.autonomy === 'agent-autonomous';
-        top.appendChild(el('span', 'wb-pill ' + (isAuto ? 'warn' : 'accent'), dec.autonomy));
+        top.appendChild(el('span', 'wb-pill ' + (isAuto ? 'warn' : 'accent'), autonomyLabel(dec.autonomy)));
         card.appendChild(top);
         card.appendChild(el('div', '', dec.rationale));
         if (Array.isArray(dec.alternativesConsidered) && dec.alternativesConsidered.length > 0) {
-          card.appendChild(el('div', 'wb-muted', 'Alternatives considered:'));
+          card.appendChild(el('div', 'wb-muted', T('wb.alternatives')));
           var ul = el('ul', 'wb-alts');
           dec.alternativesConsidered.forEach(function (alt) { ul.appendChild(el('li', '', alt)); });
           card.appendChild(ul);
@@ -1379,11 +2089,11 @@ function buildViewerScript() {
       var fSec = el('section', 'wb-section');
       fSec.id = 'wb-diff-sec';
       var fHead = el('div', 'wb-sec-head');
-      fHead.appendChild(el('h2', 'wb-sec-title', 'Changed Files (' + files.length + ')'));
+      fHead.appendChild(el('h2', 'wb-sec-title', T('wb.changedFilesTitle', { count: files.length })));
       var search = el('input', 'wb-search');
       search.type = 'search';
       search.id = 'wb-search';
-      search.placeholder = 'Filter file or symbol (/)';
+      search.placeholder = T('wb.searchPlaceholder');
       search.value = state.search;
       search.addEventListener('input', function (e) {
         state.search = e.target.value;
@@ -1394,8 +2104,8 @@ function buildViewerScript() {
 
       if (lenses.length > 0) {
         var lRow = el('div', 'wb-tabs');
-        lRow.appendChild(el('span', 'wb-muted', 'Lenses:'));
-        var allL = el('button', 'wb-btn' + (state.lensId === 'all' ? ' active' : ''), 'All');
+        lRow.appendChild(el('span', 'wb-muted', T('wb.lenses')));
+        var allL = el('button', 'wb-btn' + (state.lensId === 'all' ? ' active' : ''), T('wb.all'));
         allL.type = 'button';
         allL.addEventListener('click', function () { state.lensId = 'all'; renderAll(); });
         lRow.appendChild(allL);
@@ -1410,11 +2120,11 @@ function buildViewerScript() {
 
       var cRow = el('div', 'wb-tabs');
       [
-        ['all', 'All (' + files.length + ')'],
-        ['logic', 'Logic Only'],
-        ['unexplained', 'Unexplained (' + unexplainedSet.size + ')'],
-        ['test', 'Tests'],
-        ['docs', 'Docs']
+        ['all', T('wb.filesAll', { count: files.length })],
+        ['logic', T('wb.filterLogic')],
+        ['unexplained', T('wb.unexplainedFilter', { count: unexplainedSet.size })],
+        ['test', T('wb.filterTests')],
+        ['docs', T('wb.filterDocs')]
       ].forEach(function (pair) {
         var b = el('button', 'wb-btn' + (state.catFilter === pair[0] ? ' active' : ''), pair[1]);
         b.type = 'button';
@@ -1458,7 +2168,7 @@ function buildViewerScript() {
     });
 
     if (filtered.length === 0) {
-      holder.appendChild(el('div', 'wb-muted', 'No files match the current filter.'));
+      holder.appendChild(el('div', 'wb-muted', T('wb.noMatch')));
       return;
     }
 
@@ -1471,7 +2181,7 @@ function buildViewerScript() {
       var left = el('div', 'wb-file-left');
       var chk = document.createElement('input');
       chk.type = 'checkbox';
-      chk.title = 'Mark reviewed in this session';
+      chk.title = T('wb.markReviewed');
       chk.checked = state.verified.has(norm);
       chk.addEventListener('change', function () {
         if (chk.checked) state.verified.add(norm); else state.verified.delete(norm);
@@ -1489,13 +2199,13 @@ function buildViewerScript() {
       });
       left.appendChild(pathBtn);
       left.appendChild(el('span', 'wb-pill', f.category + ' \xB7 +' + f.additions + '/-' + f.deletions));
-      if (unexplainedSet.has(norm)) left.appendChild(el('span', 'wb-pill warn', 'unexplained'));
+      if (unexplainedSet.has(norm)) left.appendChild(el('span', 'wb-pill warn', T('wb.unexplainedBadge')));
       head.appendChild(left);
 
       var right = el('div', 'wb-tabs');
       if (Array.isArray(f.overrides) && f.overrides.length > 0) {
         var showingRaw = state.rawDiffFiles.has(f.filePath);
-        var toggleBtn = el('button', 'wb-btn', showingRaw ? 'Show Summary' : 'Show Raw Diff');
+        var toggleBtn = el('button', 'wb-btn', showingRaw ? T('wb.showSummary') : T('wb.showRawDiff'));
         toggleBtn.type = 'button';
         toggleBtn.addEventListener('click', function () {
           state.expandedFiles.add(f.filePath);
@@ -1523,7 +2233,7 @@ function buildViewerScript() {
         if (hasOverrides && !showRaw) {
           f.overrides.forEach(function (ov) {
             var ovCard = el('div', 'wb-override');
-            ovCard.appendChild(el('strong', '', ov.symbol + ' (' + String(ov.importance || 'medium').toUpperCase() + ')'));
+            ovCard.appendChild(el('strong', '', ov.symbol + ' (' + importanceLabel(ov.importance) + ')'));
             var pre = el('pre', 'wb-pre', ov.pseudocode);
             ovCard.appendChild(pre);
             body.appendChild(ovCard);
@@ -1569,6 +2279,7 @@ function exportReviewToHtml(review, files, options = {}) {
     layouts[diag.id] = options.layouts?.[diag.id] ?? computeFallbackDiagramLayout(diag);
   }
   const { projectDir: _omittedProjectDir, ...safeReview } = review;
+  const locale = options.locale ?? "en";
   const unexplainedPaths = findUnexplainedLogicFiles(review, safeFiles);
   const anchoredPaths = collectAllAnchoredPaths(review);
   const snapshot = {
@@ -1579,13 +2290,14 @@ function exportReviewToHtml(review, files, options = {}) {
     files: safeFiles,
     layouts,
     unexplainedPaths,
-    anchoredPaths
+    anchoredPaths,
+    i18n: viewerMessages(locale)
   };
   const escapedJson = escapeJsonForScript(JSON.stringify(snapshot));
   const safeTitle = (review.summary || "Whiteboard Review").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
   return [
     "<!doctype html>",
-    '<html lang="en">',
+    `<html lang="${locale === "zh" ? "zh-CN" : "en"}">`,
     "<head>",
     '<meta charset="utf-8" />',
     '<meta name="viewport" content="width=device-width, initial-scale=1" />',

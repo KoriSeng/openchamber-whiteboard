@@ -1,5 +1,7 @@
 import React, { useState } from 'react';
+import { t, type MessageKey } from '../shared/i18n.ts';
 import type { CalloutSeverity, CodeAnchor, ReviewCallout } from '../shared/schema.ts';
+import { useLocale } from './useLocale.ts';
 
 interface CalloutsBannerProps {
   callouts: ReviewCallout[];
@@ -8,35 +10,39 @@ interface CalloutsBannerProps {
 
 const SEVERITY_STYLE: Record<
   CalloutSeverity,
-  { label: string; color: string; border: string; bg: string }
+  { color: string; border: string; bg: string }
 > = {
   security: {
-    label: 'SECURITY',
     color: 'var(--oc-error-text, #fca5a5)',
     border: 'rgba(239, 68, 68, 0.45)',
     bg: 'rgba(239, 68, 68, 0.1)',
   },
   breaking: {
-    label: 'BREAKING',
     color: 'var(--oc-error-text, #fca5a5)',
     border: 'rgba(239, 68, 68, 0.45)',
     bg: 'rgba(239, 68, 68, 0.1)',
   },
   warning: {
-    label: 'WARNING',
     color: 'var(--oc-warning-text, #fbbf24)',
     border: 'rgba(245, 158, 11, 0.45)',
     bg: 'rgba(245, 158, 11, 0.08)',
   },
   info: {
-    label: 'NOTE',
     color: 'var(--oc-primary-text, #60a5fa)',
     border: 'rgba(59, 130, 246, 0.4)',
     bg: 'rgba(59, 130, 246, 0.08)',
   },
 };
 
+const SEVERITY_LABELS: Record<CalloutSeverity, MessageKey> = {
+  security: 'severity.security',
+  breaking: 'severity.breaking',
+  warning: 'severity.warning',
+  info: 'severity.info',
+};
+
 export function CalloutsBanner({ callouts, onInspectAnchor }: CalloutsBannerProps) {
+  useLocale();
   const [expanded, setExpanded] = useState(true);
 
   if (callouts.length === 0) return null;
@@ -70,7 +76,7 @@ export function CalloutsBanner({ callouts, onInspectAnchor }: CalloutsBannerProp
         }}
       >
         <span>
-          {expanded ? '▾' : '▸'} Callouts & Risks ({callouts.length})
+          {expanded ? '▾' : '▸'} {t('callouts.title', { n: callouts.length })}
         </span>
       </button>
 
@@ -102,7 +108,7 @@ export function CalloutsBanner({ callouts, onInspectAnchor }: CalloutsBannerProp
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
                   <span style={{ fontSize: '11.5px', fontWeight: 600, color: 'var(--oc-fg, #e6e8ec)' }}>
                     <span style={{ color: st.color, fontSize: '10px', marginRight: '6px' }}>
-                      {st.label}
+                      {t(SEVERITY_LABELS[c.severity] ?? 'severity.info')}
                     </span>
                     {c.title}
                   </span>

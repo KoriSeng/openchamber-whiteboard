@@ -1,5 +1,7 @@
 import React, { useMemo } from 'react';
+import { t } from '../shared/i18n.ts';
 import type { CodeAnchor, DiagramSpec } from '../shared/schema.ts';
+import { useLocale } from './useLocale.ts';
 
 interface FlowWalkthroughProps {
   reviewSummary: string;
@@ -12,6 +14,7 @@ export function FlowWalkthrough({
   diagram,
   onInspectAnchor,
 }: FlowWalkthroughProps) {
+  useLocale();
   const orderedSteps = useMemo(() => {
     if (!diagram) return [];
     const edges = [...diagram.edges];
@@ -48,7 +51,7 @@ export function FlowWalkthrough({
         }}
       >
         <div style={{ fontSize: '11px', fontWeight: 600, color: 'var(--oc-primary-text, #60a5fa)' }}>
-          OVERVIEW
+          {t('flow.overview')}
         </div>
         <div style={{ fontSize: '12.5px', lineHeight: 1.45, color: 'var(--oc-fg, #e6e8ec)' }}>
           {reviewSummary}
@@ -58,7 +61,7 @@ export function FlowWalkthrough({
       {orderedSteps.length > 0 && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
           <div style={{ fontSize: '11px', fontWeight: 600, color: 'var(--oc-muted, #9aa3b2)' }}>
-            FLOW STEPS ({orderedSteps.length})
+            {t('flow.steps', { count: orderedSteps.length })}
           </div>
           {orderedSteps.map((edge, idx) => {
             const sourceNode = diagram?.nodes.find((n) => n.id === edge.source);
@@ -119,7 +122,7 @@ export function FlowWalkthrough({
       {anchoredNodes.length > 0 && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
           <div style={{ fontSize: '11px', fontWeight: 600, color: 'var(--oc-muted, #9aa3b2)' }}>
-            ANCHORED COMPONENTS ({anchoredNodes.length})
+            {t('flow.anchoredComponents', { count: anchoredNodes.length })}
           </div>
           {anchoredNodes.map((node) => (
             <div

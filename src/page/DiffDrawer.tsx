@@ -4,6 +4,7 @@ import {
   matchesLensPath,
   normalizeRelPath,
 } from '../shared/coverage.ts';
+import { t, type MessageKey } from '../shared/i18n.ts';
 import type {
   ClassifiedFileDiff,
   CodeAnchor,
@@ -11,6 +12,7 @@ import type {
   HunkCategory,
   SemanticHunkOverride,
 } from '../shared/schema.ts';
+import { useLocale } from './useLocale.ts';
 
 type DiffFilter = 'all' | 'logic' | 'unexplained' | 'test' | 'docs' | 'other';
 
@@ -99,6 +101,7 @@ export function DiffDrawer({
   onSummarizeFile,
   summarizingFile = null,
 }: DiffDrawerProps) {
+  useLocale();
   const [filter, setFilter] = useState<DiffFilter>('all');
   const [activeLensId, setActiveLensId] = useState<string>('all');
   const [collapsedMap, setCollapsedMap] = useState<Record<string, boolean>>({});
@@ -230,14 +233,14 @@ export function DiffDrawer({
   }, [lensFilteredFiles, filter, unexplainedSet, normalizedQuery]);
 
   const filterPills: Array<{ id: DiffFilter; label: string; count: number; warn?: boolean }> = [
-    { id: 'all', label: 'All', count: counts.all },
-    { id: 'logic', label: 'Logic Only', count: counts.logic },
+    { id: 'all', label: t('diff.filterAll'), count: counts.all },
+    { id: 'logic', label: t('diff.filterLogic'), count: counts.logic },
     ...(counts.unexplained > 0
-      ? [{ id: 'unexplained' as const, label: 'Unexplained', count: counts.unexplained, warn: true }]
+      ? [{ id: 'unexplained' as const, label: t('diff.filterUnexplained'), count: counts.unexplained, warn: true }]
       : []),
-    { id: 'test', label: 'Tests', count: counts.test },
-    { id: 'docs', label: 'Docs', count: counts.docs },
-    ...(counts.other > 0 ? [{ id: 'other' as const, label: 'Other', count: counts.other }] : []),
+    { id: 'test', label: t('diff.filterTests'), count: counts.test },
+    { id: 'docs', label: t('diff.filterDocs'), count: counts.docs },
+    ...(counts.other > 0 ? [{ id: 'other' as const, label: t('diff.filterOther'), count: counts.other }] : []),
   ];
 
   const toggleFile = (filePath: string) => {
@@ -280,16 +283,16 @@ export function DiffDrawer({
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
             <span style={{ fontWeight: 600, color: 'var(--oc-fg, #e6e8ec)' }}>
-              Verified {progress.verifiedLogic}/{progress.totalLogic} logic
+              {t('diff.verifiedCount', { verified: progress.verifiedLogic, total: progress.totalLogic })}
             </span>
             {progress.foldedNonLogic > 0 && (
               <span style={{ color: 'var(--oc-muted, #8e96a4)' }}>
-                • {progress.foldedNonLogic} non-logic folded
+                • {t('diff.foldedNonLogic', { count: progress.foldedNonLogic })}
               </span>
             )}
             {unexplainedPaths.length > 0 && (
               <span style={{ color: 'var(--oc-warning-text, #fbbf24)', fontWeight: 500 }}>
-                • {unexplainedPaths.length} unexplained
+                • {t('diff.unexplainedCount', { count: unexplainedPaths.length })}
               </span>
             )}
           </div>
@@ -309,7 +312,7 @@ export function DiffDrawer({
                     fontSize: '10.5px',
                   }}
                 >
-                  Verify Logic
+                  {t('diff.verifyLogic')}
                 </button>
               )}
               {onClearVerified && progress.verifiedAll > 0 && (
@@ -326,7 +329,7 @@ export function DiffDrawer({
                     fontSize: '10.5px',
                   }}
                 >
-                  Reset
+                  {t('diff.reset')}
                 </button>
               )}
             </div>
@@ -348,7 +351,7 @@ export function DiffDrawer({
         >
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: '5px', alignItems: 'center' }}>
             <span style={{ fontSize: '10px', fontWeight: 700, color: 'var(--oc-muted, #8e96a4)', marginRight: '2px' }}>
-              LENSES
+              {t('diff.lensesLabel')}
             </span>
             <button
               type="button"
@@ -371,7 +374,7 @@ export function DiffDrawer({
                 fontWeight: activeLensId === 'all' ? 600 : 500,
               }}
             >
-              All ({files.length})
+              {t('diff.lensAll', { count: files.length })}
             </button>
             {lenses.map((lens) => {
               const active = activeLensId === lens.id;
@@ -449,7 +452,7 @@ export function DiffDrawer({
             type="search"
             value={searchQuery}
             onChange={(e) => onSearchQueryChange(e.target.value)}
-            placeholder="Filter file or symbol (/)"
+            placeholder={t('diff.searchPlaceholder')}
             style={{
               marginLeft: 'auto',
               minWidth: '140px',
@@ -467,7 +470,7 @@ export function DiffDrawer({
       </div>
 
       {diffLoading && (
-        <div style={{ fontSize: '12px', color: 'var(--oc-muted, #8e96a4)' }}>Loading git diff...</div>
+        <div style={{ fontSize: '12px', color: 'var(--oc-muted, #8e96a4)' }}>{t('diff.loading')}</div>
       )}
 
       {diffError && (
@@ -487,8 +490,8 @@ export function DiffDrawer({
       {!diffLoading && !diffError && visibleFiles.length === 0 && (
         <div style={{ fontSize: '12px', color: 'var(--oc-muted, #8e96a4)' }}>
           {files.length === 0
-            ? 'No file changes found for this branch comparison.'
-            : 'No changed files match the selected filter.'}
+            ? t('diff.emptyNoChanges')
+            : t('diff.emptyNoMatch')}
         </div>
       )}
 
@@ -535,7 +538,7 @@ export function DiffDrawer({
                   type="checkbox"
                   checked={isVerified}
                   onChange={() => onToggleVerified(file.filePath)}
-                  title={isVerified ? 'Marked as verified (click to unmark)' : 'Mark file as verified'}
+                  title={isVerified ? t('diff.verifiedTitleOn') : t('diff.verifiedTitleOff')}
                   style={{ margin: 0, cursor: 'pointer', flexShrink: 0 }}
                 />
               )}
@@ -603,9 +606,9 @@ export function DiffDrawer({
                         fontSize: '10px',
                         cursor: 'pointer',
                       }}
-                      title="Highlight diagram nodes and edges referencing this file"
+                      title={t('diff.highlightTitle')}
                     >
-                      Canvas
+                      {t('diff.canvas')}
                     </button>
                   )}
                   {isUnexplained && (
@@ -618,9 +621,9 @@ export function DiffDrawer({
                         fontSize: '10px',
                         fontWeight: 600,
                       }}
-                      title="Modified logic file has no anchor in diagrams, decisions, or pseudocode summaries"
+                      title={t('diff.unexplainedTitle')}
                     >
-                      unexplained
+                      {t('diff.unexplainedBadge')}
                     </span>
                   )}
                   {hasOverrides && (
@@ -633,11 +636,13 @@ export function DiffDrawer({
                         fontSize: '10px',
                       }}
                     >
-                      {file.overrides.length} {file.overrides.length === 1 ? 'summary' : 'summaries'}
+                      {file.overrides.length === 1
+                        ? t('diff.overrides_one', { count: file.overrides.length })
+                        : t('diff.overrides_many', { count: file.overrides.length })}
                     </span>
                   )}
                   <span style={{ color: CATEGORY_COLORS[file.category], fontWeight: 600 }}>
-                    {file.category}
+                    {t(`category.${file.category}` as MessageKey)}
                   </span>
                   <span style={{ color: 'var(--oc-success-text, #4ade80)' }}>+{file.additions}</span>
                   <span style={{ color: 'var(--oc-error-text, #fca5a5)' }}>-{file.deletions}</span>
@@ -667,7 +672,7 @@ export function DiffDrawer({
                     }}
                   >
                     <span style={{ color: 'var(--oc-warning-text, #fbbf24)' }}>
-                      Not referenced in any diagram node, edge, or decision.
+                      {t('diff.notReferenced')}
                     </span>
                     <button
                       type="button"
@@ -684,7 +689,7 @@ export function DiffDrawer({
                         fontWeight: 600,
                       }}
                     >
-                      Ask Agent
+                      {t('common.askAgent')}
                     </button>
                   </div>
                 )}
@@ -724,7 +729,13 @@ export function DiffDrawer({
                           fontSize: '10.5px',
                           cursor: 'pointer',
                         }}
-                        title={`${sym.kind} ${sym.symbol} (lines ${sym.startLine}-${sym.endLine}, ${sym.source})`}
+                        title={t('diff.symbolTitle', {
+                          kind: sym.kind,
+                          symbol: sym.symbol,
+                          start: sym.startLine,
+                          end: sym.endLine,
+                          source: sym.source,
+                        })}
                       >
                         {sym.kind} {sym.symbol} :{sym.startLine}
                       </button>
@@ -744,7 +755,7 @@ export function DiffDrawer({
                   >
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
                       <span style={{ fontSize: '11px', fontWeight: 600, color: 'var(--oc-muted, #9aa3b2)' }}>
-                        PSEUDOCODE SUMMARY
+                        {t('diff.pseudocodeSummary')}
                       </span>
                       <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                         {onSummarizeFile && file.category !== 'generated' && file.rawDiff.trim().length > 0 && (
@@ -761,9 +772,9 @@ export function DiffDrawer({
                               cursor: summarizingFile ? 'wait' : 'pointer',
                               fontSize: '11px',
                             }}
-                            title="Re-generate pseudocode summary using OpenChamber's Small Model"
+                            title={t('diff.resummarizeTitle')}
                           >
-                            {summarizingFile === file.filePath ? 'Summarizing…' : 'Re-summarize'}
+                            {summarizingFile === file.filePath ? t('diff.summarizing') : t('diff.resummarize')}
                           </button>
                         )}
                         <button
@@ -779,7 +790,7 @@ export function DiffDrawer({
                             fontSize: '11px',
                           }}
                         >
-                          {showRawDiff ? 'Hide Raw Diff' : 'Show Raw Diff'}
+                          {showRawDiff ? t('diff.hideRawDiff') : t('diff.showRawDiff')}
                         </button>
                       </div>
                     </div>
@@ -869,7 +880,7 @@ export function DiffDrawer({
                                   color: IMPORTANCE_COLORS[override.importance],
                                 }}
                               >
-                                {override.importance}
+                                {t(`importance.${override.importance}` as MessageKey)}
                               </span>
                             </div>
                           </div>
@@ -912,7 +923,7 @@ export function DiffDrawer({
                       }}
                     >
                       <span style={{ color: 'var(--oc-muted, #9aa3b2)' }}>
-                        No pseudocode summary yet.
+                        {t('diff.noPseudocode')}
                       </span>
                       <button
                         type="button"
@@ -929,9 +940,9 @@ export function DiffDrawer({
                           fontSize: '10.5px',
                           fontWeight: 500,
                         }}
-                        title="Summarize changed functions/hunks using OpenChamber's Small Model"
+                        title={t('diff.summarizeTitle')}
                       >
-                        {summarizingFile === file.filePath ? 'Summarizing…' : 'Summarize (Small Model)'}
+                        {summarizingFile === file.filePath ? t('diff.summarizing') : t('diff.summarizeSmallModel')}
                       </button>
                     </div>
                   )}
@@ -967,7 +978,7 @@ export function DiffDrawer({
                       })
                     ) : (
                       <div style={{ padding: '6px 10px', color: 'var(--oc-muted, #8e96a4)' }}>
-                        Binary or empty diff ({file.status})
+                        {t('diff.binaryOrEmpty', { status: file.status })}
                       </div>
                     )}
                   </div>

@@ -8,6 +8,7 @@ import {
 } from '@chenglou/pretext';
 import ELK, { type ElkExtendedEdge, type ElkNode } from 'elkjs/lib/elk.bundled.js';
 import { MarkerType, type Edge, type Node } from '@xyflow/react';
+import { t } from '../shared/i18n.ts';
 import type { DiagramEdge, DiagramNode, DiagramSpec } from '../shared/schema.ts';
 
 export type LayoutDensity = 'compact' | 'wide';
@@ -527,7 +528,7 @@ export function buildSequenceRows(diagram: DiagramSpec): SequenceLayoutModel {
         ? 'right'
         : 'left';
     const orderNum = edge.order ?? index + 1;
-    const labelText = edge.label ? `${orderNum}. ${edge.label}` : `Step ${orderNum}`;
+    const labelText = edge.label ? `${orderNum}. ${edge.label}` : t('canvas.stepLabel', { n: orderNum });
     return {
       edge,
       index,

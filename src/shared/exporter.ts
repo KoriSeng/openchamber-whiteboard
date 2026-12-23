@@ -1,4 +1,5 @@
 import { matchesLensPath } from './coverage.ts';
+import { translate, type Locale } from './i18n.ts';
 import type {
   ClassifiedFileDiff,
   CodeAnchor,
@@ -36,7 +37,7 @@ function formatAnchor(anchor?: CodeAnchor): string {
   return `\`${anchor.filePath}:${range}\``;
 }
 
-function renderDiagramToMermaid(diagram: DiagramSpec): string {
+function renderDiagramToMermaid(diagram: DiagramSpec, locale: Locale): string {
   const idMap = new Map<string, string>();
   diagram.nodes.forEach((node, idx) => {
     sanitizeMermaidId(node.id, idx, idMap);
@@ -57,7 +58,7 @@ function renderDiagramToMermaid(diagram: DiagramSpec): string {
       const dst = idMap.get(edge.target);
       if (!src || !dst) continue;
       const prefix = edge.order !== undefined ? `${edge.order}. ` : '';
-      const msg = escapeMermaidText(`${prefix}${edge.label ?? 'step'}`).replace(/:/g, ' -');
+      const msg = escapeMermaidText(`${prefix}${edge.label ?? translate(locale, 'md.step')}`).replace(/:/g, ' -');
       lines.push(`  ${src}->>${dst}: ${msg}`);
     }
     lines.push('```');
@@ -91,26 +92,29 @@ function renderDiagramToMermaid(diagram: DiagramSpec): string {
 export function exportReviewToMarkdown(
   review: WhiteboardReview,
   files?: ClassifiedFileDiff[],
+  locale: Locale = 'en',
 ): string {
   const isExplain = review.mode === 'explain' || !review.baseRef?.trim();
-  const scope = isExplain ? 'Explain Flow' : `\`${review.baseRef}...${review.headRef}\``;
+  const scope = isExplain
+    ? translate(locale, 'md.explainFlow')
+    : `\`${review.baseRef}...${review.headRef}\``;
   const shaNote = review.headSha ? ` (\`${review.headSha.slice(0, 7)}\`)` : '';
 
   const out: string[] = [
-    `# Whiteboard Review: ${review.summary}`,
+    translate(locale, 'md.title', { summary: review.summary }),
     '',
-    `- **Scope:** ${scope}${shaNote}`,
-    `- **Review ID:** \`${review.id}\``,
-    `- **Updated:** ${review.updatedAt}`,
+    translate(locale, 'md.scope', { scope, shaNote }),
+    translate(locale, 'md.reviewId', { id: review.id }),
+    translate(locale, 'md.updated', { updatedAt: review.updatedAt }),
   ];
 
   if (review.parentReviewId) {
-    out.push(`- **Parent Stack Review:** \`${review.parentReviewId}\``);
+    out.push(translate(locale, 'md.parentReview', { parentId: review.parentReviewId }));
   }
 
   const callouts = review.callouts ?? [];
   if (callouts.length > 0) {
-    out.push('', '## Callouts & Risks', '');
+    out.push('', translate(locale, 'md.calloutsHeading'), '');
     for (const c of callouts) {
       const anchorStr = c.anchor ? ` (${formatAnchor(c.anchor)})` : '';
       out.push(`- **[${c.severity.toUpperCase()}] ${c.title}**${anchorStr}: ${c.body}`);
@@ -118,28 +122,32 @@ export function exportReviewToMarkdown(
   }
 
   if (review.diagrams.length > 0) {
-    out.push('', '## Diagrams');
+    out.push('', translate(locale, 'md.diagramsHeading'));
     for (const diag of review.diagrams) {
-      out.push('', `### ${diag.title} (\`${diag.type}\`)`, '', renderDiagramToMermaid(diag));
+      out.push('', `### ${diag.title} (\`${diag.type}\`)`, '', renderDiagramToMermaid(diag, locale));
     }
   }
 
   if (review.decisions.length > 0) {
-    out.push('', '## Decisions', '');
+    out.push('', translate(locale, 'md.decisionsHeading'), '');
     for (const dec of review.decisions) {
       const badge = dec.autonomy === 'agent-autonomous' ? 'agent-autonomous' : 'user-directed';
       const anchorList =
         dec.anchors.length > 0 ? ` — ${dec.anchors.map((a) => formatAnchor(a)).join(', ')}` : '';
       out.push(`- **${dec.title}** (\`${badge}\`)${anchorList}`);
-      out.push(`  - Rationale: ${dec.rationale}`);
+      out.push(`  - ${translate(locale, 'md.rationale', { text: dec.rationale })}`);
       if (dec.alternativesConsidered && dec.alternativesConsidered.length > 0) {
-        out.push(`  - Alternatives considered: ${dec.alternativesConsidered.join('; ')}`);
+        out.push(
+          `  - ${translate(locale, 'md.alternatives', {
+            text: dec.alternativesConsidered.join('; '),
+          })}`,
+        );
       }
     }
   }
 
   if (files && files.length > 0) {
-    out.push('', '## Changed Files', '');
+    out.push('', translate(locale, 'md.changedFilesHeading'), '');
     const lenses = review.lenses ?? [];
     if (lenses.length > 0) {
       const assigned = new Set<string>();
@@ -150,7 +158,7 @@ export function exportReviewToMarkdown(
         if (matched.length === 0) continue;
         out.push(`### ${lens.title}`, '');
         if (lens.description) out.push(lens.description, '');
-        out.push('| File | Category | Diff |', '| :--- | :--- | :--- |');
+        out.push(translate(locale, 'md.tableHeader'), '| :--- | :--- | :--- |');
         for (const f of matched) {
           assigned.add(f.filePath);
           out.push(`| \`${f.filePath}\` | ${f.category} | +${f.additions} / -${f.deletions} |`);
@@ -159,13 +167,18 @@ export function exportReviewToMarkdown(
       }
       const ungrouped = files.filter((f) => !assigned.has(f.filePath));
       if (ungrouped.length > 0) {
-        out.push('### Other Changed Files', '', '| File | Category | Diff |', '| :--- | :--- | :--- |');
+        out.push(
+          translate(locale, 'md.otherChangedFilesHeading'),
+          '',
+          translate(locale, 'md.tableHeader'),
+          '| :--- | :--- | :--- |',
+        );
         for (const f of ungrouped) {
           out.push(`| \`${f.filePath}\` | ${f.category} | +${f.additions} / -${f.deletions} |`);
         }
       }
     } else {
-      out.push('| File | Category | Diff |', '| :--- | :--- | :--- |');
+      out.push(translate(locale, 'md.tableHeader'), '| :--- | :--- | :--- |');
       for (const f of files) {
         out.push(`| \`${f.filePath}\` | ${f.category} | +${f.additions} / -${f.deletions} |`);
       }

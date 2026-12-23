@@ -1,38 +1,47 @@
 import { HostRequestError, type HostClient } from '@openchamber/sdk';
+import { t } from './i18n.ts';
+import {
+  describeHostError,
+  describeServiceRequestError,
+  ServiceRequestError,
+  type ServiceCallError,
+} from './serviceErrors.ts';
 
-export interface ServiceCallError {
-  code: string;
-  message: string;
-  needsApproval: boolean;
-}
+export type { ServiceCallError };
 
 /** Parses an error thrown by host.serviceRequest or HTTP status >= 400. */
 export function describeServiceError(err: unknown): ServiceCallError {
   if (err instanceof HostRequestError) {
-    if (err.code === 'NO_SERVICE') {
-      return {
-        code: err.code,
-        message: 'Whiteboard local service is not approved yet. Enable it in Settings → Extensions.',
-        needsApproval: true,
-      };
-    }
-    if (err.code === 'DISABLED') {
-      return {
-        code: err.code,
-        message: 'Whiteboard extension is disabled in Settings → Extensions.',
-        needsApproval: false,
-      };
-    }
-    return {
-      code: err.code,
-      message: `${err.code}: ${err.message}`,
-      needsApproval: false,
-    };
+    return describeHostError(err.code, err.message);
+  }
+  if (err instanceof ServiceRequestError) {
+    return describeServiceRequestError(err);
   }
   return {
     code: 'UNKNOWN',
     message: err instanceof Error ? err.message : String(err),
     needsApproval: false,
+  };
+}
+
+function parseServiceErrorBody(
+  parsed: unknown,
+): { error?: string; code?: string; params?: Record<string, string> } {
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {};
+  const body = parsed as Record<string, unknown>;
+  const error = typeof body.error === 'string' ? body.error : undefined;
+  const code = typeof body.code === 'string' && body.code.length > 0 ? body.code : undefined;
+  let params: Record<string, string> | undefined;
+  if (body.params && typeof body.params === 'object' && !Array.isArray(body.params)) {
+    const entries = Object.entries(body.params as Record<string, unknown>).filter(
+      (entry): entry is [string, string] => typeof entry[1] === 'string',
+    );
+    if (entries.length > 0) params = Object.fromEntries(entries);
+  }
+  return {
+    ...(error !== undefined ? { error } : {}),
+    ...(code !== undefined ? { code } : {}),
+    ...(params ? { params } : {}),
   };
 }
 
@@ -53,15 +62,16 @@ async function requestServiceJson<T>(
   try {
     parsed = result.body ? JSON.parse(result.body) : null;
   } catch {
-    throw new Error(`Invalid JSON from service (${result.status}).`);
+    throw new ServiceRequestError(
+      t('serviceClient.invalidJson', { status: result.status }),
+      result.status,
+    );
   }
 
   if (result.status >= 400) {
-    const errMsg =
-      parsed && typeof parsed === 'object' && 'error' in parsed && typeof (parsed as { error?: unknown }).error === 'string'
-        ? (parsed as { error: string }).error
-        : `Service returned HTTP ${result.status}`;
-    throw new Error(errMsg);
+    const body = parseServiceErrorBody(parsed);
+    const message = body.error ?? t('serviceClient.httpStatus', { status: result.status });
+    throw new ServiceRequestError(message, result.status, body.code, body.params);
   }
 
   return parsed as T;

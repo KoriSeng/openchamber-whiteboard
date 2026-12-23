@@ -4,9 +4,11 @@ import http from 'node:http';
 import path from 'node:path';
 import { createServiceHost, readSessionEventRequest } from '@openchamber/sdk';
 import { normalizeRelPath } from '../shared/coverage.ts';
+import { normalizeLocale } from '../shared/i18n.ts';
 import { exportReviewToMarkdown } from '../shared/exporter.ts';
 import { exportReviewToHtml, type ExportedDiagramLayout } from '../shared/exportHtml.ts';
 import { LIVE_LOOP_DECISION_INSTRUCTION } from '../shared/nudge.ts';
+import type { ServiceErrorBody } from '../shared/serviceErrors.ts';
 import type {
   CalloutSeverity,
   ChangeStatus,
@@ -147,7 +149,7 @@ async function readBody(req: http.IncomingMessage): Promise<string> {
     req.on('data', (chunk: Buffer) => {
       total += chunk.length;
       if (total > MAX_BODY_BYTES) {
-        reject(new BadRequestError('Request body too large.'));
+        reject(new BadRequestError('Request body too large.', 'BODY_TOO_LARGE'));
         req.destroy();
         return;
       }
@@ -161,14 +163,14 @@ async function readBody(req: http.IncomingMessage): Promise<string> {
 function requireProjectDir(url: URL): string {
   const raw = url.searchParams.get('dir')?.trim();
   if (!raw) {
-    throw new BadRequestError('Missing required "dir" query parameter.');
+    throw new BadRequestError('Missing required "dir" query parameter.', 'DIR_REQUIRED');
   }
   return path.resolve(raw);
 }
 
 function requireExistingDir(projectDir: string): void {
   if (!fs.existsSync(projectDir) || !fs.statSync(projectDir).isDirectory()) {
-    throw new NotFoundError(`Project directory not found: ${projectDir}`);
+    throw new NotFoundError(`Project directory not found: ${projectDir}`, 'PROJECT_DIR_NOT_FOUND', { projectDir });
   }
 }
 
@@ -176,7 +178,7 @@ function parseOptionalInt(value: string | null): number | undefined {
   if (value === null || value.trim() === '') return undefined;
   const parsed = Number.parseInt(value, 10);
   if (!Number.isFinite(parsed)) {
-    throw new BadRequestError(`Invalid integer parameter "${value}".`);
+    throw new BadRequestError(`Invalid integer parameter "${value}".`, 'INVALID_INTEGER_PARAM', { value });
   }
   return parsed;
 }
@@ -213,10 +215,10 @@ function parseJsonBody(raw: string): Record<string, unknown> {
   try {
     parsed = JSON.parse(raw);
   } catch {
-    throw new BadRequestError('Request body must be valid JSON.');
+    throw new BadRequestError('Request body must be valid JSON.', 'BODY_INVALID_JSON');
   }
   if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-    throw new BadRequestError('Request body must be a JSON object.');
+    throw new BadRequestError('Request body must be a JSON object.', 'BODY_NOT_OBJECT');
   }
   return parsed as Record<string, unknown>;
 }
@@ -432,7 +434,7 @@ function sanitizeIncomingCallouts(raw: unknown): ReviewCallout[] {
 
 function sanitizeIncomingOverrides(raw: unknown): SemanticHunkOverride[] {
   if (!Array.isArray(raw)) {
-    throw new BadRequestError('"overrides" must be an array.');
+    throw new BadRequestError('"overrides" must be an array.', 'OVERRIDES_NOT_ARRAY');
   }
   const result: SemanticHunkOverride[] = [];
   for (const item of raw) {
@@ -577,7 +579,7 @@ function sanitizeExportLayouts(
 const server = http.createServer(async (req, res) => {
   try {
     if (!isAuthorized(req)) {
-      sendJson(res, 401, { error: 'Unauthorized' });
+      sendJson(res, 401, { error: 'Unauthorized', code: 'UNAUTHORIZED' });
       return;
     }
 
@@ -594,7 +596,7 @@ const server = http.createServer(async (req, res) => {
       const rawBody = await readBody(req);
       const parsed = readSessionEventRequest(rawBody);
       if (!parsed) {
-        sendJson(res, 400, { ok: false, error: 'Invalid session event payload.' });
+        sendJson(res, 400, { ok: false, error: 'Invalid session event payload.', code: 'INVALID_SESSION_EVENT' });
         return;
       }
       if (process.env.OPENCHAMBER_HOST_CALLBACK_URL) {
@@ -625,7 +627,10 @@ const server = http.createServer(async (req, res) => {
       const body = parseJsonBody(await readBody(req));
       const decisionTracking = body.decisionTracking;
       if (decisionTracking !== 'on-demand' && decisionTracking !== 'live-loop') {
-        throw new BadRequestError('decisionTracking must be "on-demand" or "live-loop".');
+        throw new BadRequestError(
+          'decisionTracking must be "on-demand" or "live-loop".',
+          'INVALID_DECISION_TRACKING',
+        );
       }
 
       const text = decisionTracking === 'live-loop' ? LIVE_LOOP_DECISION_INSTRUCTION : '';
@@ -648,6 +653,7 @@ const server = http.createServer(async (req, res) => {
           applied: false,
           decisionTracking,
           warning: 'host rejected workspace instructions update',
+          warningCode: 'HOST_REJECTED_INSTRUCTIONS',
         });
       }
       return;
@@ -706,13 +712,13 @@ const server = http.createServer(async (req, res) => {
       const summary = boundedString(body.summary, 4000);
 
       if (!isValidGitRef(baseRef)) {
-        throw new BadRequestError(`Invalid baseRef "${baseRef}".`);
+        throw new BadRequestError(`Invalid baseRef "${baseRef}".`, 'INVALID_BASE_REF', { ref: baseRef });
       }
       if (!isValidGitRef(headRef)) {
-        throw new BadRequestError(`Invalid headRef "${headRef}".`);
+        throw new BadRequestError(`Invalid headRef "${headRef}".`, 'INVALID_HEAD_REF', { ref: headRef });
       }
       if (!summary) {
-        throw new BadRequestError('Review "summary" is required.');
+        throw new BadRequestError('Review "summary" is required.', 'SUMMARY_REQUIRED');
       }
 
       const rawHeadSha = typeof body.headSha === 'string' ? body.headSha.trim() : '';
@@ -753,18 +759,18 @@ const server = http.createServer(async (req, res) => {
     if (method === 'POST' && overridesMatch) {
       const reviewId = decodeURIComponent(overridesMatch[1] ?? '');
       if (!isValidReviewId(reviewId)) {
-        throw new BadRequestError(`Invalid reviewId "${reviewId}".`);
+        throw new BadRequestError(`Invalid reviewId "${reviewId}".`, 'INVALID_REVIEW_ID', { reviewId });
       }
       const projectDir = requireProjectDir(url);
       requireExistingDir(projectDir);
       const review = readReview(projectDir, reviewId);
       if (!review) {
-        throw new NotFoundError(`Review "${reviewId}" not found.`);
+        throw new NotFoundError(`Review "${reviewId}" not found.`, 'REVIEW_NOT_FOUND', { reviewId });
       }
       const body = parseJsonBody(await readBody(req));
       const incoming = sanitizeIncomingOverrides(body.overrides);
       if (incoming.length === 0) {
-        throw new BadRequestError('No valid hunk overrides provided.');
+        throw new BadRequestError('No valid hunk overrides provided.', 'NO_VALID_OVERRIDES');
       }
       review.hunkOverrides = upsertOverrides(review.hunkOverrides ?? [], incoming);
       review.updatedAt = new Date().toISOString();
@@ -778,13 +784,13 @@ const server = http.createServer(async (req, res) => {
     if (method === 'GET' && reviewMatch) {
       const reviewId = decodeURIComponent(reviewMatch[1] ?? '');
       if (!isValidReviewId(reviewId)) {
-        throw new BadRequestError(`Invalid reviewId "${reviewId}".`);
+        throw new BadRequestError(`Invalid reviewId "${reviewId}".`, 'INVALID_REVIEW_ID', { reviewId });
       }
       const projectDir = requireProjectDir(url);
       watchProjectStore(projectDir);
       const review = readReview(projectDir, reviewId);
       if (!review) {
-        throw new NotFoundError(`Review "${reviewId}" not found.`);
+        throw new NotFoundError(`Review "${reviewId}" not found.`, 'REVIEW_NOT_FOUND', { reviewId });
       }
       sendJson(res, 200, review);
       return;
@@ -794,13 +800,13 @@ const server = http.createServer(async (req, res) => {
     if (method === 'GET' && diffMatch) {
       const reviewId = decodeURIComponent(diffMatch[1] ?? '');
       if (!isValidReviewId(reviewId)) {
-        throw new BadRequestError(`Invalid reviewId "${reviewId}".`);
+        throw new BadRequestError(`Invalid reviewId "${reviewId}".`, 'INVALID_REVIEW_ID', { reviewId });
       }
       const projectDir = requireProjectDir(url);
       requireExistingDir(projectDir);
       const review = readReview(projectDir, reviewId);
       if (!review) {
-        throw new NotFoundError(`Review "${reviewId}" not found.`);
+        throw new NotFoundError(`Review "${reviewId}" not found.`, 'REVIEW_NOT_FOUND', { reviewId });
       }
       if (review.mode === 'explain' || !review.baseRef.trim()) {
         sendJson(res, 200, { files: [], mode: 'explain' });
@@ -819,7 +825,7 @@ const server = http.createServer(async (req, res) => {
     if ((method === 'GET' || method === 'POST') && exportMatch) {
       const reviewId = decodeURIComponent(exportMatch[1] ?? '');
       if (!isValidReviewId(reviewId)) {
-        throw new BadRequestError(`Invalid reviewId "${reviewId}".`);
+        throw new BadRequestError(`Invalid reviewId "${reviewId}".`, 'INVALID_REVIEW_ID', { reviewId });
       }
       const projectDir = requireProjectDir(url);
       requireExistingDir(projectDir);
@@ -835,14 +841,20 @@ const server = http.createServer(async (req, res) => {
           ? (body.format ?? url.searchParams.get('format') ?? 'html')
           : (url.searchParams.get('format') ?? 'html');
       if (rawFormat !== 'html' && rawFormat !== 'markdown') {
-        throw new BadRequestError('format must be "html" or "markdown".');
+        throw new BadRequestError(
+          'format must be "html" or "markdown".',
+          'INVALID_EXPORT_FORMAT',
+        );
       }
       const format: 'html' | 'markdown' = rawFormat;
       const ext: 'html' | 'md' = format === 'html' ? 'html' : 'md';
+      const locale = normalizeLocale(
+        method === 'POST' ? body.locale : url.searchParams.get('locale'),
+      );
 
       const review = readReview(projectDir, reviewId);
       if (!review) {
-        throw new NotFoundError(`Review "${reviewId}" not found.`);
+        throw new NotFoundError(`Review "${reviewId}" not found.`, 'REVIEW_NOT_FOUND', { reviewId });
       }
       const isExplain = review.mode === 'explain' || !review.baseRef.trim();
       const files = isExplain
@@ -856,8 +868,9 @@ const server = http.createServer(async (req, res) => {
           ? exportReviewToHtml(review, files, {
               ...(layouts ? { layouts } : {}),
               projectName: path.basename(projectDir),
+              locale,
             })
-          : exportReviewToMarkdown(review, files);
+          : exportReviewToMarkdown(review, files, locale);
 
       if (method === 'POST') {
         const outputPath = writeExportArtifact(projectDir, review.id, ext, content);
@@ -892,18 +905,22 @@ const server = http.createServer(async (req, res) => {
       return;
     }
 
-    sendJson(res, 404, { error: 'Not found' });
+    sendJson(res, 404, { error: 'Not found', code: 'NOT_FOUND' });
   } catch (error) {
     if (
       error instanceof BadRequestError ||
       error instanceof PathTraversalError ||
       error instanceof NotFoundError
     ) {
-      sendJson(res, error.status, { error: error.message });
+      sendJson(res, error.status, {
+        error: error.message,
+        code: error.code,
+        ...(error.params ? { params: error.params } : {}),
+      } satisfies ServiceErrorBody);
       return;
     }
     console.error('openchamber-whiteboard: unhandled service error:', error);
-    sendJson(res, 500, { error: 'Internal server error' });
+    sendJson(res, 500, { error: 'Internal server error', code: 'INTERNAL_ERROR' } satisfies ServiceErrorBody);
   }
 });
 

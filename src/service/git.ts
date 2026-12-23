@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import type { FileSnippetResponse, ReviewFreshness } from '../shared/schema.ts';
+import type { ServiceErrorCode } from '../shared/serviceErrors.ts';
 import type { ParsedGitFileDiff } from './classifier.ts';
 
 const execFileAsync = promisify(execFile);
@@ -13,14 +14,41 @@ const DEFAULT_SNIPPET_WINDOW = 40;
 
 export class BadRequestError extends Error {
   readonly status = 400;
+  readonly code: ServiceErrorCode;
+  readonly params?: Record<string, string>;
+
+  constructor(message: string, code: ServiceErrorCode, params?: Record<string, string>) {
+    super(message);
+    this.name = 'BadRequestError';
+    this.code = code;
+    if (params) this.params = params;
+  }
 }
 
 export class PathTraversalError extends Error {
   readonly status = 403;
+  readonly code: ServiceErrorCode;
+  readonly params?: Record<string, string>;
+
+  constructor(message: string, code: ServiceErrorCode, params?: Record<string, string>) {
+    super(message);
+    this.name = 'PathTraversalError';
+    this.code = code;
+    if (params) this.params = params;
+  }
 }
 
 export class NotFoundError extends Error {
   readonly status = 404;
+  readonly code: ServiceErrorCode;
+  readonly params?: Record<string, string>;
+
+  constructor(message: string, code: ServiceErrorCode, params?: Record<string, string>) {
+    super(message);
+    this.name = 'NotFoundError';
+    this.code = code;
+    if (params) this.params = params;
+  }
 }
 
 /** Validates a git ref against flag injection and invalid sequences. */
@@ -35,7 +63,7 @@ export function isValidGitRef(ref: string): boolean {
 /** Resolves a project-relative path and rejects any traversal outside projectDir. */
 export function resolveSafeProjectPath(projectDir: string, relPath: string): string {
   if (!relPath || relPath.includes('\0') || path.isAbsolute(relPath)) {
-    throw new PathTraversalError('Invalid relative file path.');
+    throw new PathTraversalError('Invalid relative file path.', 'INVALID_FILE_PATH');
   }
 
   const root = path.resolve(projectDir);
@@ -43,7 +71,7 @@ export function resolveSafeProjectPath(projectDir: string, relPath: string): str
   const rootPrefix = root.endsWith(path.sep) ? root : `${root}${path.sep}`;
 
   if (!resolved.startsWith(rootPrefix)) {
-    throw new PathTraversalError('Path escapes project directory.');
+    throw new PathTraversalError('Path escapes project directory.', 'PATH_ESCAPES_PROJECT');
   }
 
   try {
@@ -51,7 +79,7 @@ export function resolveSafeProjectPath(projectDir: string, relPath: string): str
     const realTarget = fs.realpathSync(resolved);
     const realPrefix = realRoot.endsWith(path.sep) ? realRoot : `${realRoot}${path.sep}`;
     if (!realTarget.startsWith(realPrefix)) {
-      throw new PathTraversalError('Symlink target escapes project directory.');
+      throw new PathTraversalError('Symlink target escapes project directory.', 'SYMLINK_ESCAPES_PROJECT');
     }
   } catch (err) {
     if ((err as NodeJS.ErrnoException)?.code !== 'ENOENT') {
@@ -180,10 +208,10 @@ export async function getReviewDiff(
   fileFilter?: string,
 ): Promise<ParsedGitFileDiff[]> {
   if (!isValidGitRef(baseRef)) {
-    throw new BadRequestError(`Invalid baseRef "${baseRef}".`);
+    throw new BadRequestError(`Invalid baseRef "${baseRef}".`, 'INVALID_BASE_REF', { ref: baseRef });
   }
   if (!isValidGitRef(headRef)) {
-    throw new BadRequestError(`Invalid headRef "${headRef}".`);
+    throw new BadRequestError(`Invalid headRef "${headRef}".`, 'INVALID_HEAD_REF', { ref: headRef });
   }
 
   let normalizedFilter: string | undefined;
@@ -251,13 +279,13 @@ export async function resolveDefaultDiffRefs(
 ): Promise<{ baseRef: string; headRef: string; headSha?: string }> {
   const trimmedHead = requestedHead?.trim();
   if (trimmedHead && !isValidGitRef(trimmedHead)) {
-    throw new BadRequestError(`Invalid headRef "${trimmedHead}".`);
+    throw new BadRequestError(`Invalid headRef "${trimmedHead}".`, 'INVALID_HEAD_REF', { ref: trimmedHead });
   }
   const headRef = trimmedHead || 'HEAD';
 
   const trimmedBase = requestedBase?.trim();
   if (trimmedBase && !isValidGitRef(trimmedBase)) {
-    throw new BadRequestError(`Invalid baseRef "${trimmedBase}".`);
+    throw new BadRequestError(`Invalid baseRef "${trimmedBase}".`, 'INVALID_BASE_REF', { ref: trimmedBase });
   }
 
   const headSha = await tryResolveCommitSha(projectDir, headRef);
@@ -411,10 +439,10 @@ export function readSafeProjectFile(projectDir: string, relPath: string): string
   } catch (err) {
     const code = (err as NodeJS.ErrnoException)?.code;
     if (code === 'ENOENT') {
-      throw new NotFoundError(`File not found: ${relPath}`);
+      throw new NotFoundError(`File not found: ${relPath}`, 'FILE_NOT_FOUND', { path: relPath });
     }
     if (code === 'EISDIR') {
-      throw new BadRequestError(`Target is not a regular file: ${relPath}`);
+      throw new BadRequestError(`Target is not a regular file: ${relPath}`, 'NOT_REGULAR_FILE', { path: relPath });
     }
     throw err;
   }
@@ -422,7 +450,7 @@ export function readSafeProjectFile(projectDir: string, relPath: string): string
   try {
     const stat = fs.fstatSync(fd);
     if (!stat.isFile()) {
-      throw new BadRequestError(`Target is not a regular file: ${relPath}`);
+      throw new BadRequestError(`Target is not a regular file: ${relPath}`, 'NOT_REGULAR_FILE', { path: relPath });
     }
     return fs.readFileSync(fd, 'utf8');
   } finally {

@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { normalizeRelPath } from '../shared/coverage.ts';
+import { hasMessageKey, t } from '../shared/i18n.ts';
 import type {
   ChangeStatus,
   CodeAnchor,
@@ -14,16 +15,17 @@ import {
   type SequenceParticipant,
   type SequenceRow,
 } from './layout.ts';
+import { useLocale } from './useLocale.ts';
 
 export { buildSequenceRows, type SequenceLayoutModel, type SequenceParticipant, type SequenceRow };
 
-const KIND_META: Record<NodeKind, { label: string; color: string; bg: string }> = {
-  service: { label: 'Service', color: '#a78bfa', bg: 'rgba(167, 139, 250, 0.14)' },
-  component: { label: 'Component', color: '#60a5fa', bg: 'rgba(96, 165, 250, 0.14)' },
-  database: { label: 'Database', color: '#34d399', bg: 'rgba(52, 211, 153, 0.14)' },
-  actor: { label: 'Actor', color: '#f472b6', bg: 'rgba(244, 114, 182, 0.14)' },
-  function: { label: 'Function', color: '#38bdf8', bg: 'rgba(56, 189, 248, 0.14)' },
-  entity: { label: 'Entity', color: '#fbbf24', bg: 'rgba(251, 191, 36, 0.14)' },
+const KIND_META: Record<NodeKind, { color: string; bg: string }> = {
+  service: { color: '#a78bfa', bg: 'rgba(167, 139, 250, 0.14)' },
+  component: { color: '#60a5fa', bg: 'rgba(96, 165, 250, 0.14)' },
+  database: { color: '#34d399', bg: 'rgba(52, 211, 153, 0.14)' },
+  actor: { color: '#f472b6', bg: 'rgba(244, 114, 182, 0.14)' },
+  function: { color: '#38bdf8', bg: 'rgba(56, 189, 248, 0.14)' },
+  entity: { color: '#fbbf24', bg: 'rgba(251, 191, 36, 0.14)' },
 };
 
 const STATUS_COLORS: Record<ChangeStatus, string> = {
@@ -52,6 +54,7 @@ export function SequenceCanvas({
   onSelectTarget,
   onChallengeNode,
 }: SequenceCanvasProps) {
+  const locale = useLocale();
   const [stepIndex, setStepIndex] = useState<number | null>(null);
   const rowRefs = useRef<Record<string, HTMLDivElement | null>>({});
 
@@ -59,7 +62,7 @@ export function SequenceCanvas({
     setStepIndex(null);
   }, [diagram.id]);
 
-  const model = useMemo(() => buildSequenceRows(diagram), [diagram]);
+  const model = useMemo(() => buildSequenceRows(diagram), [diagram, locale]);
   const { participants, rows } = model;
 
   const activeStepRow = stepIndex !== null ? rows[stepIndex] ?? null : null;
@@ -114,7 +117,7 @@ export function SequenceCanvas({
           padding: '24px',
         }}
       >
-        This sequence diagram has no participants yet.
+        {t('canvas.sequenceNoParticipants')}
       </div>
     );
   }
@@ -145,10 +148,11 @@ export function SequenceCanvas({
           >
             {participants.map(({ node }) => {
               const kindInfo = KIND_META[node.kind] ?? {
-                label: node.kind,
                 color: '#60a5fa',
                 bg: 'rgba(96, 165, 250, 0.14)',
               };
+              const kindKey = `nodeKind.${node.kind}`;
+              const kindLabel = hasMessageKey(kindKey) ? t(kindKey) : node.kind;
               const status: ChangeStatus = node.changeStatus ?? 'unchanged';
               const isActiveStepEndpoint =
                 activeStepRow !== null &&
@@ -200,7 +204,7 @@ export function SequenceCanvas({
                         color: kindInfo.color,
                       }}
                     >
-                      {kindInfo.label}
+                      {kindLabel}
                     </span>
                     {onChallengeNode && (
                       <button
@@ -219,7 +223,7 @@ export function SequenceCanvas({
                           cursor: 'pointer',
                         }}
                       >
-                        Ask Agent
+                        {t('canvas.askAgent')}
                       </button>
                     )}
                   </div>
@@ -282,7 +286,7 @@ export function SequenceCanvas({
                   color: 'var(--oc-muted, #8e96a4)',
                 }}
               >
-                No sequence messages recorded in this diagram yet.
+                {t('canvas.sequenceNoMessages')}
               </div>
             ) : (
               rows.map((row) => {
@@ -478,7 +482,7 @@ export function SequenceCanvas({
               fontSize: '11px',
             }}
           >
-            Prev
+            {t('canvas.prev')}
           </button>
 
           <span
@@ -492,8 +496,12 @@ export function SequenceCanvas({
             title={activeStepRow?.labelText}
           >
             {stepIndex === null
-              ? `Walkthrough (${rows.length} steps)`
-              : `Step ${stepIndex + 1}/${rows.length}: ${activeStepRow?.labelText ?? ''}`}
+              ? t('canvas.walkthroughSteps', { count: rows.length })
+              : t('canvas.stepProgressLabel', {
+                  index: stepIndex + 1,
+                  total: rows.length,
+                  label: activeStepRow?.labelText ?? '',
+                })}
           </span>
 
           <button
@@ -514,7 +522,7 @@ export function SequenceCanvas({
               opacity: stepIndex === rows.length - 1 ? 0.5 : 1,
             }}
           >
-            {stepIndex === null ? 'Start' : 'Next'}
+            {stepIndex === null ? t('canvas.start') : t('canvas.next')}
           </button>
 
           {stepIndex !== null && (
@@ -531,7 +539,7 @@ export function SequenceCanvas({
                 fontSize: '11px',
               }}
             >
-              Reset
+              {t('canvas.reset')}
             </button>
           )}
         </div>
