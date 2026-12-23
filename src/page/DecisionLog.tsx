@@ -1,5 +1,7 @@
 import React, { useMemo, useState } from 'react';
+import { t, type MessageKey } from '../shared/i18n.ts';
 import type { CodeAnchor, DecisionEntry } from '../shared/schema.ts';
+import { useLocale } from './useLocale.ts';
 
 type AutonomyFilter = 'all' | 'agent-autonomous' | 'user-directed';
 
@@ -14,6 +16,7 @@ export function DecisionLog({
   onInspectAnchor,
   onChallengeDecision,
 }: DecisionLogProps) {
+  useLocale();
   const [filter, setFilter] = useState<AutonomyFilter>('all');
 
   const counts = useMemo(() => {
@@ -32,9 +35,9 @@ export function DecisionLog({
   }, [decisions, filter]);
 
   const pills: Array<{ id: AutonomyFilter; label: string; count: number }> = [
-    { id: 'all', label: 'All', count: counts.all },
-    { id: 'agent-autonomous', label: 'Agent-Autonomous', count: counts.autonomous },
-    { id: 'user-directed', label: 'User-Directed', count: counts.directed },
+    { id: 'all', label: t('decisions.all'), count: counts.all },
+    { id: 'agent-autonomous', label: t('decisions.agentAutonomous'), count: counts.autonomous },
+    { id: 'user-directed', label: t('decisions.userDirected'), count: counts.directed },
   ];
 
   return (
@@ -88,8 +91,8 @@ export function DecisionLog({
           }}
         >
           {decisions.length === 0
-            ? 'No decisions logged for this review yet. Known limitation: Quick Draft (Small Model) only reads git diff and cannot capture decisions. Run "Review in Chat" in the coding session or enable Settings → Decisions: Live Loop so the agent records autonomous vs user-directed choices via whiteboard_add_decision.'
-            : 'No decisions match this filter.'}
+            ? t('decisions.emptyHint')
+            : t('decisions.emptyFilter')}
         </div>
       )}
 
@@ -128,7 +131,7 @@ export function DecisionLog({
                     : 'var(--oc-info-text, #38bdf8)',
                 }}
               >
-                {decision.autonomy}
+                {t(`autonomy.${decision.autonomy}` as MessageKey)}
               </span>
             </div>
 
@@ -138,7 +141,7 @@ export function DecisionLog({
 
             {decision.alternativesConsidered && decision.alternativesConsidered.length > 0 && (
               <div style={{ fontSize: '11.5px', color: 'var(--oc-muted, #9aa3b2)' }}>
-                <div style={{ fontWeight: 600, marginBottom: '4px' }}>Alternatives considered:</div>
+                <div style={{ fontWeight: 600, marginBottom: '4px' }}>{t('decisions.alternatives')}</div>
                 <ul style={{ margin: 0, paddingLeft: '18px', display: 'flex', flexDirection: 'column', gap: '2px' }}>
                   {decision.alternativesConsidered.map((alt, idx) => (
                     <li key={idx}>{alt}</li>
@@ -199,7 +202,7 @@ export function DecisionLog({
                   fontWeight: 500,
                 }}
               >
-                Ask Agent About This
+                {t('decisions.askAgent')}
               </button>
             </div>
           </div>

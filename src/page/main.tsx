@@ -12,6 +12,15 @@ import {
 import { exportReviewToMarkdown } from '../shared/exporter.ts';
 import type { ExportedDiagramLayout } from '../shared/exportHtml.ts';
 import {
+  browserLocaleTags,
+  getLocale,
+  parseLocalePreference,
+  resolveLocale,
+  setLocale,
+  t,
+  type LocalePreference,
+} from '../shared/i18n.ts';
+import {
   buildDecisionChallengePrompt,
   buildExplainFlowPrompt,
   buildNodeChallengePrompt,
@@ -61,6 +70,7 @@ import { DiffDrawer } from './DiffDrawer.tsx';
 import { FlowWalkthrough } from './FlowWalkthrough.tsx';
 import { layoutDiagram, type LayoutDensity } from './layout.ts';
 import { SequenceCanvas } from './SequenceCanvas.tsx';
+import { useLocale } from './useLocale.ts';
 
 type DrawerTab = 'flow' | 'diff' | 'decisions';
 type CompactTab = 'canvas' | 'flow' | 'diff' | 'decisions';
@@ -75,17 +85,17 @@ function formatRelativeTime(iso: string): string {
   const ts = Date.parse(iso);
   if (!Number.isFinite(ts)) return iso;
   const diffSec = Math.max(0, Math.floor((Date.now() - ts) / 1000));
-  if (diffSec < 60) return 'just now';
+  if (diffSec < 60) return t('time.justNow');
   const diffMin = Math.floor(diffSec / 60);
-  if (diffMin < 60) return `${diffMin}m ago`;
+  if (diffMin < 60) return t('time.minutesAgo', { n: diffMin });
   const diffHr = Math.floor(diffMin / 60);
-  if (diffHr < 24) return `${diffHr}h ago`;
+  if (diffHr < 24) return t('time.hoursAgo', { n: diffHr });
   const diffDay = Math.floor(diffHr / 24);
-  return `${diffDay}d ago`;
+  return t('time.daysAgo', { n: diffDay });
 }
 
 function basenameOf(dir: string | null): string {
-  if (!dir) return 'No project';
+  if (!dir) return t('common.noProject');
   const parts = dir.replace(/\\/g, '/').split('/').filter(Boolean);
   return parts[parts.length - 1] ?? dir;
 }
@@ -96,6 +106,7 @@ function normalizeDirPath(dir: string | null | undefined): string | null {
 }
 
 function PageApp({ host }: { host: HostClient }) {
+  const locale = useLocale();
   const [surface, setSurface] = useState<string>('page');
   const [containerWidth, setContainerWidth] = useState<number>(1024);
   const [panelView, setPanelView] = useState<'list' | 'review'>('review');
@@ -137,6 +148,7 @@ function PageApp({ host }: { host: HostClient }) {
     decisionTracking: DEFAULT_DECISION_TRACKING_MODE,
   });
   const [dismissedNudgeByProject, setDismissedNudgeByProject] = useState<Record<string, string>>({});
+  const [localePreference, setLocalePreference] = useState<LocalePreference>('auto');
   const [changeStatus, setChangeStatus] = useState<WorkspaceChangeStatus | null>(null);
   const [subBarMode, setSubBarMode] = useState<'status' | 'explain' | 'settings'>('status');
   const [exportMenuOpen, setExportMenuOpen] = useState(false);
@@ -319,6 +331,10 @@ function PageApp({ host }: { host: HostClient }) {
 
   // Track iframe width for compact rail vs full split-pane adaptation
   useEffect(() => {
+    document.documentElement.lang = locale === 'zh' ? 'zh-CN' : 'en';
+  }, [locale]);
+
+  useEffect(() => {
     const el = rootContainerRef.current;
     if (!el) return;
     setContainerWidth(el.clientWidth || window.innerWidth || 1024);
@@ -340,6 +356,15 @@ function PageApp({ host }: { host: HostClient }) {
         if (val === 'compact' || val === 'wide') {
           setLayoutDensity(val);
         }
+      })
+      .catch(() => {});
+
+    void host.storage
+      .get('uiLocale')
+      .then((val) => {
+        const pref = parseLocalePreference(val);
+        setLocalePreference(pref);
+        setLocale(resolveLocale(pref, browserLocaleTags()));
       })
       .catch(() => {});
 
@@ -532,7 +557,7 @@ function PageApp({ host }: { host: HostClient }) {
         });
         void host.toast({
           kind: 'info',
-          message: 'Drafted Whiteboard review prompt in the chat box.',
+          message: t('toast.promptDrafted'),
         });
       }
     });
@@ -552,7 +577,7 @@ function PageApp({ host }: { host: HostClient }) {
               if (!late.ok) {
                 await host.toast({
                   kind: 'error',
-                  message: `Small Model failed: ${late.error}`,
+                  message: t('toast.smallModelFailed', { error: String(late.error) }),
                 });
                 return;
               }
@@ -593,7 +618,7 @@ function PageApp({ host }: { host: HostClient }) {
                   ]);
                   await host.toast({
                     kind: 'success',
-                    message: 'Quick Draft review saved from Small Model.',
+                    message: t('toast.quickDraftSaved'),
                   });
                 } else if (
                   job.kind === 'hunk' &&
@@ -610,7 +635,7 @@ function PageApp({ host }: { host: HostClient }) {
                   await loadReviewDetail(targetDir, job.reviewId, false);
                   await host.toast({
                     kind: 'success',
-                    message: `Saved Small Model summary for ${job.filePath}.`,
+                    message: t('toast.hunkSummarySaved', { filePath: job.filePath }),
                   });
                 }
               } catch (err) {
@@ -793,7 +818,7 @@ function PageApp({ host }: { host: HostClient }) {
       await host.compose({ text: prompt, mode: 'replace' });
       await host.toast({
         kind: 'info',
-        message: 'Sent context to chat composer — review and press Send.',
+        message: t('toast.contextSent'),
       });
     },
     [host, review],
@@ -803,7 +828,7 @@ function PageApp({ host }: { host: HostClient }) {
     (node: DiagramNode) => {
       if (!review) return;
       const prompt = buildNodeChallengePrompt(review, node);
-      void sendChallengeToAgent('node', node.id, `Verify ${node.label}`, prompt, node.anchor);
+      void sendChallengeToAgent('node', node.id, t('toast.verifyNode', { label: node.label }), prompt, node.anchor);
     },
     [review, sendChallengeToAgent],
   );
@@ -815,7 +840,7 @@ function PageApp({ host }: { host: HostClient }) {
       void sendChallengeToAgent(
         'decision',
         decision.id,
-        `Decision: ${decision.title}`,
+        t('toast.decisionTitle', { title: decision.title }),
         prompt,
         decision.anchors[0],
       );
@@ -830,7 +855,7 @@ function PageApp({ host }: { host: HostClient }) {
     });
     await host.toast({
       kind: 'info',
-      message: 'Inserted branch review prompt into chat composer.',
+      message: t('toast.promptInserted'),
     });
   };
 
@@ -848,7 +873,7 @@ function PageApp({ host }: { host: HostClient }) {
       if (!preview.files || preview.files.length === 0) {
         await host.toast({
           kind: 'info',
-          message: `No changed files found between ${preview.baseRef} and ${preview.headRef}.`,
+          message: t('toast.noChangedFiles', { base: preview.baseRef, head: preview.headRef }),
         });
         return;
       }
@@ -901,8 +926,11 @@ function PageApp({ host }: { host: HostClient }) {
       await host.toast({
         kind: 'success',
         message: built.truncated
-          ? `Quick Draft created (${built.includedFiles}/${built.totalFiles} files fit Small Model budget).`
-          : `Quick Draft created from ${preview.baseRef}...${preview.headRef}.`,
+          ? t('toast.quickDraftCreatedTruncated', {
+              included: built.includedFiles,
+              total: built.totalFiles,
+            })
+          : t('toast.quickDraftCreated', { base: preview.baseRef, head: preview.headRef }),
       });
     } catch (err) {
       await host.storage.delete('pendingSmallModelJob').catch(() => {});
@@ -932,6 +960,7 @@ function PageApp({ host }: { host: HostClient }) {
           applied: boolean;
           decisionTracking: DecisionTrackingMode;
           warning?: string;
+          warningCode?: string;
         }>(host, '/instructions', { decisionTracking: mode }, { dir: targetDir });
 
         if (!showToast) return;
@@ -940,13 +969,16 @@ function PageApp({ host }: { host: HostClient }) {
             kind: 'success',
             message:
               mode === 'live-loop'
-                ? `Live Loop decision tracking enabled for ${basenameOf(targetDir)}.`
-                : `Cleared Live Loop instruction for ${basenameOf(targetDir)} (On Demand mode).`,
+                ? t('toast.liveLoopEnabled', { project: basenameOf(targetDir) })
+                : t('toast.liveLoopCleared', { project: basenameOf(targetDir) }),
           });
         } else if (resp.warning) {
           await host.toast({
             kind: 'error',
-            message: `Could not apply workspace instruction: ${resp.warning}. Approve "instructions" in Settings → Extensions.`,
+            message:
+              resp.warningCode === 'HOST_REJECTED_INSTRUCTIONS'
+                ? t('toast.instructionsRejected')
+                : t('toast.instructionsWarning', { warning: resp.warning }),
           });
         }
       } catch (err) {
@@ -972,6 +1004,15 @@ function PageApp({ host }: { host: HostClient }) {
       void host.storage
         .set('autoReviewSettings', next as unknown as JsonValue)
         .catch(() => {});
+    },
+    [host],
+  );
+
+  const handleLocalePreferenceChange = useCallback(
+    (next: LocalePreference) => {
+      setLocalePreference(next);
+      void host.storage.set('uiLocale', next).catch(() => {});
+      setLocale(resolveLocale(next, browserLocaleTags()));
     },
     [host],
   );
@@ -1041,7 +1082,7 @@ function PageApp({ host }: { host: HostClient }) {
         await loadReviewDetail(activeDirectory, review.id, false);
         await host.toast({
           kind: 'success',
-          message: `Added ${overrides.length} pseudocode summary item(s) for ${file.filePath}.`,
+          message: t('toast.summarizeAdded', { count: overrides.length, filePath: file.filePath }),
         });
       } catch (err) {
         await host.storage.delete('pendingSmallModelJob').catch(() => {});
@@ -1115,7 +1156,7 @@ function PageApp({ host }: { host: HostClient }) {
     });
     await host.toast({
       kind: 'info',
-      message: 'Inserted review refresh prompt into chat composer.',
+      message: t('toast.refreshPromptInserted'),
     });
   }, [host, review, freshness]);
 
@@ -1125,7 +1166,7 @@ function PageApp({ host }: { host: HostClient }) {
       void sendChallengeToAgent(
         'node',
         `file:${filePath}`,
-        `Unexplained file: ${filePath}`,
+        t('toast.unexplainedFileTitle', { filePath }),
         buildUnexplainedFilePrompt(review, filePath),
         { filePath, startLine: 1 },
       );
@@ -1142,7 +1183,7 @@ function PageApp({ host }: { host: HostClient }) {
     setSubBarMode('status');
     await host.toast({
       kind: 'info',
-      message: 'Inserted data-flow walkthrough prompt into chat composer — press Send to watch it draw.',
+      message: t('toast.explainFlowPromptInserted'),
     });
   };
 
@@ -1192,7 +1233,7 @@ function PageApp({ host }: { host: HostClient }) {
 
   const handleCopyMarkdown = useCallback(async () => {
     if (!review) return;
-    const md = exportReviewToMarkdown(review, explainMode ? undefined : files);
+    const md = exportReviewToMarkdown(review, explainMode ? undefined : files, getLocale());
     let copied = false;
     try {
       await host.writeClipboard(md);
@@ -1225,9 +1266,7 @@ function PageApp({ host }: { host: HostClient }) {
     await host
       .toast({
         kind: copied ? 'info' : 'error',
-        message: copied
-          ? 'Copied Markdown + Mermaid review to clipboard.'
-          : 'Could not access clipboard — use Export → Save Markdown (.md) instead.',
+        message: copied ? t('toast.copiedMarkdown') : t('toast.copyMarkdownFailed'),
       })
       .catch(() => {});
   }, [host, review, files, explainMode]);
@@ -1303,15 +1342,23 @@ function PageApp({ host }: { host: HostClient }) {
         }>(
           host,
           `/reviews/${encodeURIComponent(review.id)}/export`,
-          { format, ...(layouts ? { layouts } : {}) },
+          { format, ...(layouts ? { layouts } : {}), locale: getLocale() },
           { dir: targetDir },
         );
 
         const sizeKb = Math.max(1, Math.round(res.bytes / 1024));
-        const rawMsg = `Saved ${res.filename} (${sizeKb} KB) to ${res.outputPath}`;
+        const rawMsg = t('toast.exportSaved', {
+          filename: res.filename,
+          sizeKb,
+          outputPath: res.outputPath,
+        });
         const message =
           rawMsg.length > 480
-            ? `Saved ${res.filename} (${sizeKb} KB) to ...${res.outputPath.slice(-400)}`
+            ? t('toast.exportSavedTruncated', {
+                filename: res.filename,
+                sizeKb,
+                tail: res.outputPath.slice(-400),
+              })
             : rawMsg;
 
         await host
@@ -1351,7 +1398,7 @@ function PageApp({ host }: { host: HostClient }) {
             padding: '24px',
           }}
         >
-          This review has no diagrams yet.
+          {t('canvas.noDiagrams')}
         </div>
       );
     }
@@ -1477,20 +1524,20 @@ function PageApp({ host }: { host: HostClient }) {
 
     if (subBarMode === 'settings') {
       const modes: Array<{ id: AutoReviewMode; label: string }> = [
-        { id: 'off', label: 'Off' },
-        { id: 'nudge', label: 'Nudge' },
-        { id: 'auto-draft', label: 'Auto Draft' },
+        { id: 'off', label: t('settings.modeOff') },
+        { id: 'nudge', label: t('settings.modeNudge') },
+        { id: 'auto-draft', label: t('settings.modeAutoDraft') },
       ];
       const decisionModes: Array<{ id: DecisionTrackingMode; label: string }> = [
-        { id: 'on-demand', label: 'On Demand' },
-        { id: 'live-loop', label: 'Live Loop' },
+        { id: 'on-demand', label: t('settings.onDemand') },
+        { id: 'live-loop', label: t('settings.liveLoop') },
       ];
       return (
         <div style={barStyle}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
             <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
               <span style={{ color: 'var(--oc-muted, #9aa3b2)', fontWeight: 600 }}>
-                Post-turn:
+                {t('settings.postTurn')}
               </span>
               <div
                 style={{
@@ -1535,7 +1582,7 @@ function PageApp({ host }: { host: HostClient }) {
                 color: 'var(--oc-muted, #9aa3b2)',
               }}
             >
-              <span>Min logic files:</span>
+              <span>{t('settings.minLogicFiles')}</span>
               <select
                 value={autoReviewSettings.minLogicFiles}
                 onChange={(e) =>
@@ -1557,9 +1604,35 @@ function PageApp({ host }: { host: HostClient }) {
                 ))}
               </select>
             </label>
+            <label
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '5px',
+                color: 'var(--oc-muted, #9aa3b2)',
+              }}
+            >
+              <span>{t('settings.language')}</span>
+              <select
+                value={localePreference}
+                onChange={(e) => handleLocalePreferenceChange(parseLocalePreference(e.target.value))}
+                style={{
+                  padding: '2px 5px',
+                  borderRadius: '4px',
+                  border: '1px solid var(--oc-border, #2b303a)',
+                  background: 'var(--oc-elevated, #1a1d24)',
+                  color: 'var(--oc-fg, #e6e8ec)',
+                  fontSize: '11px',
+                }}
+              >
+                <option value="auto">{t('settings.localeAuto')}</option>
+                <option value="zh">{t('settings.localeZh')}</option>
+                <option value="en">{t('settings.localeEn')}</option>
+              </select>
+            </label>
             <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
               <span style={{ color: 'var(--oc-muted, #9aa3b2)', fontWeight: 600 }}>
-                Decisions:
+                {t('settings.decisions')}
               </span>
               <div
                 style={{
@@ -1568,7 +1641,7 @@ function PageApp({ host }: { host: HostClient }) {
                   border: '1px solid var(--oc-border, #2b303a)',
                   overflow: 'hidden',
                 }}
-                title="Choose whether decisions are logged only on Review in Chat (On Demand) or mid-session via workspace instructions (Live Loop)"
+                title={t('settings.decisionTrackingTitle')}
               >
                 {decisionModes.map((dm) => {
                   const active = autoReviewSettings.decisionTracking === dm.id;
@@ -1601,7 +1674,7 @@ function PageApp({ host }: { host: HostClient }) {
               </div>
             </div>
             <span style={{ color: 'var(--oc-muted, #8e96a4)', fontSize: '11px' }}>
-              Known limitation: Quick Draft (Small Model) only reads git diff and cannot capture decisions — use Review in Chat or Live Loop.
+              {t('settings.decisionsHint')}
             </span>
           </div>
           <button
@@ -1617,7 +1690,7 @@ function PageApp({ host }: { host: HostClient }) {
               fontSize: '11px',
             }}
           >
-            Done
+            {t('settings.done')}
           </button>
         </div>
       );
@@ -1630,7 +1703,7 @@ function PageApp({ host }: { host: HostClient }) {
             type="text"
             value={flowTopic}
             onChange={(e) => setFlowTopic(e.target.value)}
-            placeholder='What data flow should the agent draw? (e.g. "cost-centre handover flow")'
+            placeholder={t('explain.placeholder')}
             autoFocus
             style={{
               flex: 1,
@@ -1657,7 +1730,7 @@ function PageApp({ host }: { host: HostClient }) {
                 fontWeight: 500,
               }}
             >
-              Draft Prompt
+              {t('explain.draftPrompt')}
             </button>
             <button
               type="button"
@@ -1672,7 +1745,7 @@ function PageApp({ host }: { host: HostClient }) {
                 fontSize: '11.5px',
               }}
             >
-              Cancel
+              {t('explain.cancel')}
             </button>
           </div>
         </form>
@@ -1719,33 +1792,24 @@ function PageApp({ host }: { host: HostClient }) {
             }}
           >
             {isNudging && changeStatus ? (
-              <>
-                <strong>{changeStatus.logicFiles}</strong> logic file
-                {changeStatus.logicFiles === 1 ? '' : 's'} changed (+{changeStatus.totalAdditions}/-
-                {changeStatus.totalDeletions} vs{' '}
-                <code style={{ fontFamily: 'var(--oc-mono, monospace)' }}>
-                  {changeStatus.baseRef}
-                </code>
-                ) — no review for this commit yet
-              </>
+              t('status.nudging', {
+                count: changeStatus.logicFiles,
+                s: changeStatus.logicFiles === 1 ? '' : 's',
+                add: changeStatus.totalAdditions,
+                del: changeStatus.totalDeletions,
+                base: changeStatus.baseRef,
+              })
             ) : changeStatus?.hasFreshReview ? (
-              <>
-                Reviewed •{' '}
-                <code style={{ fontFamily: 'var(--oc-mono, monospace)' }}>
-                  {changeStatus.headRef}
-                </code>{' '}
-                up to date
-              </>
+              t('status.fresh', { head: changeStatus.headRef })
             ) : changeStatus && changeStatus.totalFiles > 0 ? (
-              <>
-                {changeStatus.logicFiles} logic / {changeStatus.totalFiles} file
-                {changeStatus.totalFiles === 1 ? '' : 's'} changed vs{' '}
-                <code style={{ fontFamily: 'var(--oc-mono, monospace)' }}>
-                  {changeStatus.baseRef}
-                </code>
-              </>
+              t('status.changedVsBase', {
+                logic: changeStatus.logicFiles,
+                total: changeStatus.totalFiles,
+                s: changeStatus.totalFiles === 1 ? '' : 's',
+                base: changeStatus.baseRef,
+              })
             ) : (
-              'Ready to draft a review or explain a flow'
+              t('status.ready')
             )}
           </span>
         </div>
@@ -1765,7 +1829,7 @@ function PageApp({ host }: { host: HostClient }) {
                 fontSize: '11px',
               }}
             >
-              Explain Flow
+              {t('explain.explainFlow')}
             </button>
           )}
           <button
@@ -1788,9 +1852,9 @@ function PageApp({ host }: { host: HostClient }) {
               fontSize: '11px',
               fontWeight: 600,
             }}
-            title="Generate a draft review from git diff using OpenChamber's Small Model (known limitation: git diff only — does not capture chat decisions)"
+            title={t('explain.quickDraftTitle')}
           >
-            {quickDraftBusy ? 'Drafting…' : 'Quick Draft'}
+            {quickDraftBusy ? t('explain.drafting') : t('explain.quickDraft')}
           </button>
           <button
             type="button"
@@ -1805,7 +1869,7 @@ function PageApp({ host }: { host: HostClient }) {
               fontSize: '11px',
             }}
           >
-            Review in Chat
+            {t('explain.reviewInChat')}
           </button>
           {isNudging && (
             <button
@@ -1820,9 +1884,9 @@ function PageApp({ host }: { host: HostClient }) {
                 cursor: 'pointer',
                 fontSize: '11px',
               }}
-              title="Mute nudge highlight for this commit"
+              title={t('explain.muteTitle')}
             >
-              Mute
+              {t('explain.mute')}
             </button>
           )}
         </div>
@@ -1887,9 +1951,9 @@ function PageApp({ host }: { host: HostClient }) {
                 cursor: 'pointer',
                 fontSize: '12px',
               }}
-              title="Configure post-turn review automation and Live Loop decision tracking"
+              title={t('settings.title')}
             >
-              <span>Settings</span>
+              <span>{t('settings.button')}</span>
               {(autoReviewSettings.mode === 'auto-draft' ||
                 autoReviewSettings.decisionTracking === 'live-loop') && (
                 <span
@@ -1919,7 +1983,7 @@ function PageApp({ host }: { host: HostClient }) {
                 fontSize: '12px',
               }}
             >
-              Refresh
+              {t('common.refresh')}
             </button>
           </div>
         </div>
@@ -1932,7 +1996,7 @@ function PageApp({ host }: { host: HostClient }) {
               type="text"
               value={flowTopic}
               onChange={(e) => setFlowTopic(e.target.value)}
-              placeholder="Explain a data flow…"
+              placeholder={t('list.explainPlaceholder')}
               style={{
                 flex: 1,
                 minWidth: 0,
@@ -1958,7 +2022,7 @@ function PageApp({ host }: { host: HostClient }) {
                 flexShrink: 0,
               }}
             >
-              Explain
+              {t('list.explainButton')}
             </button>
           </form>
         )}
@@ -1981,7 +2045,7 @@ function PageApp({ host }: { host: HostClient }) {
         <div style={{ flex: 1, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '8px' }}>
           {!activeDirectory && (
             <div style={{ color: 'var(--oc-muted, #8e96a4)', fontSize: '12px', padding: '12px 0' }}>
-              Open a project workspace to browse Whiteboard reviews.
+              {t('list.openProjectHint')}
             </div>
           )}
 
@@ -1996,9 +2060,9 @@ function PageApp({ host }: { host: HostClient }) {
                 gap: '8px',
               }}
             >
-              <div style={{ fontWeight: 500 }}>No reviews in this project yet</div>
+              <div style={{ fontWeight: 500 }}>{t('list.emptyTitle')}</div>
               <div style={{ color: 'var(--oc-muted, #8e96a4)', fontSize: '12px', lineHeight: 1.4 }}>
-                Ask your agent to map branch changes onto a visual Whiteboard review.
+                {t('list.emptyHint')}
               </div>
               <button
                 type="button"
@@ -2015,7 +2079,7 @@ function PageApp({ host }: { host: HostClient }) {
                   fontWeight: 500,
                 }}
               >
-                Explain changes in Whiteboard
+                {t('list.explainChanges')}
               </button>
             </div>
           )}
@@ -2058,7 +2122,7 @@ function PageApp({ host }: { host: HostClient }) {
                     }}
                   >
                     {depth > 0 ? '↳ ' : ''}
-                    {isExplain ? 'Explain' : `${item.baseRef} → ${item.headRef}`}
+                    {isExplain ? t('list.explainPrefix') : `${item.baseRef} → ${item.headRef}`}
                   </span>
                   <span style={{ fontSize: '11px', color: 'var(--oc-muted, #8e96a4)' }}>
                     {formatRelativeTime(item.updatedAt)}
@@ -2077,9 +2141,17 @@ function PageApp({ host }: { host: HostClient }) {
                   {item.summary}
                 </div>
                 <div style={{ display: 'flex', gap: '8px', fontSize: '11px', color: 'var(--oc-muted, #8e96a4)' }}>
-                  <span>{item.diagramCount} diagram{item.diagramCount === 1 ? '' : 's'}</span>
+                  <span>
+                    {item.diagramCount === 1
+                      ? t('list.diagrams_one', { count: item.diagramCount })
+                      : t('list.diagrams_many', { count: item.diagramCount })}
+                  </span>
                   <span>•</span>
-                  <span>{item.decisionCount} decision{item.decisionCount === 1 ? '' : 's'}</span>
+                  <span>
+                    {item.decisionCount === 1
+                      ? t('list.decisions_one', { count: item.decisionCount })
+                      : t('list.decisions_many', { count: item.decisionCount })}
+                  </span>
                 </div>
               </button>
             );
@@ -2123,7 +2195,7 @@ function PageApp({ host }: { host: HostClient }) {
                   whiteSpace: 'nowrap',
                 }}
               >
-                ← Reviews
+                {t('review.backToReviews')}
               </button>
             )}
             {!isCompact && (
@@ -2135,7 +2207,7 @@ function PageApp({ host }: { host: HostClient }) {
               <select
                 value={activeDirectory ?? ''}
                 onChange={(e) => void handleSelectProjectChange(e.target.value)}
-                title="Switch project workspace"
+                title={t('review.switchProjectTitle')}
                 style={{
                   maxWidth: '190px',
                   minWidth: '100px',
@@ -2173,7 +2245,7 @@ function PageApp({ host }: { host: HostClient }) {
               >
                 {stackedSummaries.map(({ summary: item, depth }) => {
                   const prefix = isExplainReview(item)
-                    ? 'Explain'
+                    ? t('list.explainPrefix')
                     : `${item.baseRef} → ${item.headRef}`;
                   const indent = depth > 0 ? `${'  '.repeat(depth)}↳ ` : '';
                   return (
@@ -2215,11 +2287,14 @@ function PageApp({ host }: { host: HostClient }) {
                   cursor: 'pointer',
                   whiteSpace: 'nowrap',
                 }}
-                title={`Recorded HEAD ${freshness.recordedHeadSha?.slice(0, 7) ?? ''} → current ${freshness.currentHeadSha?.slice(0, 7) ?? ''}. Click to draft a refresh prompt.`}
+                title={t('review.staleTitle', {
+                  recorded: freshness.recordedHeadSha?.slice(0, 7) ?? '',
+                  current: freshness.currentHeadSha?.slice(0, 7) ?? '',
+                })}
               >
                 {freshness.commitsBehind > 0
-                  ? `Stale (+${freshness.commitsBehind}) • Refresh`
-                  : 'Stale • Refresh'}
+                  ? t('review.staleRefreshCount', { count: freshness.commitsBehind })
+                  : t('review.staleRefresh')}
               </button>
             )}
           </div>
@@ -2247,9 +2322,9 @@ function PageApp({ host }: { host: HostClient }) {
                     fontSize: '12px',
                     whiteSpace: 'nowrap',
                   }}
-                  title="Export review as Markdown or self-contained interactive HTML"
+                  title={t('export.title')}
                 >
-                  <span>{exportBusy ? 'Saving…' : 'Export'}</span>
+                  <span>{exportBusy ? t('export.saving') : t('export.button')}</span>
                   <span style={{ fontSize: '10px', opacity: 0.8 }}>▾</span>
                 </button>
                 {exportMenuOpen && (
@@ -2293,9 +2368,9 @@ function PageApp({ host }: { host: HostClient }) {
                         textAlign: 'left',
                       }}
                     >
-                      <span style={{ fontSize: '12px', fontWeight: 600 }}>Copy Markdown</span>
+                      <span style={{ fontSize: '12px', fontWeight: 600 }}>{t('export.copyMarkdown')}</span>
                       <span style={{ fontSize: '11px', color: 'var(--oc-muted, #9aa3b2)' }}>
-                        Paste into a PR / MR description or comment
+                        {t('export.copyMarkdownDesc')}
                       </span>
                     </button>
                     <button
@@ -2320,9 +2395,9 @@ function PageApp({ host }: { host: HostClient }) {
                         textAlign: 'left',
                       }}
                     >
-                      <span style={{ fontSize: '12px', fontWeight: 600 }}>Save Markdown (.md)</span>
+                      <span style={{ fontSize: '12px', fontWeight: 600 }}>{t('export.saveMarkdown')}</span>
                       <span style={{ fontSize: '11px', color: 'var(--oc-muted, #9aa3b2)' }}>
-                        Saves to Whiteboard exports/ &amp; offers Copy Path
+                        {t('export.saveMarkdownDesc')}
                       </span>
                     </button>
                     <button
@@ -2348,10 +2423,10 @@ function PageApp({ host }: { host: HostClient }) {
                       }}
                     >
                       <span style={{ fontSize: '12px', fontWeight: 600 }}>
-                        Save Interactive HTML (.html)
+                        {t('export.saveHtml')}
                       </span>
                       <span style={{ fontSize: '11px', color: 'var(--oc-muted, #9aa3b2)' }}>
-                        Saves standalone viewer to exports/ for PR / MR Artifacts
+                        {t('export.saveHtmlDesc')}
                       </span>
                     </button>
                   </div>
@@ -2380,9 +2455,9 @@ function PageApp({ host }: { host: HostClient }) {
                 fontSize: '12px',
                 whiteSpace: 'nowrap',
               }}
-              title="Configure post-turn review automation and Live Loop decision tracking"
+              title={t('settings.title')}
             >
-              <span>Settings</span>
+              <span>{t('settings.button')}</span>
               {(autoReviewSettings.mode === 'auto-draft' ||
                 autoReviewSettings.decisionTracking === 'live-loop') && (
                 <span
@@ -2412,7 +2487,7 @@ function PageApp({ host }: { host: HostClient }) {
                 whiteSpace: 'nowrap',
               }}
             >
-              Refresh
+              {t('common.refresh')}
             </button>
           </div>
         </div>
@@ -2479,7 +2554,7 @@ function PageApp({ host }: { host: HostClient }) {
                     border: '1px solid var(--oc-border, #2b303a)',
                     overflow: 'hidden',
                   }}
-                  title="Switch between Swimlane and Graph views"
+                  title={t('review.viewModeTitle')}
                 >
                   {(['swimlane', 'graph'] as const).map((mode) => {
                     const active = sequenceView === mode;
@@ -2503,7 +2578,7 @@ function PageApp({ host }: { host: HostClient }) {
                           textTransform: 'capitalize',
                         }}
                       >
-                        {mode}
+                        {mode === 'swimlane' ? t('review.viewSwimlane') : t('review.viewGraph')}
                       </button>
                     );
                   })}
@@ -2518,7 +2593,7 @@ function PageApp({ host }: { host: HostClient }) {
                     border: '1px solid var(--oc-border, #2b303a)',
                     overflow: 'hidden',
                   }}
-                  title="Switch diagram spacing density"
+                  title={t('review.densityTitle')}
                 >
                   {(['compact', 'wide'] as const).map((mode) => {
                     const active = layoutDensity === mode;
@@ -2542,7 +2617,7 @@ function PageApp({ host }: { host: HostClient }) {
                           textTransform: 'capitalize',
                         }}
                       >
-                        {mode}
+                        {mode === 'compact' ? t('review.densityCompact') : t('review.densityWide')}
                       </button>
                     );
                   })}
@@ -2553,18 +2628,20 @@ function PageApp({ host }: { host: HostClient }) {
                 <>
                   {(
                     [
-                      { id: 'canvas', label: 'Canvas' },
-                      { id: 'flow', label: 'Walkthrough' },
-                      ...(!explainMode ? [{ id: 'diff', label: `Diff (${files.length})` }] : []),
-                      { id: 'decisions', label: `Decisions (${decisions.length})` },
+                      { id: 'canvas', label: t('review.tabCanvas') },
+                      { id: 'flow', label: t('review.tabWalkthrough') },
+                      ...(!explainMode
+                        ? [{ id: 'diff', label: t('review.tabDiff', { count: files.length }) }]
+                        : []),
+                      { id: 'decisions', label: t('review.tabDecisions', { count: decisions.length }) },
                     ] as Array<{ id: CompactTab; label: string }>
-                  ).map((t) => {
-                    const active = compactTab === t.id;
+                  ).map((tab) => {
+                    const active = compactTab === tab.id;
                     return (
                       <button
-                        key={t.id}
+                        key={tab.id}
                         type="button"
-                        onClick={() => setCompactTab(t.id)}
+                        onClick={() => setCompactTab(tab.id)}
                         style={{
                           padding: '4px 9px',
                           borderRadius: 'var(--oc-radius, 6px)',
@@ -2580,7 +2657,7 @@ function PageApp({ host }: { host: HostClient }) {
                           fontWeight: 500,
                         }}
                       >
-                        {t.label}
+                        {tab.label}
                       </button>
                     );
                   })}
@@ -2614,7 +2691,7 @@ function PageApp({ host }: { host: HostClient }) {
                       whiteSpace: 'nowrap',
                     }}
                   >
-                    Walkthrough
+                    {t('review.tabWalkthrough')}
                   </button>
 
                   {!explainMode && (
@@ -2645,7 +2722,7 @@ function PageApp({ host }: { host: HostClient }) {
                         whiteSpace: 'nowrap',
                       }}
                     >
-                      Diff ({files.length})
+                      {t('review.tabDiff', { count: files.length })}
                     </button>
                   )}
 
@@ -2679,7 +2756,7 @@ function PageApp({ host }: { host: HostClient }) {
                       whiteSpace: 'nowrap',
                     }}
                   >
-                    <span>Decisions ({decisions.length})</span>
+                    <span>{t('review.tabDecisions', { count: decisions.length })}</span>
                     {autonomousCount > 0 && (
                       <span
                         style={{
@@ -2688,7 +2765,7 @@ function PageApp({ host }: { host: HostClient }) {
                           borderRadius: '999px',
                           background: 'var(--oc-warning, #f59e0b)',
                         }}
-                        title={`${autonomousCount} agent-autonomous decision(s)`}
+                        title={t('review.autonomousCount', { count: autonomousCount })}
                       />
                     )}
                   </button>
@@ -2706,9 +2783,9 @@ function PageApp({ host }: { host: HostClient }) {
                       fontSize: '11px',
                       whiteSpace: 'nowrap',
                     }}
-                    title={drawerOpen ? 'Expand diagram to full width' : 'Show side drawer'}
+                    title={drawerOpen ? t('review.drawerToggleTitleHide') : t('review.drawerToggleTitleShow')}
                   >
-                    {drawerOpen ? 'Hide Drawer' : 'Show Drawer'}
+                    {drawerOpen ? t('review.hideDrawer') : t('review.showDrawer')}
                   </button>
                 </>
               )}
@@ -2742,12 +2819,12 @@ function PageApp({ host }: { host: HostClient }) {
               }}
             >
               <div style={{ fontWeight: 600, fontSize: '15px' }}>
-                No Whiteboard diagrams yet {activeDirectory ? `for ${basenameOf(activeDirectory)}` : ''}
+                {activeDirectory
+                  ? t('canvas.noDiagramsTitleFor', { project: basenameOf(activeDirectory) })
+                  : t('canvas.noDiagramsTitle')}
               </div>
               <div style={{ fontSize: '13px', lineHeight: 1.5, color: 'var(--oc-muted, #9aa3b2)' }}>
-                {activeDirectory
-                  ? 'Ask your OpenCode agent to explain how a data flow works on any branch, or review branch changes with code-anchored diagrams.'
-                  : 'Open a project workspace in OpenChamber to inspect Whiteboard reviews.'}
+                {activeDirectory ? t('canvas.emptyHint') : t('canvas.openWorkspaceHint')}
               </div>
               {activeDirectory && (
                 <>
@@ -2759,7 +2836,7 @@ function PageApp({ host }: { host: HostClient }) {
                       type="text"
                       value={flowTopic}
                       onChange={(e) => setFlowTopic(e.target.value)}
-                      placeholder='Explain data flow for… (e.g. "handover dialog")'
+                      placeholder={t('canvas.explainPlaceholder')}
                       style={{
                         flex: 1,
                         padding: '6px 10px',
@@ -2784,7 +2861,7 @@ function PageApp({ host }: { host: HostClient }) {
                         whiteSpace: 'nowrap',
                       }}
                     >
-                      Explain Data Flow
+                      {t('canvas.explainDataFlow')}
                     </button>
                   </form>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
@@ -2802,9 +2879,9 @@ function PageApp({ host }: { host: HostClient }) {
                         fontSize: '12px',
                         fontWeight: 500,
                       }}
-                      title="Generate a draft review directly using OpenChamber's Small Model (known limitation: git diff only — does not capture chat decisions)"
+                      title={t('canvas.quickDraftTitle')}
                     >
-                      {quickDraftBusy ? 'Drafting Review…' : 'Quick Draft (Small Model)'}
+                      {quickDraftBusy ? t('canvas.draftingReview') : t('canvas.quickDraftSmallModel')}
                     </button>
                     <button
                       type="button"
@@ -2820,7 +2897,7 @@ function PageApp({ host }: { host: HostClient }) {
                         fontWeight: 500,
                       }}
                     >
-                      Review Branch Diff (Chat)
+                      {t('canvas.reviewBranchDiffChat')}
                     </button>
                   </div>
                 </>
@@ -2886,7 +2963,7 @@ function PageApp({ host }: { host: HostClient }) {
                     background: 'var(--oc-border, #2b303a)',
                     flexShrink: 0,
                   }}
-                  title="Drag to resize canvas and drawer"
+                  title={t('canvas.resizeTitle')}
                 />
                 <section
                   style={{
@@ -2912,6 +2989,9 @@ function PageApp({ host }: { host: HostClient }) {
   );
 }
 
+const initialLocale = resolveLocale('auto', browserLocaleTags());
+setLocale(initialLocale);
+document.documentElement.lang = initialLocale === 'zh' ? 'zh-CN' : 'en';
 const host = connectHost();
 const rootEl = document.getElementById('root');
 if (rootEl) {

@@ -18,6 +18,7 @@ import {
   type NodeProps,
 } from '@xyflow/react';
 import { normalizeRelPath } from '../shared/coverage.ts';
+import { hasMessageKey, t, type MessageKey } from '../shared/i18n.ts';
 import type {
   ChangeStatus,
   CodeAnchor,
@@ -34,6 +35,7 @@ import {
   type WhiteboardEdgeData,
   type WhiteboardNodeData,
 } from './layout.ts';
+import { useLocale } from './useLocale.ts';
 
 export interface SelectionTarget {
   id: string;
@@ -68,13 +70,13 @@ const CanvasCallbacksContext = createContext<CanvasCallbacks>({
   highlightedFilePath: null,
 });
 
-const KIND_META: Record<NodeKind, { label: string; color: string; bg: string }> = {
-  service: { label: 'Service', color: '#a78bfa', bg: 'rgba(167, 139, 250, 0.14)' },
-  component: { label: 'Component', color: '#60a5fa', bg: 'rgba(96, 165, 250, 0.14)' },
-  database: { label: 'Database', color: '#34d399', bg: 'rgba(52, 211, 153, 0.14)' },
-  actor: { label: 'Actor', color: '#f472b6', bg: 'rgba(244, 114, 182, 0.14)' },
-  function: { label: 'Function', color: '#38bdf8', bg: 'rgba(56, 189, 248, 0.14)' },
-  entity: { label: 'Entity', color: '#fbbf24', bg: 'rgba(251, 191, 36, 0.14)' },
+const KIND_META: Record<NodeKind, { color: string; bg: string }> = {
+  service: { color: '#a78bfa', bg: 'rgba(167, 139, 250, 0.14)' },
+  component: { color: '#60a5fa', bg: 'rgba(96, 165, 250, 0.14)' },
+  database: { color: '#34d399', bg: 'rgba(52, 211, 153, 0.14)' },
+  actor: { color: '#f472b6', bg: 'rgba(244, 114, 182, 0.14)' },
+  function: { color: '#38bdf8', bg: 'rgba(56, 189, 248, 0.14)' },
+  entity: { color: '#fbbf24', bg: 'rgba(251, 191, 36, 0.14)' },
 };
 
 const STATUS_COLORS: Record<ChangeStatus, string> = {
@@ -140,6 +142,7 @@ function buildRoundedPolylinePath(rawPoints: Point[], radius = 10): string {
 }
 
 function WhiteboardNodeCard({ data }: NodeProps<Node<WhiteboardNodeData>>) {
+  useLocale();
   const { node, selected, estimatedHeight, width } = data;
   const { onChallengeNode, highlightedFilePath } = useContext(CanvasCallbacksContext);
   const status: ChangeStatus = node.changeStatus ?? 'unchanged';
@@ -152,10 +155,11 @@ function WhiteboardNodeCard({ data }: NodeProps<Node<WhiteboardNodeData>>) {
       ? 'var(--oc-info-text, #38bdf8)'
       : STATUS_COLORS[status];
   const kindInfo = KIND_META[node.kind] ?? {
-    label: node.kind,
     color: 'var(--oc-primary-text, #60a5fa)',
     bg: 'var(--oc-muted-surface, #242933)',
   };
+  const kindKey = `nodeKind.${node.kind}`;
+  const kindLabel = hasMessageKey(kindKey) ? t(kindKey) : node.kind;
 
   return (
     <div
@@ -190,7 +194,7 @@ function WhiteboardNodeCard({ data }: NodeProps<Node<WhiteboardNodeData>>) {
             color: kindInfo.color,
           }}
         >
-          {kindInfo.label}
+          {kindLabel}
         </span>
         {node.changeStatus && node.changeStatus !== 'unchanged' && (
           <span
@@ -201,7 +205,7 @@ function WhiteboardNodeCard({ data }: NodeProps<Node<WhiteboardNodeData>>) {
               color: STATUS_COLORS[status],
             }}
           >
-            {node.changeStatus}
+            {t(`changeStatus.${status}` as MessageKey)}
           </span>
         )}
       </div>
@@ -283,9 +287,9 @@ function WhiteboardNodeCard({ data }: NodeProps<Node<WhiteboardNodeData>>) {
               fontWeight: 500,
               cursor: 'pointer',
             }}
-            title="Ask OpenCode agent about this node"
+            title={t('canvas.askAgentTitle')}
           >
-            Ask Agent
+            {t('canvas.askAgent')}
           </button>
         )}
       </div>
@@ -309,6 +313,7 @@ function WhiteboardEdgeLine({
   markerEnd,
   data,
 }: EdgeProps<Edge<WhiteboardEdgeData>>) {
+  useLocale();
   const { onSelectTarget, selectedId, activeStepEdgeId, draggedNodeIds, highlightedFilePath } =
     useContext(CanvasCallbacksContext);
 
@@ -628,7 +633,7 @@ export function DiagramCanvas({
           padding: '24px',
         }}
       >
-        This review has no diagrams yet.
+        {t('canvas.noDiagrams')}
       </div>
     );
   }
@@ -636,7 +641,7 @@ export function DiagramCanvas({
   if (layoutError) {
     return (
       <div style={{ padding: '16px', color: 'var(--oc-error-text, #ff8a80)', fontSize: '13px' }}>
-        Failed to lay out diagram: {layoutError}
+        {t('canvas.layoutFailed', { message: layoutError })}
       </div>
     );
   }
@@ -755,7 +760,7 @@ export function DiagramCanvas({
                 fontSize: '11px',
               }}
             >
-              Prev
+              {t('canvas.prev')}
             </button>
 
             <span
@@ -769,8 +774,17 @@ export function DiagramCanvas({
               title={activeStepEdge?.label ?? undefined}
             >
               {stepIndex === null
-                ? `Walkthrough (${orderedSteps.length} steps)`
-                : `Step ${stepIndex + 1}/${orderedSteps.length}${activeStepEdge?.label ? `: ${activeStepEdge.label}` : ''}`}
+                ? t('canvas.walkthroughSteps', { count: orderedSteps.length })
+                : activeStepEdge?.label
+                  ? t('canvas.stepProgressLabel', {
+                      index: stepIndex + 1,
+                      total: orderedSteps.length,
+                      label: activeStepEdge.label,
+                    })
+                  : t('canvas.stepProgress', {
+                      index: stepIndex + 1,
+                      total: orderedSteps.length,
+                    })}
             </span>
 
             <button
@@ -793,7 +807,7 @@ export function DiagramCanvas({
                 opacity: stepIndex === orderedSteps.length - 1 ? 0.5 : 1,
               }}
             >
-              {stepIndex === null ? 'Start' : 'Next'}
+              {stepIndex === null ? t('canvas.start') : t('canvas.next')}
             </button>
 
             {stepIndex !== null && (
@@ -810,7 +824,7 @@ export function DiagramCanvas({
                   fontSize: '11px',
                 }}
               >
-                Reset
+                {t('canvas.reset')}
               </button>
             )}
           </div>

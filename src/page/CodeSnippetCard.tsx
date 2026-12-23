@@ -1,5 +1,7 @@
 import React from 'react';
+import { t } from '../shared/i18n.ts';
 import type { CodeAnchor, FileSnippetResponse } from '../shared/schema.ts';
+import { useLocale } from './useLocale.ts';
 
 interface CodeSnippetCardProps {
   anchor: CodeAnchor;
@@ -22,6 +24,7 @@ export function CodeSnippetCard({
   onJumpToDiff,
   onClose,
 }: CodeSnippetCardProps) {
+  useLocale();
   return (
     <div
       style={{
@@ -38,7 +41,7 @@ export function CodeSnippetCard({
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
         <div style={{ minWidth: 0 }}>
           <div style={{ fontSize: '12px', fontWeight: 600 }}>
-            {label ?? 'Anchored Code'}
+            {label ?? t('snippet.anchoredCode')}
             {anchor.symbol ? ` · ${anchor.symbol}` : ''}
           </div>
           <div
@@ -72,7 +75,7 @@ export function CodeSnippetCard({
                 fontWeight: 500,
               }}
             >
-              View in Diff
+              {t('snippet.viewInDiff')}
             </button>
           )}
           <button
@@ -88,13 +91,13 @@ export function CodeSnippetCard({
               fontSize: '11px',
             }}
           >
-            Close
+            {t('snippet.close')}
           </button>
         </div>
       </div>
 
       {loading && (
-        <div style={{ fontSize: '12px', color: 'var(--oc-muted, #8e96a4)' }}>Loading file snippet...</div>
+        <div style={{ fontSize: '12px', color: 'var(--oc-muted, #8e96a4)' }}>{t('snippet.loading')}</div>
       )}
 
       {error && (

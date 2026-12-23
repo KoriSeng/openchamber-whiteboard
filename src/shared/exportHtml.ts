@@ -1,4 +1,5 @@
 import { findUnexplainedLogicFiles, matchesLensPath, normalizeRelPath } from './coverage.ts';
+import { viewerMessages, type Locale } from './i18n.ts';
 import type {
   ClassifiedFileDiff,
   CodeAnchor,
@@ -32,6 +33,7 @@ export interface ExportedDiagramLayout {
 export interface ExportHtmlOptions {
   layouts?: Record<string, ExportedDiagramLayout>;
   projectName?: string;
+  locale?: Locale;
 }
 
 function basenameOf(rawPath?: string): string {
@@ -251,6 +253,7 @@ interface HtmlSnapshotPayload {
   layouts: Record<string, ExportedDiagramLayout>;
   unexplainedPaths: string[];
   anchoredPaths: string[];
+  i18n: Record<string, string>;
 }
 
 function collectAllAnchoredPaths(review: WhiteboardReview): string[] {
@@ -390,7 +393,63 @@ function buildViewerScript(): string {
 (function () {
   var rawEl = document.getElementById('wb-data');
   if (!rawEl) return;
-  var DATA = JSON.parse(rawEl.textContent || '{}');
+  const DATA = JSON.parse(rawEl.textContent || '{}');
+  var I18N = DATA.i18n || {};
+  function T(k, vars) {
+    var msg = Object.prototype.hasOwnProperty.call(I18N, k) ? I18N[k] : k;
+    if (vars) {
+      msg = String(msg).replace(/\\{(\\w+)\\}/g, function (m, name) {
+        return Object.prototype.hasOwnProperty.call(vars, name) ? String(vars[name]) : m;
+      });
+    }
+    return String(msg);
+  }
+  function kindLabel(kind) {
+    var labels = {
+      service: T('wb.nodeKind.service'),
+      component: T('wb.nodeKind.component'),
+      database: T('wb.nodeKind.database'),
+      actor: T('wb.nodeKind.actor'),
+      'function': T('wb.nodeKind.function'),
+      entity: T('wb.nodeKind.entity')
+    };
+    return Object.prototype.hasOwnProperty.call(labels, kind) ? labels[kind] : String(kind || '').toUpperCase();
+  }
+  function changeStatusLabel(status) {
+    var labels = {
+      added: T('wb.changeStatus.added'),
+      modified: T('wb.changeStatus.modified'),
+      deleted: T('wb.changeStatus.deleted'),
+      unchanged: T('wb.changeStatus.unchanged')
+    };
+    return Object.prototype.hasOwnProperty.call(labels, status) ? labels[status] : String(status || '').toUpperCase();
+  }
+  function severityLabel(sev) {
+    var labels = {
+      security: T('wb.severity.security'),
+      breaking: T('wb.severity.breaking'),
+      warning: T('wb.severity.warning'),
+      info: T('wb.severity.info')
+    };
+    return Object.prototype.hasOwnProperty.call(labels, sev) ? labels[sev] : String(sev || 'info').toUpperCase();
+  }
+  function autonomyLabel(autonomy) {
+    var labels = {
+      'agent-autonomous': T('wb.autonomy.agent-autonomous'),
+      'user-directed': T('wb.autonomy.user-directed')
+    };
+    return Object.prototype.hasOwnProperty.call(labels, autonomy) ? labels[autonomy] : String(autonomy || '');
+  }
+  function importanceLabel(importance) {
+    var labels = {
+      high: T('wb.importance.high'),
+      medium: T('wb.importance.medium'),
+      low: T('wb.importance.low')
+    };
+    return Object.prototype.hasOwnProperty.call(labels, importance)
+      ? labels[importance]
+      : String(importance || 'medium').toUpperCase();
+  }
   var review = DATA.review || {};
   var files = Array.isArray(DATA.files) ? DATA.files : [];
   var layouts = DATA.layouts || {};
@@ -571,7 +630,7 @@ function buildViewerScript(): string {
       }));
       g.appendChild(svgEl('text', {
         x: x + 10, y: 33, fill: kindColor(n.kind), 'font-size': 10, 'font-weight': 700
-      }, String(n.kind || '').toUpperCase()));
+      }, kindLabel(n.kind)));
       g.appendChild(svgEl('text', {
         x: x + 10, y: 52, fill: '#f3f4f6', 'font-size': 12, 'font-weight': 600
       }, (n.label || '').slice(0, 24)));
@@ -668,7 +727,7 @@ function buildViewerScript(): string {
       }));
       g.appendChild(svgEl('text', {
         x: box.x + 12, y: box.y + 20, fill: kindColor(node.kind), 'font-size': 10, 'font-weight': 700
-      }, String(node.kind || '').toUpperCase() + (node.changeStatus ? ' · ' + node.changeStatus.toUpperCase() : '')));
+      }, kindLabel(node.kind) + (node.changeStatus ? ' · ' + changeStatusLabel(node.changeStatus) : '')));
       g.appendChild(svgEl('text', {
         x: box.x + 12, y: box.y + 39, fill: '#f3f4f6', 'font-size': 13, 'font-weight': 600
       }, (node.label || '').slice(0, 28)));
@@ -697,16 +756,16 @@ function buildViewerScript(): string {
     var header = el('header', 'wb-header');
     var hTop = el('div', 'wb-header-top');
     var hLeft = el('div');
-    hLeft.appendChild(el('h1', 'wb-title', review.summary || 'Whiteboard Review'));
+    hLeft.appendChild(el('h1', 'wb-title', review.summary || T('wb.untitled')));
     var meta = el('div', 'wb-meta');
     if (DATA.projectName) meta.appendChild(el('span', 'wb-pill', DATA.projectName));
-    meta.appendChild(el('span', 'wb-pill accent', DATA.isExplain ? 'Explain Flow' : (review.baseRef + '...' + review.headRef)));
+    meta.appendChild(el('span', 'wb-pill accent', DATA.isExplain ? T('wb.explainFlow') : (review.baseRef + '...' + review.headRef)));
     if (review.headSha) meta.appendChild(el('span', 'wb-pill', review.headSha.slice(0, 7)));
-    if (review.updatedAt) meta.appendChild(el('span', '', 'Updated ' + review.updatedAt.slice(0, 19).replace('T', ' ') + ' UTC'));
+    if (review.updatedAt) meta.appendChild(el('span', '', T('wb.updated', { time: review.updatedAt.slice(0, 19).replace('T', ' ') })));
     hLeft.appendChild(meta);
     hTop.appendChild(hLeft);
 
-    var themeBtn = el('button', 'wb-btn', 'Toggle Theme');
+    var themeBtn = el('button', 'wb-btn', T('wb.toggleTheme'));
     themeBtn.type = 'button';
     themeBtn.addEventListener('click', function () {
       var cur = document.documentElement.getAttribute('data-theme');
@@ -730,14 +789,14 @@ function buildViewerScript(): string {
     });
 
     var stats = el('div', 'wb-stats');
-    stats.appendChild(el('span', '', files.length + ' files (' + logicCount + ' logic, +' + addSum + '/-' + delSum + ')'));
-    stats.appendChild(el('span', '', callouts.length + ' callouts'));
-    stats.appendChild(el('span', '', decisions.length + ' decisions'));
+    stats.appendChild(el('span', '', T('wb.filesSummary', { files: files.length, logic: logicCount, add: addSum, del: delSum })));
+    stats.appendChild(el('span', '', T('wb.calloutsCount', { count: callouts.length })));
+    stats.appendChild(el('span', '', T('wb.decisionsCount', { count: decisions.length })));
     if (logicCount > 0) {
-      stats.appendChild(el('span', 'wb-pill success', 'Session reviewed ' + verifiedLogic + '/' + logicCount + ' logic'));
+      stats.appendChild(el('span', 'wb-pill success', T('wb.sessionReviewed', { verified: verifiedLogic, total: logicCount })));
     }
     if (unexplainedSet.size > 0) {
-      var unexpBtn = el('button', 'wb-btn wb-pill warn', 'Unexplained (' + unexplainedSet.size + ')');
+      var unexpBtn = el('button', 'wb-btn wb-pill warn', T('wb.unexplainedFilter', { count: unexplainedSet.size }));
       unexpBtn.type = 'button';
       unexpBtn.addEventListener('click', function () {
         state.catFilter = 'unexplained';
@@ -756,7 +815,7 @@ function buildViewerScript(): string {
       var sHead = el('div', 'wb-sec-head');
       var tabs = el('div', 'wb-tabs');
       diagrams.forEach(function (d) {
-        var b = el('button', 'wb-btn' + (state.diagramId === d.id ? ' active' : ''), d.title + ' (' + d.type + ')');
+        var b = el('button', 'wb-btn' + (state.diagramId === d.id ? ' active' : ''), T('wb.diagramTab', { title: d.title, type: d.type }));
         b.type = 'button';
         b.addEventListener('click', function () {
           state.diagramId = d.id;
@@ -769,9 +828,9 @@ function buildViewerScript(): string {
 
       var zControls = el('div', 'wb-tabs');
       [
-        ['Zoom -', function () { state.zoom = Math.max(0.5, Number((state.zoom - 0.15).toFixed(2))); renderAll(); }],
-        ['Fit (' + Math.round(state.zoom * 100) + '%)', function () { state.zoom = 1; renderAll(); }],
-        ['Zoom +', function () { state.zoom = Math.min(2.0, Number((state.zoom + 0.15).toFixed(2))); renderAll(); }]
+        [T('wb.zoomOut'), function () { state.zoom = Math.max(0.5, Number((state.zoom - 0.15).toFixed(2))); renderAll(); }],
+        [T('wb.fit', { percent: Math.round(state.zoom * 100) }), function () { state.zoom = 1; renderAll(); }],
+        [T('wb.zoomIn'), function () { state.zoom = Math.min(2.0, Number((state.zoom + 0.15).toFixed(2))); renderAll(); }]
       ].forEach(function (pair) {
         var zb = el('button', 'wb-btn', pair[0]);
         zb.type = 'button';
@@ -792,8 +851,8 @@ function buildViewerScript(): string {
 
       if (state.selectedAnchor) {
         var abar = el('div', 'wb-anchor-bar');
-        abar.appendChild(el('span', '', 'Selected anchor: ' + formatAnchor(state.selectedAnchor)));
-        var clr = el('button', 'wb-btn', 'Clear');
+        abar.appendChild(el('span', '', T('wb.selectedAnchor', { anchor: formatAnchor(state.selectedAnchor) })));
+        var clr = el('button', 'wb-btn', T('wb.clear'));
         clr.type = 'button';
         clr.addEventListener('click', function () { state.selectedAnchor = null; state.highlightedFile = null; renderAll(); });
         abar.appendChild(clr);
@@ -805,14 +864,14 @@ function buildViewerScript(): string {
     // Callouts
     if (callouts.length > 0) {
       var cSec = el('section', 'wb-section');
-      cSec.appendChild(el('h2', 'wb-sec-title', 'Callouts & Risks (' + callouts.length + ')'));
+      cSec.appendChild(el('h2', 'wb-sec-title', T('wb.calloutsTitle', { count: callouts.length })));
       var cGrid = el('div', 'wb-grid');
       callouts.forEach(function (c) {
         var card = el('div', 'wb-card ' + (c.severity || 'info'));
         var top = el('div', 'wb-sec-head');
         top.appendChild(el('strong', '', c.title));
         var sevCls = c.severity === 'security' ? 'danger' : (c.severity === 'info' ? 'info' : 'warn');
-        top.appendChild(el('span', 'wb-pill ' + sevCls, String(c.severity || 'info').toUpperCase()));
+        top.appendChild(el('span', 'wb-pill ' + sevCls, severityLabel(c.severity)));
         card.appendChild(top);
         card.appendChild(el('div', 'wb-muted', c.body));
         if (c.anchor) {
@@ -831,12 +890,12 @@ function buildViewerScript(): string {
     if (decisions.length > 0) {
       var dSec = el('section', 'wb-section');
       var dHead = el('div', 'wb-sec-head');
-      dHead.appendChild(el('h2', 'wb-sec-title', 'Decision Log (' + decisions.length + ')'));
+      dHead.appendChild(el('h2', 'wb-sec-title', T('wb.decisionsTitle', { count: decisions.length })));
       var dTabs = el('div', 'wb-tabs');
       [
-        ['all', 'All (' + decisions.length + ')'],
-        ['agent-autonomous', 'Agent-Autonomous'],
-        ['user-directed', 'User-Directed']
+        ['all', T('wb.decisionsAll', { count: decisions.length })],
+        ['agent-autonomous', T('wb.autonomyAgentTab')],
+        ['user-directed', T('wb.autonomyUserTab')]
       ].forEach(function (pair) {
         var b = el('button', 'wb-btn' + (state.decFilter === pair[0] ? ' active' : ''), pair[1]);
         b.type = 'button';
@@ -854,11 +913,11 @@ function buildViewerScript(): string {
         var top = el('div', 'wb-sec-head');
         top.appendChild(el('strong', '', dec.title));
         var isAuto = dec.autonomy === 'agent-autonomous';
-        top.appendChild(el('span', 'wb-pill ' + (isAuto ? 'warn' : 'accent'), dec.autonomy));
+        top.appendChild(el('span', 'wb-pill ' + (isAuto ? 'warn' : 'accent'), autonomyLabel(dec.autonomy)));
         card.appendChild(top);
         card.appendChild(el('div', '', dec.rationale));
         if (Array.isArray(dec.alternativesConsidered) && dec.alternativesConsidered.length > 0) {
-          card.appendChild(el('div', 'wb-muted', 'Alternatives considered:'));
+          card.appendChild(el('div', 'wb-muted', T('wb.alternatives')));
           var ul = el('ul', 'wb-alts');
           dec.alternativesConsidered.forEach(function (alt) { ul.appendChild(el('li', '', alt)); });
           card.appendChild(ul);
@@ -884,11 +943,11 @@ function buildViewerScript(): string {
       var fSec = el('section', 'wb-section');
       fSec.id = 'wb-diff-sec';
       var fHead = el('div', 'wb-sec-head');
-      fHead.appendChild(el('h2', 'wb-sec-title', 'Changed Files (' + files.length + ')'));
+      fHead.appendChild(el('h2', 'wb-sec-title', T('wb.changedFilesTitle', { count: files.length })));
       var search = el('input', 'wb-search');
       search.type = 'search';
       search.id = 'wb-search';
-      search.placeholder = 'Filter file or symbol (/)';
+      search.placeholder = T('wb.searchPlaceholder');
       search.value = state.search;
       search.addEventListener('input', function (e) {
         state.search = e.target.value;
@@ -899,8 +958,8 @@ function buildViewerScript(): string {
 
       if (lenses.length > 0) {
         var lRow = el('div', 'wb-tabs');
-        lRow.appendChild(el('span', 'wb-muted', 'Lenses:'));
-        var allL = el('button', 'wb-btn' + (state.lensId === 'all' ? ' active' : ''), 'All');
+        lRow.appendChild(el('span', 'wb-muted', T('wb.lenses')));
+        var allL = el('button', 'wb-btn' + (state.lensId === 'all' ? ' active' : ''), T('wb.all'));
         allL.type = 'button';
         allL.addEventListener('click', function () { state.lensId = 'all'; renderAll(); });
         lRow.appendChild(allL);
@@ -915,11 +974,11 @@ function buildViewerScript(): string {
 
       var cRow = el('div', 'wb-tabs');
       [
-        ['all', 'All (' + files.length + ')'],
-        ['logic', 'Logic Only'],
-        ['unexplained', 'Unexplained (' + unexplainedSet.size + ')'],
-        ['test', 'Tests'],
-        ['docs', 'Docs']
+        ['all', T('wb.filesAll', { count: files.length })],
+        ['logic', T('wb.filterLogic')],
+        ['unexplained', T('wb.unexplainedFilter', { count: unexplainedSet.size })],
+        ['test', T('wb.filterTests')],
+        ['docs', T('wb.filterDocs')]
       ].forEach(function (pair) {
         var b = el('button', 'wb-btn' + (state.catFilter === pair[0] ? ' active' : ''), pair[1]);
         b.type = 'button';
@@ -963,7 +1022,7 @@ function buildViewerScript(): string {
     });
 
     if (filtered.length === 0) {
-      holder.appendChild(el('div', 'wb-muted', 'No files match the current filter.'));
+      holder.appendChild(el('div', 'wb-muted', T('wb.noMatch')));
       return;
     }
 
@@ -976,7 +1035,7 @@ function buildViewerScript(): string {
       var left = el('div', 'wb-file-left');
       var chk = document.createElement('input');
       chk.type = 'checkbox';
-      chk.title = 'Mark reviewed in this session';
+      chk.title = T('wb.markReviewed');
       chk.checked = state.verified.has(norm);
       chk.addEventListener('change', function () {
         if (chk.checked) state.verified.add(norm); else state.verified.delete(norm);
@@ -994,13 +1053,13 @@ function buildViewerScript(): string {
       });
       left.appendChild(pathBtn);
       left.appendChild(el('span', 'wb-pill', f.category + ' · +' + f.additions + '/-' + f.deletions));
-      if (unexplainedSet.has(norm)) left.appendChild(el('span', 'wb-pill warn', 'unexplained'));
+      if (unexplainedSet.has(norm)) left.appendChild(el('span', 'wb-pill warn', T('wb.unexplainedBadge')));
       head.appendChild(left);
 
       var right = el('div', 'wb-tabs');
       if (Array.isArray(f.overrides) && f.overrides.length > 0) {
         var showingRaw = state.rawDiffFiles.has(f.filePath);
-        var toggleBtn = el('button', 'wb-btn', showingRaw ? 'Show Summary' : 'Show Raw Diff');
+        var toggleBtn = el('button', 'wb-btn', showingRaw ? T('wb.showSummary') : T('wb.showRawDiff'));
         toggleBtn.type = 'button';
         toggleBtn.addEventListener('click', function () {
           state.expandedFiles.add(f.filePath);
@@ -1028,7 +1087,7 @@ function buildViewerScript(): string {
         if (hasOverrides && !showRaw) {
           f.overrides.forEach(function (ov) {
             var ovCard = el('div', 'wb-override');
-            ovCard.appendChild(el('strong', '', ov.symbol + ' (' + String(ov.importance || 'medium').toUpperCase() + ')'));
+            ovCard.appendChild(el('strong', '', ov.symbol + ' (' + importanceLabel(ov.importance) + ')'));
             var pre = el('pre', 'wb-pre', ov.pseudocode);
             ovCard.appendChild(pre);
             body.appendChild(ovCard);
@@ -1085,6 +1144,7 @@ export function exportReviewToHtml(
   }
 
   const { projectDir: _omittedProjectDir, ...safeReview } = review;
+  const locale: Locale = options.locale ?? 'en';
   const unexplainedPaths = findUnexplainedLogicFiles(review, safeFiles);
   const anchoredPaths = collectAllAnchoredPaths(review);
 
@@ -1097,6 +1157,7 @@ export function exportReviewToHtml(
     layouts,
     unexplainedPaths,
     anchoredPaths,
+    i18n: viewerMessages(locale),
   };
 
   const escapedJson = escapeJsonForScript(JSON.stringify(snapshot));
@@ -1107,7 +1168,7 @@ export function exportReviewToHtml(
 
   return [
     '<!doctype html>',
-    '<html lang="en">',
+    `<html lang="${locale === 'zh' ? 'zh-CN' : 'en'}">`,
     '<head>',
     '<meta charset="utf-8" />',
     '<meta name="viewport" content="width=device-width, initial-scale=1" />',
