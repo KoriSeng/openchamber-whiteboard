@@ -552,7 +552,7 @@ function PageApp({ host }: { host: HostClient }) {
       ) {
         const promptDir = item.directory ?? selectedDirRef.current ?? hostDirRef.current;
         void host.compose({
-          text: buildWhiteboardReviewPrompt(promptDir, item.sessionTitle),
+          text: buildWhiteboardReviewPrompt(promptDir, item.sessionTitle, getLocale()),
           mode: 'replace',
         });
         void host.toast({
@@ -827,7 +827,7 @@ function PageApp({ host }: { host: HostClient }) {
   const handleChallengeNode = useCallback(
     (node: DiagramNode) => {
       if (!review) return;
-      const prompt = buildNodeChallengePrompt(review, node);
+      const prompt = buildNodeChallengePrompt(review, node, getLocale());
       void sendChallengeToAgent('node', node.id, t('toast.verifyNode', { label: node.label }), prompt, node.anchor);
     },
     [review, sendChallengeToAgent],
@@ -836,7 +836,7 @@ function PageApp({ host }: { host: HostClient }) {
   const handleChallengeDecision = useCallback(
     (decision: DecisionEntry) => {
       if (!review) return;
-      const prompt = buildDecisionChallengePrompt(review, decision);
+      const prompt = buildDecisionChallengePrompt(review, decision, getLocale());
       void sendChallengeToAgent(
         'decision',
         decision.id,
@@ -850,7 +850,7 @@ function PageApp({ host }: { host: HostClient }) {
 
   const handleAskCreateReview = async () => {
     await host.compose({
-      text: buildWhiteboardReviewPrompt(activeDirectory),
+      text: buildWhiteboardReviewPrompt(activeDirectory, undefined, getLocale()),
       mode: 'replace',
     });
     await host.toast({
@@ -1151,7 +1151,7 @@ function PageApp({ host }: { host: HostClient }) {
   const handleAskRefreshReview = useCallback(async () => {
     if (!review || !freshness) return;
     await host.compose({
-      text: buildRefreshReviewPrompt(review, freshness.commitsBehind),
+      text: buildRefreshReviewPrompt(review, freshness.commitsBehind, getLocale()),
       mode: 'replace',
     });
     await host.toast({
@@ -1167,7 +1167,7 @@ function PageApp({ host }: { host: HostClient }) {
         'node',
         `file:${filePath}`,
         t('toast.unexplainedFileTitle', { filePath }),
-        buildUnexplainedFilePrompt(review, filePath),
+        buildUnexplainedFilePrompt(review, filePath, getLocale()),
         { filePath, startLine: 1 },
       );
     },
@@ -1177,7 +1177,7 @@ function PageApp({ host }: { host: HostClient }) {
   const handleAskExplainFlow = async (e?: React.FormEvent) => {
     e?.preventDefault();
     await host.compose({
-      text: buildExplainFlowPrompt(flowTopic, activeDirectory),
+      text: buildExplainFlowPrompt(flowTopic, activeDirectory, getLocale()),
       mode: 'replace',
     });
     setSubBarMode('status');
