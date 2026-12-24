@@ -24,6 +24,15 @@ const PROTECTED = [
   'git diff', 'exports/', '(.md)', '(.html)', 'Settings → Extensions', 'HEAD',
 ];
 
+// Load each dictionary file directly so the checks never pass through translate()'s English fallback.
+const DICTS = {};
+for (const f of fs.readdirSync(LOCALES_DIR).filter((n) => n.endsWith('.ts'))) {
+  const mod = await import(path.join(LOCALES_DIR, f));
+  const exports = Object.values(mod);
+  assert.equal(exports.length, 1, `${f} must have exactly one export`);
+  DICTS[f.replace(/\.ts$/, '')] = exports[0];
+}
+
 const placeholders = (text) => [...text.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort();
 
 describe('locale registry and resolver', () => {
@@ -113,9 +122,11 @@ describe('locale dictionaries', () => {
 
       it('has the exact English key set, no empty values, same placeholders (except {s})', () => {
         const keys = Object.keys(EN);
-        const table = Object.fromEntries(keys.map((k) => [k, translate(tag, k)]));
+        const table = DICTS[tag];
+        assert.deepEqual(Object.keys(table), keys, `${tag} key set/order differs from English`);
         for (const key of keys) {
           const value = table[key];
+          assert.equal(typeof value, 'string', `${tag} ${key}`);
           assert.ok(value.trim() !== '', `${tag} ${key} is empty`);
           const want = placeholders(EN[key]).filter((p) => p !== 's');
           const got = placeholders(value).filter((p) => p !== 's');
@@ -129,7 +140,7 @@ describe('locale dictionaries', () => {
         for (const key of Object.keys(EN)) {
           for (const token of PROTECTED) {
             if (EN[key].includes(token) && tag !== 'zh-CN') {
-              assert.ok(translate(tag, key).includes(token), `${tag} ${key} lost "${token}"`);
+              assert.ok(DICTS[tag][key].includes(token), `${tag} ${key} lost "${token}"`);
             }
           }
         }
