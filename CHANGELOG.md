@@ -7,8 +7,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.9.3] - 2026-12-24
+
+### Added
+- **All 17 OpenChamber locales:** English, 简体中文, 繁體中文, Deutsch, Français, Nederlands, Українська, Español, Português (Brasil), 한국어, Polski, 日本語, Türkçe, العربية, עברית, Italiano and Galego, one dictionary per language in `src/shared/locales/`. The **Language** selector lists every locale by its own name. **The 15 new dictionaries are machine translated and have not been reviewed by native speakers**; each file says so in its header. 简体中文 stays as contributed in [#11](https://github.com/KoriSeng/openchamber-whiteboard/pull/11).
+- **Right-to-left support for Arabic and Hebrew:** the page and the HTML export set `dir="rtl"`; code, diffs, file paths and the diagram canvas stay left-to-right.
+- Dictionary tests: exact key set and order, no empty values, matching placeholders, protected product and code terms kept verbatim, and a type-only import rule.
+
 ### Fixed
-- **`Auto` language now follows the OpenChamber app language:** `Auto` used to read only the browser's language tags. It now uses the host language (`HostReadyContext.locale`) and updates live when the user changes it (`host.onLocale`), falling back to browser tags on hosts that send none. Traditional Chinese hosts (`zh-TW`, `zh-HK`, `zh-MO`, `zh-Hant*`) fall back to English instead of receiving Simplified strings. The sidebar tab label and page title come from the manifest and are not affected (host limitation).
+- **`Auto` language now follows the OpenChamber app language:** `Auto` used to read only the browser's language tags. It now uses the host language (`HostReadyContext.locale`) and updates live when the user changes it (`host.onLocale`), falling back to browser tags on hosts that send none. The sidebar tab label and page title come from the manifest and are not affected (host limitation).
+
+### Changed
+- **Locale ids:** locales are now OpenChamber BCP 47 tags (`zh-CN`, `zh-TW`, `pt-BR`, ...). A stored legacy `zh` preference loads as `zh-CN`; unknown stored values become `Auto`. Traditional Chinese hosts (`zh-TW`, `zh-HK`, `zh-MO`, `zh-Hant*`) now get `zh-TW` instead of falling back to English, and `iw` maps to `he`.
+- `Auto` falls back from a regional tag to its base language (`de-AT` to `de`), and `pt-*` to `pt-BR`.
+
+### Known limits
+- The sidebar tab label ("Whiteboard") and page title ("Whiteboard Review") come from the extension manifest, which OpenChamber treats as static text, so they stay English.
+- Composer prompts sent to the agent are localized for English and 简体中文 only; other locales get the English prompts.
+- Agent-tool exports from the OpenCode plugin (`whiteboard_export_artifact`) stay English.
+- Right-to-left layout has not been checked visually.
 
 ## [0.9.2] - 2026-12-24
 

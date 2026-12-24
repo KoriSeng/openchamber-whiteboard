@@ -43,5 +43,6 @@ We credit everyone whose work ships, including when a maintainer has to build on
 
 - `README.md` is the canonical English README. Translated READMEs (`README.<locale>.md`, for example `README.zh-CN.md`) link back to it and say that English wins if they disagree.
 - Add or change a translation only if you (or a reviewer on the PR) read the language natively. We do not merge unreviewed machine translations.
+- **Exception (v0.9.3, internal use):** the 15 dictionaries in `src/shared/locales/` other than `zh-CN.ts` were machine translated and have not been reviewed by native speakers. Each file says so in its header. Corrections from native speakers are welcome and, once a file is reviewed, its header should be updated. The exception does not apply to READMEs or to new languages.
 - When you change `README.md`, update the translations in the same PR, or open an issue labelled `translation` listing what is out of date.
-- UI strings live in `src/shared/i18n.ts`. Use the exact UI labels from that file when a README names a button or setting.
+- UI strings live in `src/shared/i18n.ts` (English) and `src/shared/locales/<tag>.ts` (one file per language, `import type` only, `satisfies Record<MessageKey, string>`). Use the exact UI labels from that file when a README names a button or setting.
