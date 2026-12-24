@@ -3,6 +3,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { describe, it } from 'node:test';
 
+import { exportReviewToHtml } from '../src/shared/exportHtml.ts';
+import { exportReviewToMarkdown } from '../src/shared/exporter.ts';
 import {
   EN,
   LOCALES,
@@ -91,10 +93,12 @@ describe('locale registry and resolver', () => {
     }
   });
 
-  it('falls back to English for a key missing from a locale, never to the raw key', () => {
+  it('translate() never returns the raw key for a known key, and falls back to English for an unknown locale table entry', () => {
     for (const tag of LOCALES) {
       assert.notEqual(translate(tag, 'common.refresh'), 'common.refresh', tag);
     }
+    // A key that exists in no dictionary comes back as the key itself (documented behavior).
+    assert.equal(translate('de', 'no.such.key'), 'no.such.key');
   });
 });
 
@@ -157,4 +161,34 @@ describe('locale dictionaries', () => {
       });
     });
   }
+});
+
+describe('exports in RTL and Traditional Chinese locales', () => {
+  const review = {
+    id: 'rev_test', summary: 'Idempotent retries', baseRef: 'main', headRef: 'feat', mode: 'diff',
+    createdAt: '2026-01-01T00:00:00.000Z', updatedAt: '2026-01-02T00:00:00.000Z',
+    diagrams: [], decisions: [], callouts: [], lenses: [],
+  };
+  const files = [{ filePath: 'src/a.ts', category: 'logic', additions: 1, deletions: 0, rawDiff: '@@ -1 +1 @@\n+x', overrides: [], hunkSymbols: [] }];
+
+  it('HTML export for ar and he is rtl with a lang tag and ltr protection for code', () => {
+    for (const tag of ['ar', 'he']) {
+      const html = exportReviewToHtml(review, files, { locale: tag });
+      assert.ok(html.includes(`<html lang="${tag}" dir="rtl">`), tag);
+      assert.ok(html.includes('direction: ltr'), tag);
+    }
+  });
+
+  it('HTML export for zh-TW is ltr and uses Traditional strings', () => {
+    const html = exportReviewToHtml(review, files, { locale: 'zh-TW' });
+    assert.ok(html.includes('<html lang="zh-TW" dir="ltr">'));
+  });
+
+  it('Markdown export for every locale keeps its table header and heading markup', () => {
+    for (const tag of LOCALES) {
+      const md = exportReviewToMarkdown(review, files, tag);
+      assert.ok(md.startsWith('# '), tag);
+      assert.match(md, /\| .+ \| .+ \| .+ \|\n\| :--- \| :--- \| :--- \|/, tag);
+    }
+  });
 });

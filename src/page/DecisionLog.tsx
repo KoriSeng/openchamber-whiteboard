@@ -142,7 +142,7 @@ export function DecisionLog({
             {decision.alternativesConsidered && decision.alternativesConsidered.length > 0 && (
               <div style={{ fontSize: '11.5px', color: 'var(--oc-muted, #9aa3b2)' }}>
                 <div style={{ fontWeight: 600, marginBottom: '4px' }}>{t('decisions.alternatives')}</div>
-                <ul style={{ margin: 0, paddingLeft: '18px', display: 'flex', flexDirection: 'column', gap: '2px' }}>
+                <ul style={{ margin: 0, paddingInlineStart: '18px', display: 'flex', flexDirection: 'column', gap: '2px' }}>
                   {decision.alternativesConsidered.map((alt, idx) => (
                     <li key={idx}>{alt}</li>
                   ))}

@@ -2126,14 +2126,14 @@ function PageApp({ host }: { host: HostClient }) {
                 type="button"
                 onClick={() => void handleSelectReviewChange(item.id, true)}
                 style={{
-                  marginLeft: depth > 0 ? `${depth * 12}px` : undefined,
-                  textAlign: 'left',
+                  marginInlineStart: depth > 0 ? `${depth * 12}px` : undefined,
+                  textAlign: 'start',
                   padding: '10px',
                   borderRadius: 'var(--oc-radius, 6px)',
                   border: isSelected
                     ? '1px solid var(--oc-primary, #3b82f6)'
                     : '1px solid var(--oc-border, #2b303a)',
-                  borderLeft:
+                  borderInlineStart:
                     depth > 0 && !isSelected ? '3px solid var(--oc-primary, #3b82f6)' : undefined,
                   background: isSelected
                     ? 'var(--oc-selection, rgba(59,130,246,0.14))'
@@ -2365,7 +2365,7 @@ function PageApp({ host }: { host: HostClient }) {
                     role="menu"
                     style={{
                       position: 'absolute',
-                      right: 0,
+                      insetInlineEnd: 0,
                       top: 'calc(100% + 4px)',
                       minWidth: '268px',
                       zIndex: 40,
@@ -2398,7 +2398,7 @@ function PageApp({ host }: { host: HostClient }) {
                         background: 'transparent',
                         color: 'var(--oc-fg, #e6e8ec)',
                         cursor: 'pointer',
-                        textAlign: 'left',
+                        textAlign: 'start',
                       }}
                     >
                       <span style={{ fontSize: '12px', fontWeight: 600 }}>{t('export.copyMarkdown')}</span>
@@ -2425,7 +2425,7 @@ function PageApp({ host }: { host: HostClient }) {
                         background: 'transparent',
                         color: 'var(--oc-fg, #e6e8ec)',
                         cursor: 'pointer',
-                        textAlign: 'left',
+                        textAlign: 'start',
                       }}
                     >
                       <span style={{ fontSize: '12px', fontWeight: 600 }}>{t('export.saveMarkdown')}</span>
@@ -2452,7 +2452,7 @@ function PageApp({ host }: { host: HostClient }) {
                         background: 'transparent',
                         color: 'var(--oc-fg, #e6e8ec)',
                         cursor: 'pointer',
-                        textAlign: 'left',
+                        textAlign: 'start',
                       }}
                     >
                       <span style={{ fontSize: '12px', fontWeight: 600 }}>
