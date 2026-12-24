@@ -38,3 +38,10 @@ We credit everyone whose work ships, including when a maintainer has to build on
 - **CHANGELOG.** Name the contributor by GitHub handle and link their PR in the entry for the change (`Contributed by [@handle](https://github.com/handle) in [#N](...)`).
 - **README.** Add notable contributions to the *Credits & License* section.
 - **Thank them on the PR.** If their PR is closed in favor of a stacked or replacement PR, say so in a comment and link the merged PR.
+
+## Translations
+
+- `README.md` is the canonical English README. Translated READMEs (`README.<locale>.md`, for example `README.zh-CN.md`) link back to it and say that English wins if they disagree.
+- Add or change a translation only if you (or a reviewer on the PR) read the language natively. We do not merge unreviewed machine translations.
+- When you change `README.md`, update the translations in the same PR, or open an issue labelled `translation` listing what is out of date.
+- UI strings live in `src/shared/i18n.ts`. Use the exact UI labels from that file when a README names a button or setting.
