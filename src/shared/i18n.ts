@@ -2,6 +2,21 @@
 // and the sandboxed page all load the same source of truth. Locale dictionaries live in
 // ./locales/<tag>.ts and import only types, so there is no runtime import cycle.
 import { ZH_CN } from './locales/zh-CN.ts';
+import { ZH_TW } from './locales/zh-TW.ts';
+import { DE } from './locales/de.ts';
+import { FR } from './locales/fr.ts';
+import { NL } from './locales/nl.ts';
+import { UK } from './locales/uk.ts';
+import { ES } from './locales/es.ts';
+import { PT_BR } from './locales/pt-BR.ts';
+import { KO } from './locales/ko.ts';
+import { PL } from './locales/pl.ts';
+import { JA } from './locales/ja.ts';
+import { TR } from './locales/tr.ts';
+import { AR } from './locales/ar.ts';
+import { HE } from './locales/he.ts';
+import { IT } from './locales/it.ts';
+import { GL } from './locales/gl.ts';
 /** The 17 locales OpenChamber ships (packages/ui/src/lib/i18n/runtime.ts LOCALES). */
 export const LOCALES = [
   'en', 'zh-CN', 'zh-TW', 'de', 'fr', 'nl', 'uk', 'es', 'pt-BR',
@@ -381,10 +396,24 @@ export const EN = {
 export type MessageKey = keyof typeof EN;
 
 /** Locale -> dictionary. Missing keys fall back to English in translate(). */
-// TEMPORARY: locales without a dictionary yet resolve to English until their files are added.
-const TABLES: Partial<Record<Locale, Record<string, string>>> = {
+const TABLES: Record<Locale, Record<string, string>> = {
   en: EN,
   'zh-CN': ZH_CN,
+  'zh-TW': ZH_TW,
+  de: DE,
+  fr: FR,
+  nl: NL,
+  uk: UK,
+  es: ES,
+  'pt-BR': PT_BR,
+  ko: KO,
+  pl: PL,
+  ja: JA,
+  tr: TR,
+  ar: AR,
+  he: HE,
+  it: IT,
+  gl: GL,
 };
 
 const LOCALE_BY_LOWER: ReadonlyMap<string, Locale> = new Map(

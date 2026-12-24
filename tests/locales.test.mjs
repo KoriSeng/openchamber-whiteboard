@@ -101,12 +101,17 @@ describe('locale registry and resolver', () => {
 describe('locale dictionaries', () => {
   const files = fs.readdirSync(LOCALES_DIR).filter((f) => f.endsWith('.ts'));
 
-  it('has a dictionary file for every non-English locale (once all are delivered)', () => {
+  it('has a dictionary file for every non-English locale', () => {
     const have = new Set(files.map((f) => f.replace(/\.ts$/, '')));
     assert.ok(have.has('zh-CN'));
-    if (process.env.REQUIRE_ALL_LOCALES === '1') {
-      for (const tag of LOCALES.filter((l) => l !== 'en')) assert.ok(have.has(tag), `missing ${tag}.ts`);
-    }
+    for (const tag of LOCALES.filter((l) => l !== 'en')) assert.ok(have.has(tag), `missing ${tag}.ts`);
+  });
+
+  it('zh-TW contains no Simplified-only characters', () => {
+    const simplifiedOnly = '这们设为时问间发实现还应开关机见说话处经过选请从无错误产务连让键评审调进图态显数据动页项码执级词记隐议签标创运块层类档项';
+    const text = Object.values(DICTS['zh-TW']).join('');
+    const found = [...new Set([...text].filter((c) => simplifiedOnly.includes(c)))];
+    assert.deepEqual(found, []);
   });
 
   for (const file of files) {
