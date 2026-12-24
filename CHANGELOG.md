@@ -7,12 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.9.2] - 2026-12-24
+
 ### Added
 - **Simplified Chinese (`zh`) locale:** Shared EN/ZH message catalogue (`src/shared/i18n.ts`), a **Language** selector (`Auto | English | 简体中文`) persisted in `host.storage` as `uiLocale`, localized panel/canvas/Diff drawer/decision log/callouts/toasts, locale-aware HTML and Markdown exports, localized composer prompts, and stable service error `code`/`params` alongside the unchanged English `error` text. Default locale stays English. Contributed by [@smdd-laj](https://github.com/smdd-laj) in [#11](https://github.com/KoriSeng/openchamber-whiteboard/pull/11).
 - **Simplified Chinese README (`README.zh-CN.md`)** with an `English · 简体中文` switcher in both READMEs, and a *Translations* policy in `CONTRIBUTING.md`.
 
 ### Fixed
 - **Status bar emphasis and Markdown export labels under localization:** The logic-file count and git refs render in `<strong>` / `<code>` again, and Markdown callout severity and decision autonomy badges follow the locale.
+
+### Changed
+- Bumped `@openchamber/sdk` from 2.10.1 to 2.10.2 (runtime dependency, bundled into the pre-built artifacts) and `typescript` from 7.0.x to 7.1.2 (dev dependency).
 
 ## [0.9.1] - 2026-12-17
 
