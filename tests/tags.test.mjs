@@ -873,7 +873,7 @@ describe('service routes, errors, and export for tags (T11-T12)', () => {
     assert.ok(Object.keys(ZH).includes('serviceError.INVALID_TAGS'));
     const enTagsKeys = Object.keys(EN).filter((key) => key.startsWith('tags.'));
     const zhTagsKeys = Object.keys(ZH).filter((key) => key.startsWith('tags.'));
-    assert.equal(enTagsKeys.length, 38);
+    assert.equal(enTagsKeys.length, 40);
     assert.deepEqual([...zhTagsKeys].sort(), [...enTagsKeys].sort());
     for (const key of enTagsKeys) {
       assert.ok(!key.startsWith('wb.'));

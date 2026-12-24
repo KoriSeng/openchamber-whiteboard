@@ -123,6 +123,9 @@ export const EN = {
   'tags.currentBadge': '● Current',
   'tags.unassigned': 'Unassigned {kind} ({count})',
   'tags.unassignedNote': 'Reviews without a {kind} tag',
+  'tags.unassignedAll': 'Unassigned ({count})',
+  'tags.unassignedAllNote':
+    'No tags yet. Add tags with ＋ on a card and reviews will be grouped by tag automatically.',
   'tags.groupStats': '{count} reviews · across {projects} projects',
   'tags.filtering': 'Filtering:',
   'tags.clearFilter': 'Clear filter',
@@ -503,6 +506,8 @@ export const ZH: Record<MessageKey, string> = {
   'tags.currentBadge': '● 当前',
   'tags.unassigned': '未归属 {kind}（{count}）',
   'tags.unassignedNote': '没有 {kind} 标签的评审',
+  'tags.unassignedAll': '未归属（{count}）',
+  'tags.unassignedAllNote': '还没有任何标签；在卡片上用 ＋ 加标签后即会按标签分组。',
   'tags.groupStats': '{count} 份评审 · 跨 {projects} 个项目',
   'tags.filtering': '筛选中：',
   'tags.clearFilter': '清除筛选',

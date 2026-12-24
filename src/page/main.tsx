@@ -1471,10 +1471,15 @@ function PageApp({ host }: { host: HostClient }) {
     );
   }, [allSummaries, resolvedKind, tagFilter, onlyCurrentTag, currentTag, tagsQuery]);
 
-  const tagGroups = useMemo(
-    () => (resolvedKind ? groupByKind(filteredTagSummaries, resolvedKind, { currentTag }) : []),
-    [filteredTagSummaries, resolvedKind, currentTag],
-  );
+  const tagGroups = useMemo(() => {
+    if (resolvedKind) return groupByKind(filteredTagSummaries, resolvedKind, { currentTag });
+    // No tags anywhere yet: keep reviews reachable as one unassigned group so tags can be added inline.
+    let list: WhiteboardReviewSummary[] = allSummaries;
+    if (tagFilter) list = filterSummariesByTag(list, tagFilter);
+    const ungrouped = list.filter((item) => matchesTitle(item, tagsQuery));
+    if (ungrouped.length === 0) return [];
+    return [{ tag: null, kind: '', reviews: ungrouped, projectCount: 0 }];
+  }, [filteredTagSummaries, resolvedKind, currentTag, allSummaries, tagFilter, tagsQuery]);
 
   const clearAllTagFilters = () => {
     setTagFilter(null);
@@ -2498,7 +2503,7 @@ function PageApp({ host }: { host: HostClient }) {
   };
 
   const renderTagGroupsList = () => {
-    if (!resolvedKind) {
+    if (!resolvedKind && allSummaries.length === 0) {
       return (
         <div
           style={{
@@ -2666,10 +2671,14 @@ function PageApp({ host }: { host: HostClient }) {
                         color: 'var(--oc-muted, #9aa3b2)',
                       }}
                     >
-                      {t('tags.unassigned', { kind: resolvedKind, count: group.reviews.length })}
+                      {resolvedKind
+                        ? t('tags.unassigned', { kind: resolvedKind, count: group.reviews.length })
+                        : t('tags.unassignedAll', { count: group.reviews.length })}
                     </span>
                     <span style={{ fontSize: '11px', color: 'var(--oc-muted, #8e96a4)' }}>
-                      {t('tags.unassignedNote', { kind: resolvedKind })}
+                      {resolvedKind
+                        ? t('tags.unassignedNote', { kind: resolvedKind })
+                        : t('tags.unassignedAllNote')}
                     </span>
                   </>
                 )}
