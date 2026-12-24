@@ -1,5 +1,5 @@
 import { findUnexplainedLogicFiles, matchesLensPath, normalizeRelPath } from './coverage.ts';
-import { viewerMessages, type Locale } from './i18n.ts';
+import { localeDirection, localeHtmlLang, viewerMessages, type Locale } from './i18n.ts';
 import type {
   ClassifiedFileDiff,
   CodeAnchor,
@@ -381,6 +381,9 @@ html, body { margin: 0; padding: 0; background: var(--bg); color: var(--fg); fon
 .wb-diff-line.hunk { color: var(--info); font-weight: 600; }
 .wb-search { padding: 5px 10px; border-radius: 6px; border: 1px solid var(--border); background: var(--bg); color: var(--fg); font-size: 12px; min-width: 210px; }
 .wb-svg { display: block; transform-origin: 0 0; }
+/* Code, diffs, paths, pills and the diagram canvas stay left-to-right in RTL locales. */
+.wb-file-path, .wb-diff-line, .wb-pill, .wb-canvas-box, .wb-svg, pre, code { direction: ltr; unicode-bidi: plaintext; }
+.wb-canvas-box, .wb-svg { unicode-bidi: normal; }
 .wb-clickable { cursor: pointer; }
 .wb-clickable:hover rect.wb-node-rect { stroke: var(--accent); stroke-width: 2; }
 .wb-muted { color: var(--muted); }
@@ -1168,7 +1171,7 @@ export function exportReviewToHtml(
 
   return [
     '<!doctype html>',
-    `<html lang="${locale === 'zh' ? 'zh-CN' : 'en'}">`,
+    `<html lang="${localeHtmlLang(locale)}" dir="${localeDirection(locale)}">`,
     '<head>',
     '<meta charset="utf-8" />',
     '<meta name="viewport" content="width=device-width, initial-scale=1" />',

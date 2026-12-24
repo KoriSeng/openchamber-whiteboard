@@ -14,6 +14,10 @@ import type { ExportedDiagramLayout } from '../shared/exportHtml.ts';
 import {
   browserLocaleTags,
   getLocale,
+  LOCALES,
+  LOCALE_NATIVE_NAMES,
+  localeDirection,
+  localeHtmlLang,
   parseLocalePreference,
   resolveLocale,
   resolveLocaleWithHost,
@@ -335,7 +339,8 @@ function PageApp({ host }: { host: HostClient }) {
 
   // Track iframe width for compact rail vs full split-pane adaptation
   useEffect(() => {
-    document.documentElement.lang = locale === 'zh' ? 'zh-CN' : 'en';
+    document.documentElement.lang = localeHtmlLang(locale);
+    document.documentElement.dir = localeDirection(locale);
   }, [locale]);
 
   useEffect(() => {
@@ -1649,8 +1654,11 @@ function PageApp({ host }: { host: HostClient }) {
                 }}
               >
                 <option value="auto">{t('settings.localeAuto')}</option>
-                <option value="zh">{t('settings.localeZh')}</option>
-                <option value="en">{t('settings.localeEn')}</option>
+                {LOCALES.map((tag) => (
+                  <option key={tag} value={tag} dir="auto">
+                    {LOCALE_NATIVE_NAMES[tag]}
+                  </option>
+                ))}
               </select>
             </label>
             <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
@@ -3016,7 +3024,8 @@ function PageApp({ host }: { host: HostClient }) {
 
 const initialLocale = resolveLocale('auto', browserLocaleTags());
 setLocale(initialLocale);
-document.documentElement.lang = initialLocale === 'zh' ? 'zh-CN' : 'en';
+document.documentElement.lang = localeHtmlLang(initialLocale);
+document.documentElement.dir = localeDirection(initialLocale);
 const host = connectHost();
 const rootEl = document.getElementById('root');
 if (rootEl) {
