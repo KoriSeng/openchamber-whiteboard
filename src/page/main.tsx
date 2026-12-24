@@ -14,8 +14,13 @@ import type { ExportedDiagramLayout } from '../shared/exportHtml.ts';
 import {
   browserLocaleTags,
   getLocale,
+  LOCALES,
+  LOCALE_NATIVE_NAMES,
+  localeDirection,
+  localeHtmlLang,
   parseLocalePreference,
   resolveLocale,
+  resolveLocaleWithHost,
   setLocale,
   t,
   type LocalePreference,
@@ -156,6 +161,8 @@ function PageApp({ host }: { host: HostClient }) {
   });
   const [dismissedNudgeByProject, setDismissedNudgeByProject] = useState<Record<string, string>>({});
   const [localePreference, setLocalePreference] = useState<LocalePreference>('auto');
+  const hostLocaleRef = useRef<string | null>(null);
+  const localePreferenceRef = useRef<LocalePreference>('auto');
   const [changeStatus, setChangeStatus] = useState<WorkspaceChangeStatus | null>(null);
   const [subBarMode, setSubBarMode] = useState<'status' | 'explain' | 'settings'>('status');
   const [exportMenuOpen, setExportMenuOpen] = useState(false);
@@ -413,7 +420,8 @@ function PageApp({ host }: { host: HostClient }) {
 
   // Track iframe width for compact rail vs full split-pane adaptation
   useEffect(() => {
-    document.documentElement.lang = locale === 'zh' ? 'zh-CN' : 'en';
+    document.documentElement.lang = localeHtmlLang(locale);
+    document.documentElement.dir = localeDirection(locale);
   }, [locale]);
 
   useEffect(() => {
@@ -445,8 +453,9 @@ function PageApp({ host }: { host: HostClient }) {
       .get('uiLocale')
       .then((val) => {
         const pref = parseLocalePreference(val);
+        localePreferenceRef.current = pref;
         setLocalePreference(pref);
-        setLocale(resolveLocale(pref, browserLocaleTags()));
+        setLocale(resolveLocaleWithHost(pref, hostLocaleRef.current, browserLocaleTags()));
       })
       .catch(() => {});
 
@@ -506,9 +515,26 @@ function PageApp({ host }: { host: HostClient }) {
       })
       .catch(() => {});
 
+
+    const unsubLocale =
+      host.onLocale?.((hostLocale) => {
+        hostLocaleRef.current = hostLocale;
+        setLocale(
+          resolveLocaleWithHost(localePreferenceRef.current, hostLocale, browserLocaleTags()),
+        );
+      }) ?? (() => {});
+
     const unsubReady = host.onReady((ctx) => {
       applyHostReady(ctx, document.documentElement);
       hostSessionIdRef.current = ctx.session?.id ?? null;
+      hostLocaleRef.current = typeof ctx.locale === 'string' ? ctx.locale : null;
+      setLocale(
+        resolveLocaleWithHost(
+          localePreferenceRef.current,
+          hostLocaleRef.current,
+          browserLocaleTags(),
+        ),
+      );
       const nextSurface = typeof ctx.surface === 'string' ? ctx.surface : 'page';
       setSurface(nextSurface);
 
@@ -758,6 +784,7 @@ function PageApp({ host }: { host: HostClient }) {
 
     return () => {
       unsubReady();
+      unsubLocale();
       unsubDir();
       unsubSession();
       unsubEvent();
@@ -1227,9 +1254,10 @@ function PageApp({ host }: { host: HostClient }) {
 
   const handleLocalePreferenceChange = useCallback(
     (next: LocalePreference) => {
+      localePreferenceRef.current = next;
       setLocalePreference(next);
       void host.storage.set('uiLocale', next).catch(() => {});
-      setLocale(resolveLocale(next, browserLocaleTags()));
+      setLocale(resolveLocaleWithHost(next, hostLocaleRef.current, browserLocaleTags()));
     },
     [host],
   );
@@ -1897,8 +1925,11 @@ function PageApp({ host }: { host: HostClient }) {
                 }}
               >
                 <option value="auto">{t('settings.localeAuto')}</option>
-                <option value="zh">{t('settings.localeZh')}</option>
-                <option value="en">{t('settings.localeEn')}</option>
+                {LOCALES.map((tag) => (
+                  <option key={tag} value={tag} dir="auto">
+                    {LOCALE_NATIVE_NAMES[tag]}
+                  </option>
+                ))}
               </select>
             </label>
             <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
@@ -3134,14 +3165,14 @@ function PageApp({ host }: { host: HostClient }) {
                 type="button"
                 onClick={() => void handleSelectReviewChange(item.id, true)}
                 style={{
-                  marginLeft: depth > 0 ? `${depth * 12}px` : undefined,
-                  textAlign: 'left',
+                  marginInlineStart: depth > 0 ? `${depth * 12}px` : undefined,
+                  textAlign: 'start',
                   padding: '10px',
                   borderRadius: 'var(--oc-radius, 6px)',
                   border: isSelected
                     ? '1px solid var(--oc-primary, #3b82f6)'
                     : '1px solid var(--oc-border, #2b303a)',
-                  borderLeft:
+                  borderInlineStart:
                     depth > 0 && !isSelected ? '3px solid var(--oc-primary, #3b82f6)' : undefined,
                   background: isSelected
                     ? 'var(--oc-selection, rgba(59,130,246,0.14))'
@@ -3464,7 +3495,7 @@ function PageApp({ host }: { host: HostClient }) {
                     role="menu"
                     style={{
                       position: 'absolute',
-                      right: 0,
+                      insetInlineEnd: 0,
                       top: 'calc(100% + 4px)',
                       minWidth: '268px',
                       zIndex: 40,
@@ -3497,7 +3528,7 @@ function PageApp({ host }: { host: HostClient }) {
                         background: 'transparent',
                         color: 'var(--oc-fg, #e6e8ec)',
                         cursor: 'pointer',
-                        textAlign: 'left',
+                        textAlign: 'start',
                       }}
                     >
                       <span style={{ fontSize: '12px', fontWeight: 600 }}>{t('export.copyMarkdown')}</span>
@@ -3524,7 +3555,7 @@ function PageApp({ host }: { host: HostClient }) {
                         background: 'transparent',
                         color: 'var(--oc-fg, #e6e8ec)',
                         cursor: 'pointer',
-                        textAlign: 'left',
+                        textAlign: 'start',
                       }}
                     >
                       <span style={{ fontSize: '12px', fontWeight: 600 }}>{t('export.saveMarkdown')}</span>
@@ -3551,7 +3582,7 @@ function PageApp({ host }: { host: HostClient }) {
                         background: 'transparent',
                         color: 'var(--oc-fg, #e6e8ec)',
                         cursor: 'pointer',
-                        textAlign: 'left',
+                        textAlign: 'start',
                       }}
                     >
                       <span style={{ fontSize: '12px', fontWeight: 600 }}>
@@ -4211,7 +4242,8 @@ function PageApp({ host }: { host: HostClient }) {
 
 const initialLocale = resolveLocale('auto', browserLocaleTags());
 setLocale(initialLocale);
-document.documentElement.lang = initialLocale === 'zh' ? 'zh-CN' : 'en';
+document.documentElement.lang = localeHtmlLang(initialLocale);
+document.documentElement.dir = localeDirection(initialLocale);
 const host = connectHost();
 const rootEl = document.getElementById('root');
 if (rootEl) {

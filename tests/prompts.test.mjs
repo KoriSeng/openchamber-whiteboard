@@ -171,7 +171,7 @@ describe('composer prompt builders (locale-aware)', () => {
     const decision = makeDecision();
 
     assert.equal(
-      buildWhiteboardReviewPrompt('/tmp/projects/demo', 'Fix checkout', 'zh'),
+      buildWhiteboardReviewPrompt('/tmp/projects/demo', 'Fix checkout', 'zh-CN'),
       [
         '创建一份 Whiteboard 评审（项目目录：`/tmp/projects/demo`）（会话：“Fix checkout”），对比当前分支与其基准分支（例如 `main` 或 `HEAD~1`）。',
         '1. 调用 `whiteboard_create_review`，传入 `baseRef`、`headRef` 和简洁的 `summary`。',
@@ -182,7 +182,7 @@ describe('composer prompt builders (locale-aware)', () => {
       ].join('\n'),
     );
     assert.equal(
-      buildWhiteboardReviewPrompt(null, undefined, 'zh'),
+      buildWhiteboardReviewPrompt(null, undefined, 'zh-CN'),
       [
         '创建一份 Whiteboard 评审，对比当前分支与其基准分支（例如 `main` 或 `HEAD~1`）。',
         '1. 调用 `whiteboard_create_review`，传入 `baseRef`、`headRef` 和简洁的 `summary`。',
@@ -194,7 +194,7 @@ describe('composer prompt builders (locale-aware)', () => {
     );
 
     assert.equal(
-      buildExplainFlowPrompt('checkout flow', '/tmp/projects/demo', 'zh'),
+      buildExplainFlowPrompt('checkout flow', '/tmp/projects/demo', 'zh-CN'),
       [
         '绘制一份实时 Whiteboard 讲解，说明“checkout flow”（项目目录：`/tmp/projects/demo`）。',
         '1. 追踪此流程涉及的实际源码。',
@@ -205,7 +205,7 @@ describe('composer prompt builders (locale-aware)', () => {
     );
 
     assert.equal(
-      buildNodeChallengePrompt(review, node, 'zh'),
+      buildNodeChallengePrompt(review, node, 'zh-CN'),
       [
         REVIEW_HEADING_ZH,
         '节点：**BillingApi**（service，modified）',
@@ -217,7 +217,7 @@ describe('composer prompt builders (locale-aware)', () => {
     );
 
     assert.equal(
-      buildDecisionChallengePrompt(review, decision, 'zh'),
+      buildDecisionChallengePrompt(review, decision, 'zh-CN'),
       [
         REVIEW_HEADING_ZH,
         '决策（agent-autonomous）：**Retry on timeout**',
@@ -230,7 +230,7 @@ describe('composer prompt builders (locale-aware)', () => {
     );
 
     assert.equal(
-      buildRefreshReviewPrompt(review, 2, 'zh'),
+      buildRefreshReviewPrompt(review, 2, 'zh-CN'),
       [
         'Whiteboard 评审 `rev_prompt_1`（main...feat/prompts）已落后 2 个新提交。',
         '请检查更新后的分支差异：要么用新的图示/批注/决策更新这份评审，要么新建一份覆盖最新变更的 Whiteboard 评审。',
@@ -238,7 +238,7 @@ describe('composer prompt builders (locale-aware)', () => {
     );
 
     assert.equal(
-      buildUnexplainedFilePrompt(review, 'src/billing.ts', 'zh'),
+      buildUnexplainedFilePrompt(review, 'src/billing.ts', 'zh-CN'),
       [
         REVIEW_HEADING_ZH,
         '已修改的逻辑文件 `src/billing.ts` 未在此评审的任何图示节点、边、决策或伪代码摘要中被引用。',
@@ -252,7 +252,7 @@ describe('composer prompt builders (locale-aware)', () => {
     const review = makeReview();
 
     assert.equal(
-      buildExplainFlowPrompt('   ', null, 'zh'),
+      buildExplainFlowPrompt('   ', null, 'zh-CN'),
       [
         '绘制一份实时 Whiteboard 讲解，说明“主要请求与数据流”。',
         '1. 追踪此流程涉及的实际源码。',
@@ -265,20 +265,20 @@ describe('composer prompt builders (locale-aware)', () => {
     const refreshZhTail =
       '请检查更新后的分支差异：要么用新的图示/批注/决策更新这份评审，要么新建一份覆盖最新变更的 Whiteboard 评审。';
     assert.equal(
-      buildRefreshReviewPrompt(review, 0, 'zh'),
+      buildRefreshReviewPrompt(review, 0, 'zh-CN'),
       [`Whiteboard 评审 \`rev_prompt_1\`（main...feat/prompts）之后已有更新的提交。`, refreshZhTail].join('\n'),
     );
     assert.equal(
-      buildRefreshReviewPrompt(review, 1, 'zh'),
+      buildRefreshReviewPrompt(review, 1, 'zh-CN'),
       [`Whiteboard 评审 \`rev_prompt_1\`（main...feat/prompts）已落后 1 个新提交。`, refreshZhTail].join('\n'),
     );
     assert.equal(
-      buildRefreshReviewPrompt(review, 3, 'zh'),
+      buildRefreshReviewPrompt(review, 3, 'zh-CN'),
       [`Whiteboard 评审 \`rev_prompt_1\`（main...feat/prompts）已落后 3 个新提交。`, refreshZhTail].join('\n'),
     );
 
     assert.equal(
-      buildNodeChallengePrompt(review, makeNode({ anchor: undefined, changeStatus: undefined }), 'zh'),
+      buildNodeChallengePrompt(review, makeNode({ anchor: undefined, changeStatus: undefined }), 'zh-CN'),
       [
         REVIEW_HEADING_ZH,
         '节点：**BillingApi**（service）',
@@ -292,7 +292,7 @@ describe('composer prompt builders (locale-aware)', () => {
       buildDecisionChallengePrompt(
         review,
         makeDecision({ alternativesConsidered: [], anchors: [] }),
-        'zh',
+        'zh-CN',
       ),
       [
         REVIEW_HEADING_ZH,

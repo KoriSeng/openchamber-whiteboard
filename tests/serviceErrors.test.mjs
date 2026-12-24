@@ -106,7 +106,7 @@ describe('service error codes and page-side mapping', () => {
       const key = `serviceError.${code}`;
       assert.equal(hasMessageKey(key), true, `missing i18n key ${key}`);
       const en = translate('en', key);
-      const zh = translate('zh', key);
+      const zh = translate('zh-CN', key);
       const expected = [...(EXPECTED_PARAMS[code] ?? [])].sort();
       assert.deepEqual(placeholders(en), expected, `${code} en placeholders`);
       assert.deepEqual(placeholders(zh), expected, `${code} zh placeholders`);
@@ -118,7 +118,7 @@ describe('service error codes and page-side mapping', () => {
 
   it('localizes ServiceRequestError by code and falls back to the original message', () => {
     try {
-      setLocale('zh');
+      setLocale('zh-CN');
       const known = describeServiceRequestError(
         new ServiceRequestError('Invalid baseRef "bad".', 400, 'INVALID_BASE_REF', { ref: 'bad' }),
       );

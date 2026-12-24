@@ -85,7 +85,7 @@ export function FlowWalkthrough({
               >
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
                   <div style={{ fontSize: '12px', fontWeight: 600 }}>
-                    <span style={{ color: 'var(--oc-primary-text, #60a5fa)', marginRight: '6px' }}>
+                    <span style={{ color: 'var(--oc-primary-text, #60a5fa)', marginInlineEnd: '6px' }}>
                       {stepNum}.
                     </span>
                     {title}

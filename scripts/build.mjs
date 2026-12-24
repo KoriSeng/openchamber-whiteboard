@@ -52,6 +52,9 @@ function renderInlinedPageHtml(cssText, jsText) {
     '  font-family: var(--oc-font, system-ui, -apple-system, sans-serif);',
     '}',
     '* { box-sizing: border-box; }',
+    '/* In RTL locales (ar, he) code, diffs, paths and the diagram canvas stay left-to-right. */',
+    'pre, code, .react-flow, [style*="--oc-mono"] { direction: ltr; unicode-bidi: plaintext; }',
+    '.react-flow { unicode-bidi: normal; }',
   ].join('\n');
 
   return [

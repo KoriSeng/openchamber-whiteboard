@@ -1,5 +1,5 @@
 import { findUnexplainedLogicFiles, matchesLensPath, normalizeRelPath } from './coverage.ts';
-import { viewerMessages, type Locale } from './i18n.ts';
+import { localeDirection, localeHtmlLang, viewerMessages, type Locale } from './i18n.ts';
 import type {
   ClassifiedFileDiff,
   CodeAnchor,
@@ -363,17 +363,17 @@ html, body { margin: 0; padding: 0; background: var(--bg); color: var(--fg); fon
 .wb-anchor-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding: 8px 12px; border-radius: 8px; border: 1px solid var(--accent); background: var(--accent-bg); font-size: 12px; }
 .wb-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 10px; }
 .wb-card { border: 1px solid var(--border); background: var(--surface); border-radius: 8px; padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; }
-.wb-card.security { border-left: 3px solid var(--danger); }
-.wb-card.breaking { border-left: 3px solid var(--warn); }
-.wb-card.warning { border-left: 3px solid var(--warn); }
-.wb-card.info { border-left: 3px solid var(--info); }
+.wb-card.security { border-inline-start: 3px solid var(--danger); }
+.wb-card.breaking { border-inline-start: 3px solid var(--warn); }
+.wb-card.warning { border-inline-start: 3px solid var(--warn); }
+.wb-card.info { border-inline-start: 3px solid var(--info); }
 .wb-file { border: 1px solid var(--border); border-radius: 8px; overflow: hidden; background: var(--bg); scroll-margin-top: 16px; }
 .wb-file.highlight { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-bg); }
 .wb-file-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 12px; background: var(--surface); flex-wrap: wrap; }
 .wb-file-left { display: flex; align-items: center; gap: 8px; min-width: 0; flex-wrap: wrap; }
-.wb-file-path { font-family: var(--mono); font-size: 12px; font-weight: 600; cursor: pointer; word-break: break-all; background: none; border: 0; color: var(--fg); padding: 0; text-align: left; }
+.wb-file-path { font-family: var(--mono); font-size: 12px; font-weight: 600; cursor: pointer; word-break: break-all; background: none; border: 0; color: var(--fg); padding: 0; text-align: start; }
 .wb-file-body { padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; border-top: 1px solid var(--border); }
-.wb-override { border: 1px solid var(--border); border-left: 3px solid var(--accent); background: var(--elev); border-radius: 6px; padding: 8px 10px; display: flex; flex-direction: column; gap: 4px; }
+.wb-override { border: 1px solid var(--border); border-inline-start: 3px solid var(--accent); background: var(--elev); border-radius: 6px; padding: 8px 10px; display: flex; flex-direction: column; gap: 4px; }
 .wb-pre { margin: 0; padding: 8px 10px; border-radius: 6px; background: var(--elev); border: 1px solid var(--border); font: 12px/1.45 var(--mono); overflow-x: auto; white-space: pre; }
 .wb-diff-line { display: block; padding: 0 4px; }
 .wb-diff-line.add { background: var(--success-bg); color: var(--success); }
@@ -381,6 +381,9 @@ html, body { margin: 0; padding: 0; background: var(--bg); color: var(--fg); fon
 .wb-diff-line.hunk { color: var(--info); font-weight: 600; }
 .wb-search { padding: 5px 10px; border-radius: 6px; border: 1px solid var(--border); background: var(--bg); color: var(--fg); font-size: 12px; min-width: 210px; }
 .wb-svg { display: block; transform-origin: 0 0; }
+/* Code, diffs, paths, pills and the diagram canvas stay left-to-right in RTL locales. */
+.wb-file-path, .wb-diff-line, .wb-pill, .wb-canvas-box, .wb-svg, pre, code { direction: ltr; unicode-bidi: plaintext; }
+.wb-canvas-box, .wb-svg { unicode-bidi: normal; }
 .wb-clickable { cursor: pointer; }
 .wb-clickable:hover rect.wb-node-rect { stroke: var(--accent); stroke-width: 2; }
 .wb-muted { color: var(--muted); }
@@ -1168,7 +1171,7 @@ export function exportReviewToHtml(
 
   return [
     '<!doctype html>',
-    `<html lang="${locale === 'zh' ? 'zh-CN' : 'en'}">`,
+    `<html lang="${localeHtmlLang(locale)}" dir="${localeDirection(locale)}">`,
     '<head>',
     '<meta charset="utf-8" />',
     '<meta name="viewport" content="width=device-width, initial-scale=1" />',

@@ -8,7 +8,8 @@ import { describe, it } from 'node:test';
 import { pathToFileURL } from 'node:url';
 
 import { exportReviewToHtml } from '../src/shared/exportHtml.ts';
-import { EN, ZH, hasMessageKey } from '../src/shared/i18n.ts';
+import { EN, hasMessageKey } from '../src/shared/i18n.ts';
+import { ZH_CN } from '../src/shared/locales/zh-CN.ts';
 import {
   KIND_DISPLAY_ORDER,
   filterSummariesByTag,
@@ -870,15 +871,15 @@ describe('service routes, errors, and export for tags (T11-T12)', () => {
   it('T12 registers the tags.* keys in both locales without wb.* pollution', () => {
     assert.equal(hasMessageKey('serviceError.INVALID_TAGS'), true);
     assert.ok(Object.keys(EN).includes('serviceError.INVALID_TAGS'));
-    assert.ok(Object.keys(ZH).includes('serviceError.INVALID_TAGS'));
+    assert.ok(Object.keys(ZH_CN).includes('serviceError.INVALID_TAGS'));
     const enTagsKeys = Object.keys(EN).filter((key) => key.startsWith('tags.'));
-    const zhTagsKeys = Object.keys(ZH).filter((key) => key.startsWith('tags.'));
+    const zhTagsKeys = Object.keys(ZH_CN).filter((key) => key.startsWith('tags.'));
     assert.equal(enTagsKeys.length, 40);
     assert.deepEqual([...zhTagsKeys].sort(), [...enTagsKeys].sort());
     for (const key of enTagsKeys) {
       assert.ok(!key.startsWith('wb.'));
       assert.ok(typeof EN[key] === 'string' && EN[key].length > 0, `empty en ${key}`);
-      assert.ok(typeof ZH[key] === 'string' && ZH[key].length > 0, `empty zh ${key}`);
+      assert.ok(typeof ZH_CN[key] === 'string' && ZH_CN[key].length > 0, `empty zh ${key}`);
     }
   });
 });

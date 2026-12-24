@@ -454,7 +454,7 @@ export function DiffDrawer({
             onChange={(e) => onSearchQueryChange(e.target.value)}
             placeholder={t('diff.searchPlaceholder')}
             style={{
-              marginLeft: 'auto',
+              marginInlineStart: 'auto',
               minWidth: '140px',
               flex: '1 1 150px',
               maxWidth: '220px',

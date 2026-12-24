@@ -15,7 +15,7 @@ function formatAnchor(anchor?: CodeAnchor): string {
 
 /** Shared review reference heading used by the challenge/unexplained-file prompts (en/zh). */
 function reviewRefHeading(review: WhiteboardReview, locale: Locale): string {
-  if (locale === 'zh') {
+  if (locale === 'zh-CN') {
     return `关于 Whiteboard 评审 \`${review.id}\`（${review.baseRef}...${review.headRef}）：`;
   }
   return `Regarding Whiteboard review \`${review.id}\` (${review.baseRef}...${review.headRef}):`;
@@ -27,7 +27,7 @@ export function buildWhiteboardReviewPrompt(
   sessionTitle?: string,
   locale: Locale = 'en',
 ): string {
-  if (locale === 'zh') {
+  if (locale === 'zh-CN') {
     const scope = directory ? `（项目目录：\`${directory}\`）` : '';
     const titleHint = sessionTitle ? `（会话：“${sessionTitle}”）` : '';
     return [
@@ -57,7 +57,7 @@ export function buildExplainFlowPrompt(
   directory: string | null,
   locale: Locale = 'en',
 ): string {
-  if (locale === 'zh') {
+  if (locale === 'zh-CN') {
     const cleanTopic = topic.trim() || '主要请求与数据流';
     const scope = directory ? `（项目目录：\`${directory}\`）` : '';
     return [
@@ -85,7 +85,7 @@ export function buildNodeChallengePrompt(
   node: DiagramNode,
   locale: Locale = 'en',
 ): string {
-  if (locale === 'zh') {
+  if (locale === 'zh-CN') {
     const lines = [
       reviewRefHeading(review, locale),
       `节点：**${node.label}**（${node.kind}${node.changeStatus ? `，${node.changeStatus}` : ''}）`,
@@ -121,7 +121,7 @@ export function buildDecisionChallengePrompt(
   decision: DecisionEntry,
   locale: Locale = 'en',
 ): string {
-  if (locale === 'zh') {
+  if (locale === 'zh-CN') {
     const lines = [
       reviewRefHeading(review, locale),
       `决策（${decision.autonomy}）：**${decision.title}**`,
@@ -163,7 +163,7 @@ export function buildRefreshReviewPrompt(
   commitsBehind: number,
   locale: Locale = 'en',
 ): string {
-  if (locale === 'zh') {
+  if (locale === 'zh-CN') {
     const ref = `Whiteboard 评审 \`${review.id}\`（${review.baseRef}...${review.headRef}）`;
     return [
       commitsBehind > 0 ? `${ref}已落后 ${commitsBehind} 个新提交。` : `${ref}之后已有更新的提交。`,
@@ -184,7 +184,7 @@ export function buildUnexplainedFilePrompt(
   filePath: string,
   locale: Locale = 'en',
 ): string {
-  if (locale === 'zh') {
+  if (locale === 'zh-CN') {
     return [
       reviewRefHeading(review, locale),
       `已修改的逻辑文件 \`${filePath}\` 未在此评审的任何图示节点、边、决策或伪代码摘要中被引用。`,

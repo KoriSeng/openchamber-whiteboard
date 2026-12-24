@@ -107,7 +107,7 @@ export function CalloutsBanner({ callouts, onInspectAnchor }: CalloutsBannerProp
               >
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
                   <span style={{ fontSize: '11.5px', fontWeight: 600, color: 'var(--oc-fg, #e6e8ec)' }}>
-                    <span style={{ color: st.color, fontSize: '10px', marginRight: '6px' }}>
+                    <span style={{ color: st.color, fontSize: '10px', marginInlineEnd: '6px' }}>
                       {t(SEVERITY_LABELS[c.severity] ?? 'severity.info')}
                     </span>
                     {c.title}

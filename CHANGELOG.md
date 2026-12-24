@@ -9,9 +9,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 - **Review tags (`tags?: string[]`):** Optional `<kind>:<value>` tags on review JSON (whitelisted kinds `task`, `pr`, `repo`, `session`, `project`, `date`, `user`, custom kinds matching `[a-z][a-z0-9-]{0,15}`, max 32 tags per review), validated in shared `src/shared/tags.ts` and persisted only when non-empty. Old reviews without `tags` remain valid with zero migration.
-- **Auto tags, project defaults & tag editing:** `whiteboard_create_review` and `POST /reviews` accept `tags` and `sessionId`, always merge auto `project:<basename>` and `date:<local YYYY-MM-DD>` (plus `session:<id>` when available) with read-only `.openchamber/whiteboard.json` `defaultTags` (max 16, 64 KB cap), keeping auto tags reserved under the 32-tag cap. New service routes `GET /default-tags?dir=`, `GET /all-reviews[?tag=]`, `POST /reviews/:id/tags?dir=` (add/remove with 32-tag limit and project-dir equality check), `GET /reviews?dir=&tag=`, and the 25th service error code `INVALID_TAGS` with EN/ZH messages.
+- **Auto tags, project defaults & tag editing:** `whiteboard_create_review` and `POST /reviews` accept `tags` and `sessionId`, always merge auto `project:<basename>` and `date:<local YYYY-MM-DD>` (plus `session:<id>` when available) with read-only `.openchamber/whiteboard.json` `defaultTags` (max 16, 64 KB cap), keeping auto tags reserved under the 32-tag cap. New service routes `GET /default-tags?dir=`, `GET /all-reviews[?tag=]`, `POST /reviews/:id/tags?dir=` (add/remove with 32-tag limit and project-dir equality check), `GET /reviews?dir=&tag=`, and the 25th service error code `INVALID_TAGS` with messages in all 17 locales.
 - **Panel By Project / By Tags views:** The panel persists `listViewMode` and `groupKind` in `host.storage`, groups cross-project reviews by kind (`task` first, otherwise the kind with the most tagged reviews, ties lexicographic; unassigned group last), and adds tag chips with inline add/remove, chip/title filtering, an "only current" default-tag filter, group collapse/stats, source-project pills, read-only chips in the project list, and a full-width list on narrow pages.
 - **Plugin tools:** `whiteboard_list_reviews` gained `tag` and `allProjects`; `whiteboard_create_review` gained `tags` and returns the merged `tags`; `whiteboard_list_reviews` summaries include `tags`.
+
+## [0.9.3] - 2026-12-24
+
+### Added
+- **All 17 OpenChamber locales:** English, 简体中文, 繁體中文, Deutsch, Français, Nederlands, Українська, Español, Português (Brasil), 한국어, Polski, 日本語, Türkçe, العربية, עברית, Italiano and Galego, one dictionary per language in `src/shared/locales/`. The **Language** selector lists every locale by its own name. **The 15 new dictionaries are machine translated and have not been reviewed by native speakers**; each file says so in its header. 简体中文 stays as contributed in [#11](https://github.com/KoriSeng/openchamber-whiteboard/pull/11).
+- **Right-to-left support for Arabic and Hebrew:** the page and the HTML export set `dir="rtl"`; code, diffs, file paths and the diagram canvas stay left-to-right.
+- Dictionary tests: exact key set and order, no empty values, matching placeholders, protected product and code terms kept verbatim, and a type-only import rule.
+
+### Fixed
+- **`Auto` language now follows the OpenChamber app language:** `Auto` used to read only the browser's language tags. It now uses the host language (`HostReadyContext.locale`) and updates live when the user changes it (`host.onLocale`), falling back to browser tags on hosts that send none. The sidebar tab label and page title come from the manifest and are not affected (host limitation).
+
+### Changed
+- **Locale ids:** locales are now OpenChamber BCP 47 tags (`zh-CN`, `zh-TW`, `pt-BR`, ...). A stored legacy `zh` preference loads as `zh-CN`; unknown stored values become `Auto`. Traditional Chinese hosts (`zh-TW`, `zh-HK`, `zh-MO`, `zh-Hant*`) now get `zh-TW` instead of falling back to English, and `iw` maps to `he`.
+- `Auto` falls back from a regional tag to its base language (`de-AT` to `de`), and `pt-*` to `pt-BR`.
+
+### Known limits
+- The sidebar tab label ("Whiteboard") and page title ("Whiteboard Review") come from the extension manifest, which OpenChamber treats as static text, so they stay English.
+- Composer prompts sent to the agent are localized for English and 简体中文 only; other locales get the English prompts.
+- Agent-tool exports from the OpenCode plugin (`whiteboard_export_artifact`) stay English.
+- Right-to-left layout has not been checked visually.
 
 ## [0.9.2] - 2026-12-24
 
