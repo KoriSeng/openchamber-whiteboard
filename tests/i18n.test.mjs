@@ -202,4 +202,47 @@ describe('shared i18n catalogue and locale resolution', () => {
     const enMd = exportReviewToMarkdown(review, sampleFiles);
     assert.ok(enMd.startsWith('# Whiteboard Review: '));
   });
+
+  it('localizes markdown callout severity and decision autonomy badges, English unchanged', () => {
+    const review = makeReview();
+    const enMd = exportReviewToMarkdown(review, sampleFiles);
+    assert.ok(enMd.includes('- **[SECURITY] Check auth**'));
+    assert.ok(enMd.includes('- **Use retry** (`agent-autonomous`)'));
+
+    const zhMd = exportReviewToMarkdown(review, sampleFiles, 'zh');
+    assert.ok(zhMd.includes('- **[安全] Check auth**'));
+    assert.ok(zhMd.includes('- **Use retry** (`智能体自主`)'));
+    assert.ok(!zhMd.includes('[SECURITY]'));
+    assert.ok(!zhMd.includes('`agent-autonomous`'));
+
+    const userDirected = {
+      ...review,
+      decisions: [{ ...review.decisions[0], autonomy: 'user-directed' }],
+      callouts: ['info', 'warning', 'breaking'].map((severity) => ({
+        ...review.callouts[0],
+        id: `c_${severity}`,
+        severity,
+      })),
+    };
+    const userMd = exportReviewToMarkdown(userDirected, sampleFiles, 'zh');
+    assert.ok(userMd.includes('`用户主导`'));
+    assert.ok(userMd.includes('[提示]'));
+    assert.ok(userMd.includes('[警告]'));
+    assert.ok(userMd.includes('[破坏性变更]'));
+  });
+
+  it('keeps zh placeholders within en placeholders for every key (only {s} plural may be omitted)', () => {
+    const src = fs.readFileSync(path.join(ROOT, 'src', 'shared', 'i18n.ts'), 'utf8');
+    const keys = [...src.matchAll(/^ {2}'([\w.\-]+)':/gm)].map((m) => m[1]);
+    const unique = [...new Set(keys)];
+    assert.ok(unique.length > 100);
+    for (const key of unique) {
+      const en = placeholders(translate('en', key));
+      const zh = placeholders(translate('zh', key));
+      const extraInZh = zh.filter((name) => !en.includes(name));
+      const missingInZh = en.filter((name) => !zh.includes(name) && name !== 's');
+      assert.deepEqual(extraInZh, [], `zh ${key} uses placeholders absent from en`);
+      assert.deepEqual(missingInZh, [], `zh ${key} omits placeholders present in en`);
+    }
+  });
 });

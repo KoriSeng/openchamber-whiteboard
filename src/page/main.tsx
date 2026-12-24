@@ -70,6 +70,7 @@ import { DiffDrawer } from './DiffDrawer.tsx';
 import { FlowWalkthrough } from './FlowWalkthrough.tsx';
 import { layoutDiagram, type LayoutDensity } from './layout.ts';
 import { SequenceCanvas } from './SequenceCanvas.tsx';
+import { tRich } from './richText.tsx';
 import { useLocale } from './useLocale.ts';
 
 type DrawerTab = 'flow' | 'diff' | 'decisions';
@@ -1792,21 +1793,23 @@ function PageApp({ host }: { host: HostClient }) {
             }}
           >
             {isNudging && changeStatus ? (
-              t('status.nudging', {
-                count: changeStatus.logicFiles,
+              tRich('status.nudging', {
+                count: <strong>{changeStatus.logicFiles}</strong>,
                 s: changeStatus.logicFiles === 1 ? '' : 's',
                 add: changeStatus.totalAdditions,
                 del: changeStatus.totalDeletions,
-                base: changeStatus.baseRef,
+                base: <code style={{ fontFamily: 'var(--oc-mono, monospace)' }}>{changeStatus.baseRef}</code>,
               })
             ) : changeStatus?.hasFreshReview ? (
-              t('status.fresh', { head: changeStatus.headRef })
+              tRich('status.fresh', {
+                head: <code style={{ fontFamily: 'var(--oc-mono, monospace)' }}>{changeStatus.headRef}</code>,
+              })
             ) : changeStatus && changeStatus.totalFiles > 0 ? (
-              t('status.changedVsBase', {
+              tRich('status.changedVsBase', {
                 logic: changeStatus.logicFiles,
                 total: changeStatus.totalFiles,
                 s: changeStatus.totalFiles === 1 ? '' : 's',
-                base: changeStatus.baseRef,
+                base: <code style={{ fontFamily: 'var(--oc-mono, monospace)' }}>{changeStatus.baseRef}</code>,
               })
             ) : (
               t('status.ready')

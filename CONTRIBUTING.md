@@ -29,3 +29,12 @@ npm test
 - Keep PRs focused and well-tested (add coverage in `tests/`).
 - Ensure all checks in `.github/pull_request_template.md` pass before requesting review.
 - By contributing, you agree that your contributions will be licensed under the [MIT License](./LICENSE).
+
+## Crediting Contributors
+
+We credit everyone whose work ships, including when a maintainer has to build on a contributor's PR.
+
+- **Keep authorship in git.** When we take over, stack on, or fix up a contributor's PR, keep their original commits unchanged in the history. Add a `Co-authored-by: Name <email>` trailer to any follow-up commit that builds on their work. Do not squash their commits into ours without keeping the trailer.
+- **CHANGELOG.** Name the contributor by GitHub handle and link their PR in the entry for the change (`Contributed by [@handle](https://github.com/handle) in [#N](...)`).
+- **README.** Add notable contributions to the *Credits & License* section.
+- **Thank them on the PR.** If their PR is closed in favor of a stacked or replacement PR, say so in a comment and link the merged PR.
