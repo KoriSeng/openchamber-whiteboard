@@ -543,6 +543,44 @@ var EN = {
   "list.decisions_many": "{count} decisions",
   "list.explainPlaceholder": "Explain a data flow\u2026",
   "list.explainButton": "Explain",
+  "tags.viewByProject": "By Project",
+  "tags.viewByTags": "By Tags",
+  "tags.viewToggleTitle": "Switch between project view and tag view",
+  "tags.groupBy": "Group by",
+  "tags.groupAuto": "Auto",
+  "tags.groupHint": 'Auto picks "task" when present, otherwise the kind with the most tagged reviews. Reviews without a tag of the selected kind appear under Unassigned.',
+  "tags.currentOnly": "Only current {tag}",
+  "tags.currentTitle": "Show only reviews tagged with the current directory default tag",
+  "tags.currentBadge": "\u25CF Current",
+  "tags.unassigned": "Unassigned {kind} ({count})",
+  "tags.unassignedNote": "Reviews without a {kind} tag",
+  "tags.groupStats": "{count} reviews \xB7 across {projects} projects",
+  "tags.filtering": "Filtering:",
+  "tags.clearFilter": "Clear filter",
+  "tags.clearAll": "Clear filters & search",
+  "tags.emptyTitle": "No matching reviews",
+  "tags.emptySub": "No reviews match the current tag filter, search query, or current-only filter. Try clearing them.",
+  "tags.emptyNoTags": "No tagged reviews yet",
+  "tags.emptyNoTagsHint": "Create a review with tags, or add tags from the By Tags view after creating one.",
+  "tags.loadFailed": "Failed to load reviews: {error}",
+  "tags.searchPlaceholder": "Search titles\u2026",
+  "tags.addPlaceholder": "kind:value, press Enter to add",
+  "tags.addButton": "Add",
+  "tags.addHint": "Lowercase kind + colon + value, e.g. pr:12, repo:demo",
+  "tags.invalidFormat": "Invalid format: expected kind:value.",
+  "tags.duplicate": "Tag already exists.",
+  "tags.limit": "A review can have at most {max} tags.",
+  "tags.saved": "Saved",
+  "tags.saveFailed": "Failed to save tags: {error}",
+  "tags.removeTitle": "Remove tag {tag}",
+  "tags.noTagsOnReview": "No tags",
+  "tags.reviewsPane": "Reviews",
+  "tags.collapseList": "Collapse list",
+  "tags.expandList": "Expand list",
+  "tags.collapseGroup": "Collapse group",
+  "tags.expandGroup": "Expand group",
+  "tags.loading": "Loading reviews\u2026",
+  "tags.projectPill": "Project:",
   "explain.placeholder": 'What data flow should the agent draw? (e.g. "cost-centre handover flow")',
   "explain.draftPrompt": "Draft Prompt",
   "explain.cancel": "Cancel",
@@ -749,7 +787,8 @@ var EN = {
   "serviceError.PATH_ESCAPES_PROJECT": "Path escapes project directory.",
   "serviceError.SYMLINK_ESCAPES_PROJECT": "Symlink target escapes project directory.",
   "serviceError.FILE_NOT_FOUND": "File not found: {path}",
-  "serviceError.NOT_REGULAR_FILE": "Target is not a regular file: {path}"
+  "serviceError.NOT_REGULAR_FILE": "Target is not a regular file: {path}",
+  "serviceError.INVALID_TAGS": "Invalid tags."
 };
 var ZH = {
   "common.noProject": "\u65E0\u9879\u76EE",
@@ -844,6 +883,44 @@ var ZH = {
   "list.decisions_many": "{count} \u6761\u51B3\u7B56",
   "list.explainPlaceholder": "\u8BF4\u660E\u6570\u636E\u6D41\u2026",
   "list.explainButton": "\u8BF4\u660E",
+  "tags.viewByProject": "\u6309\u9879\u76EE",
+  "tags.viewByTags": "\u6309\u6807\u7B7E",
+  "tags.viewToggleTitle": "\u5728\u6309\u9879\u76EE\u89C6\u56FE\u4E0E\u6309\u6807\u7B7E\u89C6\u56FE\u4E4B\u95F4\u5207\u6362",
+  "tags.groupBy": "\u5206\u7EC4\u4F9D\u636E",
+  "tags.groupAuto": "\u81EA\u52A8",
+  "tags.groupHint": "\u81EA\u52A8\uFF1A\u6709 task \u6807\u7B7E\u65F6\u6309 task \u5206\u7EC4\uFF0C\u5426\u5219\u9009\u5E26\u8BE5 kind \u6807\u7B7E\u7684\u8BC4\u5BA1\u6700\u591A\u7684 kind\uFF1B\u6CA1\u6709\u6240\u9009 kind \u6807\u7B7E\u7684\u8BC4\u5BA1\u5F52\u5165\u672A\u5F52\u5C5E\u3002",
+  "tags.currentOnly": "\u53EA\u770B\u5F53\u524D {tag}",
+  "tags.currentTitle": "\u53EA\u770B\u5E26\u5F53\u524D\u76EE\u5F55\u9ED8\u8BA4\u6807\u7B7E\u7684\u8BC4\u5BA1",
+  "tags.currentBadge": "\u25CF \u5F53\u524D",
+  "tags.unassigned": "\u672A\u5F52\u5C5E {kind}\uFF08{count}\uFF09",
+  "tags.unassignedNote": "\u6CA1\u6709 {kind} \u6807\u7B7E\u7684\u8BC4\u5BA1",
+  "tags.groupStats": "{count} \u4EFD\u8BC4\u5BA1 \xB7 \u8DE8 {projects} \u4E2A\u9879\u76EE",
+  "tags.filtering": "\u7B5B\u9009\u4E2D\uFF1A",
+  "tags.clearFilter": "\u6E05\u9664\u7B5B\u9009",
+  "tags.clearAll": "\u6E05\u9664\u7B5B\u9009\u4E0E\u641C\u7D22",
+  "tags.emptyTitle": "\u6CA1\u6709\u5339\u914D\u7684\u8BC4\u5BA1",
+  "tags.emptySub": "\u5F53\u524D\u7B5B\u9009\u6761\u4EF6\uFF08\u6807\u7B7E\u7B5B\u9009 / \u53EA\u770B\u5F53\u524D / \u641C\u7D22\uFF09\u4E0B\u6CA1\u6709\u8BC4\u5BA1\uFF0C\u8BD5\u8BD5\u6E05\u9664\u540E\u91CD\u770B\u3002",
+  "tags.emptyNoTags": "\u8FD8\u6CA1\u6709\u5E26\u6807\u7B7E\u7684\u8BC4\u5BA1",
+  "tags.emptyNoTagsHint": "\u65B0\u5EFA\u5E26\u6807\u7B7E\u7684\u8BC4\u5BA1\uFF0C\u6216\u521B\u5EFA\u8BC4\u5BA1\u540E\u5728\u6309\u6807\u7B7E\u89C6\u56FE\u91CC\u6DFB\u52A0\u6807\u7B7E\u3002",
+  "tags.loadFailed": "\u52A0\u8F7D\u8BC4\u5BA1\u5931\u8D25\uFF1A{error}",
+  "tags.searchPlaceholder": "\u641C\u7D22\u6807\u9898\u2026",
+  "tags.addPlaceholder": "kind:value\uFF0C\u56DE\u8F66\u6DFB\u52A0",
+  "tags.addButton": "\u6DFB\u52A0",
+  "tags.addHint": "\u5C0F\u5199 kind + \u5192\u53F7 + \u503C\uFF0C\u5982 pr:12\u3001repo:demo",
+  "tags.invalidFormat": "\u683C\u5F0F\u65E0\u6548\uFF1A\u9700\u4E3A kind:value\uFF08kind \u5C0F\u5199\u5B57\u6BCD\u5F00\u5934\uFF09\u3002",
+  "tags.duplicate": "\u8BE5\u6807\u7B7E\u5DF2\u5B58\u5728\u3002",
+  "tags.limit": "\u6BCF\u4E2A\u8BC4\u5BA1\u6700\u591A {max} \u4E2A\u6807\u7B7E\u3002",
+  "tags.saved": "\u5DF2\u4FDD\u5B58",
+  "tags.saveFailed": "\u4FDD\u5B58\u6807\u7B7E\u5931\u8D25\uFF1A{error}",
+  "tags.removeTitle": "\u5220\u9664\u6807\u7B7E {tag}",
+  "tags.noTagsOnReview": "\u6682\u65E0\u6807\u7B7E",
+  "tags.reviewsPane": "\u8BC4\u5BA1\u5217\u8868",
+  "tags.collapseList": "\u6536\u8D77\u5217\u8868",
+  "tags.expandList": "\u5C55\u5F00\u5217\u8868",
+  "tags.collapseGroup": "\u6298\u53E0\u5206\u7EC4",
+  "tags.expandGroup": "\u5C55\u5F00\u5206\u7EC4",
+  "tags.loading": "\u6B63\u5728\u52A0\u8F7D\u8BC4\u5BA1\u2026",
+  "tags.projectPill": "\u9879\u76EE\uFF1A",
   "explain.placeholder": "\u8BA9\u667A\u80FD\u4F53\u7ED8\u5236\u4EC0\u4E48\u6570\u636E\u6D41\uFF1F\uFF08\u4F8B\u5982\uFF1A\u201C\u6210\u672C\u4E2D\u5FC3\u4EA4\u63A5\u6D41\u7A0B\u201D\uFF09",
   "explain.draftPrompt": "\u8D77\u8349\u63D0\u793A\u8BCD",
   "explain.cancel": "\u53D6\u6D88",
@@ -1050,7 +1127,8 @@ var ZH = {
   "serviceError.PATH_ESCAPES_PROJECT": "\u8DEF\u5F84\u8D8A\u51FA\u9879\u76EE\u76EE\u5F55\u3002",
   "serviceError.SYMLINK_ESCAPES_PROJECT": "\u7B26\u53F7\u94FE\u63A5\u76EE\u6807\u8D8A\u51FA\u9879\u76EE\u76EE\u5F55\u3002",
   "serviceError.FILE_NOT_FOUND": "\u672A\u627E\u5230\u6587\u4EF6\uFF1A{path}",
-  "serviceError.NOT_REGULAR_FILE": "\u76EE\u6807\u4E0D\u662F\u666E\u901A\u6587\u4EF6\uFF1A{path}"
+  "serviceError.NOT_REGULAR_FILE": "\u76EE\u6807\u4E0D\u662F\u666E\u901A\u6587\u4EF6\uFF1A{path}",
+  "serviceError.INVALID_TAGS": "\u6807\u7B7E\u65E0\u6548\u3002"
 };
 function translate(locale, key, vars) {
   const table = locale === "zh" ? ZH : EN;
@@ -2321,6 +2399,108 @@ import crypto from "node:crypto";
 import fs2 from "node:fs";
 import os from "node:os";
 import path2 from "node:path";
+
+// src/shared/tags.ts
+var MAX_TAGS_PER_REVIEW = 32;
+var MAX_CONFIG_DEFAULT_TAGS = 16;
+var MAX_TAG_VALUE_LEN = 120;
+var MAX_TAG_LENGTH = 140;
+var MAX_AUTO_TAGS = 3;
+var TAG_KIND_RE = /^[a-z][a-z0-9-]{0,15}$/;
+var TAG_VALUE_RE = /^[^\x00-\x1f\x7f:\\]{1,120}$/;
+var DATE_VALUE_RE = /^\d{4}-\d{2}-\d{2}$/;
+var DEFAULT_TAGS_FILE = ".openchamber/whiteboard.json";
+function sanitizeTagValue(raw) {
+  return raw.replace(/[\x00-\x1f\x7f\\:\s]+/g, "-").replace(/^-+|-+$/g, "").slice(0, MAX_TAG_VALUE_LEN);
+}
+function normalizeTag(raw) {
+  if (typeof raw !== "string") return null;
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  const idx = trimmed.indexOf(":");
+  if (idx <= 0) return null;
+  const kind = trimmed.slice(0, idx).trim().toLowerCase();
+  const value = trimmed.slice(idx + 1).trim();
+  if (!TAG_KIND_RE.test(kind)) return null;
+  if (!TAG_VALUE_RE.test(value)) return null;
+  if (kind === "date" && !DATE_VALUE_RE.test(value)) return null;
+  const normalized = `${kind}:${value}`;
+  return normalized.length <= MAX_TAG_LENGTH ? normalized : null;
+}
+function normalizeTags(raw, max = MAX_TAGS_PER_REVIEW) {
+  if (!Array.isArray(raw)) return [];
+  const out = [];
+  const seen = /* @__PURE__ */ new Set();
+  for (const item of raw) {
+    if (out.length >= max) break;
+    const normalized = normalizeTag(item);
+    if (!normalized || seen.has(normalized)) continue;
+    seen.add(normalized);
+    out.push(normalized);
+  }
+  return out;
+}
+function parseExplicitTags(input) {
+  if (input === void 0 || input === null) return { ok: true, tags: [] };
+  if (!Array.isArray(input)) return { ok: false, reason: "invalid" };
+  const out = [];
+  const seen = /* @__PURE__ */ new Set();
+  for (const item of input) {
+    if (typeof item !== "string") return { ok: false, reason: "invalid" };
+    const normalized = normalizeTag(item);
+    if (!normalized) return { ok: false, reason: "invalid" };
+    if (seen.has(normalized)) continue;
+    seen.add(normalized);
+    out.push(normalized);
+  }
+  if (out.length > MAX_TAGS_PER_REVIEW) return { ok: false, reason: "limit" };
+  return { ok: true, tags: out };
+}
+function buildAutoTags(projectDir, options) {
+  const tags = [];
+  const parts = projectDir.replace(/\\/g, "/").split("/").filter(Boolean);
+  const base = parts.length > 0 ? parts[parts.length - 1] : projectDir;
+  const projectValue = sanitizeTagValue(base);
+  if (projectValue) {
+    const projectTag = normalizeTag(`project:${projectValue}`);
+    if (projectTag) tags.push(projectTag);
+  }
+  const now = options?.now ?? /* @__PURE__ */ new Date();
+  const year = String(now.getFullYear()).padStart(4, "0");
+  const month = String(now.getMonth() + 1).padStart(2, "0");
+  const day = String(now.getDate()).padStart(2, "0");
+  const dateTag = normalizeTag(`date:${year}-${month}-${day}`);
+  if (dateTag) tags.push(dateTag);
+  const sessionRaw = typeof options?.sessionId === "string" ? options.sessionId.trim() : "";
+  if (sessionRaw) {
+    const sessionTag = normalizeTag(`session:${sessionRaw}`);
+    if (sessionTag) tags.push(sessionTag);
+  }
+  return tags;
+}
+function dedupePreserveOrder(tags) {
+  const out = [];
+  const seen = /* @__PURE__ */ new Set();
+  for (const tag of tags) {
+    if (seen.has(tag)) continue;
+    seen.add(tag);
+    out.push(tag);
+  }
+  return out;
+}
+function mergeReviewTags(explicit, configDefaults, auto) {
+  const autoKept = normalizeTags(auto, MAX_AUTO_TAGS);
+  const autoSet = new Set(autoKept);
+  const prefix = dedupePreserveOrder([
+    ...normalizeTags(explicit, MAX_TAGS_PER_REVIEW),
+    ...normalizeTags(configDefaults, MAX_CONFIG_DEFAULT_TAGS)
+  ]).filter((tag) => !autoSet.has(tag));
+  const maxPrefix = Math.max(0, MAX_TAGS_PER_REVIEW - autoKept.length);
+  return [...prefix.slice(0, maxPrefix), ...autoKept];
+}
+
+// src/shared/storage.ts
+var DEFAULT_TAGS_MAX_BYTES = 64 * 1024;
 var REVIEW_ID_PATTERN = /^[a-zA-Z0-9_-]{1,80}$/;
 function getStoreRoot() {
   const override = process.env.OPENCHAMBER_WHITEBOARD_DIR?.trim();
@@ -2373,6 +2553,7 @@ function readReview(projectDir, reviewId) {
   }
 }
 function toReviewSummary(review) {
+  const tags = Array.isArray(review.tags) ? normalizeTags(review.tags) : [];
   return {
     id: review.id,
     projectDir: review.projectDir,
@@ -2385,10 +2566,11 @@ function toReviewSummary(review) {
     createdAt: review.createdAt,
     updatedAt: review.updatedAt,
     ...review.parentReviewId ? { parentReviewId: review.parentReviewId } : {},
-    ...typeof review.stackOrder === "number" ? { stackOrder: review.stackOrder } : {}
+    ...typeof review.stackOrder === "number" ? { stackOrder: review.stackOrder } : {},
+    ...tags.length > 0 ? { tags } : {}
   };
 }
-function listReviews(projectDir) {
+function listReviews(projectDir, options) {
   const dir = getProjectStoreDir(projectDir);
   let entries;
   try {
@@ -2400,6 +2582,7 @@ function listReviews(projectDir) {
     }
     throw error;
   }
+  const tagFilter = options?.tag;
   const summaries = [];
   for (const name of entries) {
     if (!name.endsWith(".json")) continue;
@@ -2410,7 +2593,9 @@ function listReviews(projectDir) {
       const raw = fs2.readFileSync(fullPath, "utf8");
       const parsed = JSON.parse(raw);
       if (parsed && typeof parsed.id === "string") {
-        summaries.push(toReviewSummary(parsed));
+        const summary = toReviewSummary(parsed);
+        if (tagFilter && !summary.tags?.includes(tagFilter)) continue;
+        summaries.push(summary);
       }
     } catch {
     }
@@ -2418,8 +2603,76 @@ function listReviews(projectDir) {
   summaries.sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt));
   return summaries;
 }
+function listAllReviews(options) {
+  const storeRoot = getStoreRoot();
+  let subdirs;
+  try {
+    subdirs = fs2.readdirSync(storeRoot, { withFileTypes: true });
+  } catch (error) {
+    const code = error?.code;
+    if (code === "ENOENT") return [];
+    throw error;
+  }
+  const tagFilter = options?.tag;
+  const summaries = [];
+  for (const dirent of subdirs) {
+    if (!dirent.isDirectory()) continue;
+    const projectStoreDir = path2.join(storeRoot, dirent.name);
+    let files;
+    try {
+      files = fs2.readdirSync(projectStoreDir);
+    } catch {
+      continue;
+    }
+    for (const fileName of files) {
+      if (!fileName.endsWith(".json")) continue;
+      const reviewId = fileName.slice(0, -5);
+      if (!isValidReviewId(reviewId)) continue;
+      try {
+        const raw = fs2.readFileSync(path2.join(projectStoreDir, fileName), "utf8");
+        const parsed = JSON.parse(raw);
+        if (!parsed || typeof parsed.id !== "string" || typeof parsed.projectDir !== "string") {
+          continue;
+        }
+        const summary = toReviewSummary(parsed);
+        if (tagFilter && !summary.tags?.includes(tagFilter)) continue;
+        summaries.push(summary);
+      } catch {
+      }
+    }
+  }
+  summaries.sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt));
+  return summaries;
+}
+function readDefaultTags(projectDir) {
+  try {
+    const safePath = resolveSafeProjectPath(projectDir, DEFAULT_TAGS_FILE);
+    const stat = fs2.statSync(safePath);
+    if (!stat.isFile() || stat.size > DEFAULT_TAGS_MAX_BYTES) return [];
+    const raw = readSafeProjectFile(projectDir, DEFAULT_TAGS_FILE);
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return [];
+    const rawDefaults = parsed.defaultTags;
+    if (!Array.isArray(rawDefaults)) return [];
+    return normalizeTags(rawDefaults, MAX_CONFIG_DEFAULT_TAGS);
+  } catch {
+    return [];
+  }
+}
+function resolveNewReviewTags(projectDir, explicitTags, options) {
+  return mergeReviewTags(explicitTags, readDefaultTags(projectDir), buildAutoTags(projectDir, options));
+}
 
 // src/plugin/index.ts
+function extractExecSessionId(execCtx) {
+  if (!execCtx) return void 0;
+  const record = execCtx;
+  for (const key of ["sessionID", "sessionId"]) {
+    const value = record[key];
+    if (typeof value === "string" && value.trim()) return value.trim();
+  }
+  return void 0;
+}
 var CODE_ANCHOR_SCHEMA = {
   type: "object",
   properties: {
@@ -2560,7 +2813,12 @@ var whiteboardPlugin = {
               minimum: 0,
               description: "Optional position inside a parent review stack"
             },
-            projectDir: { type: "string", description: "Optional absolute project directory override" }
+            projectDir: { type: "string", description: "Optional absolute project directory override" },
+            tags: {
+              type: "array",
+              items: { type: "string" },
+              description: 'Optional grouping tags "<kind>:<value>" (e.g. task:42, pr:12, repo:demo); merged with .openchamber/whiteboard.json defaultTags and auto project:/date: tags'
+            }
           },
           required: ["summary"],
           additionalProperties: false
@@ -2584,7 +2842,19 @@ var whiteboardPlugin = {
               error: 'baseRef is required when mode is "diff". Pass mode: "explain" for a data-flow explanation without a git diff.'
             });
           }
+          const parsedTags = parseExplicitTags(args.tags);
+          if (!parsedTags.ok) {
+            return jsonResult({
+              error: 'Invalid tags: expected an array of valid "<kind>:<value>" strings (max 32).'
+            });
+          }
           const projectDir = resolveProjectDir(args.projectDir, execCtx, ctx);
+          const sessionId = extractExecSessionId(execCtx);
+          const tags = resolveNewReviewTags(
+            projectDir,
+            parsedTags.tags,
+            sessionId ? { sessionId } : {}
+          );
           const now = (/* @__PURE__ */ new Date()).toISOString();
           const reviewId = generateId("rev");
           const headSha = mode === "diff" ? tryResolveGitSha(projectDir, headRef) : void 0;
@@ -2602,7 +2872,8 @@ var whiteboardPlugin = {
             summary,
             diagrams: [],
             hunkOverrides: [],
-            decisions: []
+            decisions: [],
+            ...tags.length > 0 ? { tags } : {}
           };
           writeReview(review);
           return jsonResult({
@@ -2613,7 +2884,8 @@ var whiteboardPlugin = {
             headRef,
             ...headSha ? { headSha } : {},
             ...parentReviewId ? { parentReviewId } : {},
-            ...stackOrder !== void 0 ? { stackOrder } : {}
+            ...stackOrder !== void 0 ? { stackOrder } : {},
+            ...tags.length > 0 ? { tags } : {}
           });
         }
       });
@@ -3023,13 +3295,30 @@ var whiteboardPlugin = {
         input: {
           type: "object",
           properties: {
-            projectDir: { type: "string", description: "Optional absolute project directory override" }
+            projectDir: { type: "string", description: "Optional absolute project directory override" },
+            tag: { type: "string", description: 'Optional exact tag filter "<kind>:<value>"' },
+            allProjects: {
+              type: "boolean",
+              description: "When true, list reviews across all project directories instead of only projectDir"
+            }
           },
           additionalProperties: false
         },
         async execute(args, execCtx) {
+          let tag;
+          if (args.tag !== void 0) {
+            const rawTag = typeof args.tag === "string" ? args.tag.trim() : "";
+            const normalized = rawTag ? normalizeTag(rawTag) : null;
+            if (!normalized) {
+              return jsonResult({ error: `Invalid tag "${String(args.tag)}".` });
+            }
+            tag = normalized;
+          }
+          if (args.allProjects === true) {
+            return jsonResult({ reviews: listAllReviews(tag ? { tag } : void 0) });
+          }
           const projectDir = resolveProjectDir(args.projectDir, execCtx, ctx);
-          const reviews = listReviews(projectDir);
+          const reviews = listReviews(projectDir, tag ? { tag } : void 0);
           return jsonResult({ projectDir, reviews });
         }
       });

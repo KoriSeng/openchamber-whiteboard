@@ -51,6 +51,7 @@ import type {
   WorkspaceChangeStatus,
 } from '../shared/schema.ts';
 import { describeServiceError, fetchServiceJson, postServiceJson } from '../shared/serviceClient.ts';
+import { MAX_TAGS_PER_REVIEW, normalizeTag, tagValue } from '../shared/tags.ts';
 import {
   SMALL_MODEL_HUNK_SYSTEM,
   SMALL_MODEL_MAX_TOKENS_HUNK,
@@ -69,6 +70,16 @@ import { DiagramCanvas, type SelectionTarget } from './DiagramCanvas.tsx';
 import { DiffDrawer } from './DiffDrawer.tsx';
 import { FlowWalkthrough } from './FlowWalkthrough.tsx';
 import { layoutDiagram, type LayoutDensity } from './layout.ts';
+import {
+  filterSummariesByTag,
+  findCurrentTag,
+  groupByKind,
+  listKindOptions,
+  matchesTagFilters,
+  matchesTitle,
+  normalizeDirPath,
+  resolveAutoKind,
+} from './reviewGroups.ts';
 import { SequenceCanvas } from './SequenceCanvas.tsx';
 import { tRich } from './richText.tsx';
 import { useLocale } from './useLocale.ts';
@@ -99,11 +110,6 @@ function basenameOf(dir: string | null): string {
   if (!dir) return t('common.noProject');
   const parts = dir.replace(/\\/g, '/').split('/').filter(Boolean);
   return parts[parts.length - 1] ?? dir;
-}
-
-function normalizeDirPath(dir: string | null | undefined): string | null {
-  if (!dir) return null;
-  return dir.replace(/\\/g, '/').replace(/\/+$/, '') || '/';
 }
 
 function PageApp({ host }: { host: HostClient }) {
@@ -155,6 +161,23 @@ function PageApp({ host }: { host: HostClient }) {
   const [exportMenuOpen, setExportMenuOpen] = useState(false);
   const [exportBusy, setExportBusy] = useState(false);
 
+  const [listViewMode, setListViewMode] = useState<'project' | 'tags'>('project');
+  const [groupKind, setGroupKind] = useState<string>('auto');
+  const [tagFilter, setTagFilter] = useState<string | null>(null);
+  const [tagsQuery, setTagsQuery] = useState('');
+  const [onlyCurrentTag, setOnlyCurrentTag] = useState<string | null>(null);
+  const [collapsedGroups, setCollapsedGroups] = useState<Set<string>>(() => new Set());
+  const [allSummaries, setAllSummaries] = useState<WhiteboardReviewSummary[]>([]);
+  const [allLoading, setAllLoading] = useState(false);
+  const [allError, setAllError] = useState<string | null>(null);
+  const [defaultTags, setDefaultTags] = useState<string[]>([]);
+  const [tagEditorFor, setTagEditorFor] = useState<string | null>(null);
+  const [tagDraft, setTagDraft] = useState('');
+  const [tagEditError, setTagEditError] = useState<string | null>(null);
+  const [tagBusy, setTagBusy] = useState(false);
+  const [savedMarks, setSavedMarks] = useState<Record<string, number>>({});
+  const [tagPaneCollapsed, setTagPaneCollapsed] = useState(false);
+
   const hostDirRef = useRef<string | null>(null);
   const selectedDirRef = useRef<string | null>(null);
   selectedDirRef.current = selectedProjectDir;
@@ -167,6 +190,8 @@ function PageApp({ host }: { host: HostClient }) {
   const autoDraftAttemptedRef = useRef<Set<string>>(new Set());
   const handleQuickDraftRef = useRef<() => Promise<void>>(async () => {});
   const initializedRef = useRef(false);
+  const hostSessionIdRef = useRef<string | null>(null);
+  const tagBusyRef = useRef(false);
 
   const rootContainerRef = useRef<HTMLDivElement | null>(null);
   const mainContainerRef = useRef<HTMLElement | null>(null);
@@ -330,6 +355,62 @@ function PageApp({ host }: { host: HostClient }) {
     [host, loadChangeStatus, loadReviewDetail],
   );
 
+  const loadAllReviews = useCallback(async (): Promise<void> => {
+    setAllLoading(true);
+    try {
+      const resp = await fetchServiceJson<{ reviews: WhiteboardReviewSummary[] }>(host, '/all-reviews');
+      setAllSummaries(resp.reviews ?? []);
+      setAllError(null);
+    } catch (err) {
+      // Keep the previous list and surface the failure instead of showing an empty state.
+      setAllError(describeServiceError(err).message);
+    } finally {
+      setAllLoading(false);
+    }
+  }, [host]);
+
+  const loadDefaultTags = useCallback(async (dir: string | null): Promise<void> => {
+    if (!dir) {
+      setDefaultTags([]);
+      return;
+    }
+    try {
+      const resp = await fetchServiceJson<{ defaultTags: string[] }>(host, '/default-tags', { dir });
+      setDefaultTags(Array.isArray(resp.defaultTags) ? resp.defaultTags : []);
+    } catch {
+      setDefaultTags([]);
+    }
+  }, [host]);
+
+  const changeListViewMode = useCallback(
+    (next: 'project' | 'tags') => {
+      setListViewMode(next);
+      setTagFilter(null);
+      setTagEditorFor(null);
+      setTagEditError(null);
+      void host.storage.set('listViewMode', next).catch(() => {});
+    },
+    [host],
+  );
+
+  const changeGroupKind = useCallback(
+    (next: string) => {
+      setGroupKind(next);
+      setTagFilter(null);
+      setTagEditorFor(null);
+      setTagEditError(null);
+      void host.storage.set('groupKind', next).catch(() => {});
+    },
+    [host],
+  );
+
+  useEffect(() => {
+    if (listViewMode === 'tags') {
+      void loadAllReviews();
+      void loadDefaultTags(activeDirectory);
+    }
+  }, [listViewMode, activeDirectory, loadAllReviews, loadDefaultTags]);
+
   // Track iframe width for compact rail vs full split-pane adaptation
   useEffect(() => {
     document.documentElement.lang = locale === 'zh' ? 'zh-CN' : 'en';
@@ -407,8 +488,27 @@ function PageApp({ host }: { host: HostClient }) {
       })
       .catch(() => {});
 
+    void host.storage
+      .get('listViewMode')
+      .then((val) => {
+        if (val === 'project' || val === 'tags') {
+          setListViewMode(val);
+        }
+      })
+      .catch(() => {});
+
+    void host.storage
+      .get('groupKind')
+      .then((val) => {
+        if (typeof val === 'string' && val.trim()) {
+          setGroupKind(val.trim());
+        }
+      })
+      .catch(() => {});
+
     const unsubReady = host.onReady((ctx) => {
       applyHostReady(ctx, document.documentElement);
+      hostSessionIdRef.current = ctx.session?.id ?? null;
       const nextSurface = typeof ctx.surface === 'string' ? ctx.surface : 'page';
       setSurface(nextSurface);
 
@@ -490,6 +590,13 @@ function PageApp({ host }: { host: HostClient }) {
         void loadWorkspaceReviews(nextDir);
       }
     });
+
+    const unsubSession =
+      typeof host.onSession === 'function'
+        ? host.onSession((session) => {
+            hostSessionIdRef.current = session?.id ?? null;
+          })
+        : () => {};
 
     const unsubEvent = host.onServiceEvent((ev) => {
       if (ev.topic !== 'whiteboard:refresh') return;
@@ -652,6 +759,7 @@ function PageApp({ host }: { host: HostClient }) {
     return () => {
       unsubReady();
       unsubDir();
+      unsubSession();
       unsubEvent();
       unsubItem();
       unsubLate();
@@ -755,7 +863,7 @@ function PageApp({ host }: { host: HostClient }) {
     [inspectAnchor, review, drawerTab],
   );
 
-  const handleSelectProjectChange = async (nextDir: string) => {
+  const handleSelectProjectChange = async (nextDir: string, preferredId?: string | null) => {
     selectedDirRef.current = nextDir;
     setSelectedProjectDir(nextDir);
     setActiveReviewId(null);
@@ -766,7 +874,7 @@ function PageApp({ host }: { host: HostClient }) {
     setFreshness(null);
     setHighlightedFilePath(null);
     setDiffSearchQuery('');
-    await loadWorkspaceReviews(nextDir);
+    await loadWorkspaceReviews(nextDir, preferredId);
   };
 
   const handleSelectReviewChange = async (nextReviewId: string, openCanvas = false) => {
@@ -785,6 +893,110 @@ function PageApp({ host }: { host: HostClient }) {
     if (targetDir) {
       persistSelectedReview(targetDir, nextReviewId);
       await loadReviewDetail(targetDir, nextReviewId, true);
+    }
+  };
+
+  const handleOpenReviewFromTags = async (item: WhiteboardReviewSummary) => {
+    const targetDir = item.projectDir;
+    const currentDir = selectedDirRef.current ?? hostDirRef.current;
+    if (normalizeDirPath(targetDir) === normalizeDirPath(currentDir)) {
+      await handleSelectReviewChange(item.id, true);
+    } else {
+      await handleSelectProjectChange(targetDir, item.id);
+    }
+    setPanelView('review');
+    setCompactTab('canvas');
+  };
+
+  const showSavedMark = (reviewId: string) => {
+    const stamp = Date.now();
+    setSavedMarks((prev) => ({ ...prev, [reviewId]: stamp }));
+    setTimeout(() => {
+      setSavedMarks((prev) => {
+        if (prev[reviewId] !== stamp) return prev;
+        const next = { ...prev };
+        delete next[reviewId];
+        return next;
+      });
+    }, 2000);
+  };
+
+  const refreshAfterTagEdit = (reviewId: string) => {
+    showSavedMark(reviewId);
+    if (activeDirectory) {
+      void loadWorkspaceReviews(activeDirectory, activeReviewIdRef.current, true);
+    }
+    void loadAllReviews();
+  };
+
+  const handleAddTag = async (item: WhiteboardReviewSummary, raw: string) => {
+    const normalized = normalizeTag(raw);
+    if (!normalized) {
+      setTagEditError(t('tags.invalidFormat'));
+      return;
+    }
+    const currentTags = Array.isArray(item.tags) ? item.tags : [];
+    if (currentTags.includes(normalized)) {
+      setTagEditError(t('tags.duplicate'));
+      return;
+    }
+    if (currentTags.length >= MAX_TAGS_PER_REVIEW) {
+      setTagEditError(t('tags.limit', { max: MAX_TAGS_PER_REVIEW }));
+      return;
+    }
+    if (tagBusyRef.current) return;
+    tagBusyRef.current = true;
+    setTagBusy(true);
+    setTagEditError(null);
+    try {
+      await postServiceJson<{ review: WhiteboardReview }>(
+        host,
+        `/reviews/${encodeURIComponent(item.id)}/tags`,
+        { add: [normalized] },
+        { dir: item.projectDir },
+      );
+      setTagEditorFor(null);
+      setTagDraft('');
+      refreshAfterTagEdit(item.id);
+    } catch (err) {
+      const described = describeServiceError(err);
+      if (described.code === 'INVALID_TAGS') {
+        setTagEditError(t('tags.limit', { max: MAX_TAGS_PER_REVIEW }));
+      } else {
+        await host
+          .toast({ kind: 'error', message: t('tags.saveFailed', { error: described.message }) })
+          .catch(() => {});
+      }
+    } finally {
+      tagBusyRef.current = false;
+      setTagBusy(false);
+    }
+  };
+
+  const handleRemoveTag = async (item: WhiteboardReviewSummary, tag: string) => {
+    if (tagBusyRef.current) return;
+    tagBusyRef.current = true;
+    setTagBusy(true);
+    setTagEditError(null);
+    try {
+      await postServiceJson<{ review: WhiteboardReview }>(
+        host,
+        `/reviews/${encodeURIComponent(item.id)}/tags`,
+        { remove: [tag] },
+        { dir: item.projectDir },
+      );
+      if (tagFilter === tag) {
+        setTagFilter(null);
+      }
+      refreshAfterTagEdit(item.id);
+    } catch (err) {
+      const described = describeServiceError(err);
+      await host
+        .toast({ kind: 'error', message: t('tags.saveFailed', { error: described.message }) })
+        .catch(() => {});
+    } finally {
+      tagBusyRef.current = false;
+      setTagBusy(false);
     }
   };
 
@@ -910,6 +1122,7 @@ function PageApp({ host }: { host: HostClient }) {
           baseRef: preview.baseRef,
           headRef: preview.headRef,
           ...(preview.headSha ? { headSha: preview.headSha } : {}),
+          ...(hostSessionIdRef.current ? { sessionId: hostSessionIdRef.current } : {}),
           summary: parsed.summary,
           diagrams: parsed.diagrams,
           hunkOverrides: parsed.hunkOverrides,
@@ -923,6 +1136,7 @@ function PageApp({ host }: { host: HostClient }) {
       await Promise.all([
         loadProjectsIndex(),
         loadWorkspaceReviews(activeDirectory, created.review.id),
+        ...(listViewMode === 'tags' ? [loadAllReviews()] : []),
       ]);
       await host.toast({
         kind: 'success',
@@ -945,6 +1159,8 @@ function PageApp({ host }: { host: HostClient }) {
   }, [
     activeDirectory,
     host,
+    listViewMode,
+    loadAllReviews,
     loadProjectsIndex,
     loadWorkspaceReviews,
     persistSelectedReview,
@@ -1231,6 +1447,55 @@ function PageApp({ host }: { host: HostClient }) {
   );
 
   const stackedSummaries = useMemo(() => orderStackedReviews(summaries), [summaries]);
+
+  const tagKindOptions = useMemo(() => listKindOptions(allSummaries), [allSummaries]);
+  const autoKind = useMemo(() => resolveAutoKind(allSummaries), [allSummaries]);
+  const resolvedKind = groupKind === 'auto' ? autoKind : groupKind;
+  const currentTag = resolvedKind ? findCurrentTag(defaultTags, resolvedKind) : null;
+
+  useEffect(() => {
+    // A stale "only current" value must never silently apply after the kind or directory changes.
+    setOnlyCurrentTag(null);
+  }, [resolvedKind, activeDirectory]);
+
+  const filteredTagSummaries = useMemo(() => {
+    if (!resolvedKind) return [];
+    let list: WhiteboardReviewSummary[] = allSummaries;
+    if (tagFilter) {
+      list = filterSummariesByTag(list, tagFilter);
+    }
+    return list.filter(
+      (item) =>
+        matchesTitle(item, tagsQuery) &&
+        matchesTagFilters(item, { onlyCurrentTag, currentTag }),
+    );
+  }, [allSummaries, resolvedKind, tagFilter, onlyCurrentTag, currentTag, tagsQuery]);
+
+  const tagGroups = useMemo(
+    () => (resolvedKind ? groupByKind(filteredTagSummaries, resolvedKind, { currentTag }) : []),
+    [filteredTagSummaries, resolvedKind, currentTag],
+  );
+
+  const clearAllTagFilters = () => {
+    setTagFilter(null);
+    setOnlyCurrentTag(null);
+    setTagsQuery('');
+    setTagEditorFor(null);
+    setTagEditError(null);
+  };
+
+  const toggleGroupCollapsed = (key: string) => {
+    setCollapsedGroups((prev) => {
+      const next = new Set(prev);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+  };
+
+  const toggleTagFilter = (tag: string) => {
+    setTagFilter((prev) => (prev === tag ? null : tag));
+  };
 
   const handleCopyMarkdown = useCallback(async () => {
     if (!review) return;
@@ -1897,6 +2162,725 @@ function PageApp({ host }: { host: HostClient }) {
     );
   };
 
+  const renderEditableTagChip = (item: WhiteboardReviewSummary, tag: string) => {
+    const active = tagFilter === tag;
+    return (
+      <span
+        key={tag}
+        title={tag}
+        style={{
+          display: 'inline-flex',
+          alignItems: 'center',
+          gap: '3px',
+          maxWidth: '100%',
+          padding: '1.5px 6px',
+          borderRadius: '999px',
+          border: active
+            ? '1px solid var(--oc-primary, #3b82f6)'
+            : '1px solid var(--oc-border, #2b303a)',
+          background: active
+            ? 'var(--oc-selection, rgba(59,130,246,0.22))'
+            : 'var(--oc-muted-surface, #242933)',
+          color: 'var(--oc-primary-text, #60a5fa)',
+          fontSize: '11px',
+          lineHeight: 1.3,
+        }}
+      >
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            toggleTagFilter(tag);
+          }}
+          title={tag}
+          style={{
+            padding: 0,
+            border: 'none',
+            background: 'transparent',
+            color: 'inherit',
+            cursor: 'pointer',
+            font: 'inherit',
+            maxWidth: '180px',
+            overflow: 'hidden',
+            textOverflow: 'ellipsis',
+            whiteSpace: 'nowrap',
+          }}
+        >
+          {tagValue(tag)}
+        </button>
+        <button
+          type="button"
+          disabled={tagBusy}
+          onClick={(e) => {
+            e.stopPropagation();
+            void handleRemoveTag(item, tag);
+          }}
+          title={t('tags.removeTitle', { tag })}
+          aria-label={t('tags.removeTitle', { tag })}
+          style={{
+            padding: 0,
+            border: 'none',
+            background: 'transparent',
+            color: 'inherit',
+            cursor: tagBusy ? 'wait' : 'pointer',
+            fontSize: '12px',
+            lineHeight: 1,
+          }}
+        >
+          ×
+        </button>
+      </span>
+    );
+  };
+
+  const renderTagGroupCard = (item: WhiteboardReviewSummary) => {
+    const cardTags = Array.isArray(item.tags) ? item.tags : [];
+    const isExplain = isExplainReview(item);
+    const isEditing = tagEditorFor === item.id;
+    const saved = savedMarks[item.id] !== undefined;
+    const sourceProject = basenameOf(item.projectDir);
+    return (
+      <div
+        key={item.id}
+        role="button"
+        tabIndex={0}
+        onClick={() => void handleOpenReviewFromTags(item)}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            void handleOpenReviewFromTags(item);
+          }
+        }}
+        style={{
+          textAlign: 'left',
+          padding: '10px',
+          borderRadius: 'var(--oc-radius, 6px)',
+          border:
+            item.id === activeReviewId
+              ? '1px solid var(--oc-primary, #3b82f6)'
+              : '1px solid var(--oc-border, #2b303a)',
+          background:
+            item.id === activeReviewId
+              ? 'var(--oc-selection, rgba(59,130,246,0.14))'
+              : 'var(--oc-elevated, #1a1d24)',
+          color: 'var(--oc-fg, #e6e8ec)',
+          cursor: 'pointer',
+          display: 'flex',
+          flexDirection: 'column',
+          gap: '6px',
+        }}
+      >
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
+          <span
+            style={{
+              fontFamily: isExplain ? 'inherit' : 'var(--oc-mono, monospace)',
+              fontWeight: isExplain ? 600 : 400,
+              fontSize: '11px',
+              color: 'var(--oc-primary-text, #60a5fa)',
+              minWidth: 0,
+              overflow: 'hidden',
+              textOverflow: 'ellipsis',
+              whiteSpace: 'nowrap',
+            }}
+          >
+            {isExplain ? t('list.explainPrefix') : `${item.baseRef} → ${item.headRef}`}
+          </span>
+          <span
+            style={{
+              fontSize: '11px',
+              color: 'var(--oc-muted, #8e96a4)',
+              flexShrink: 0,
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '5px',
+            }}
+          >
+            {saved && <span style={{ color: 'var(--oc-success, #22c55e)' }}>{t('tags.saved')}</span>}
+            {formatRelativeTime(item.updatedAt)}
+          </span>
+        </div>
+        <div
+          style={{
+            fontSize: '12px',
+            lineHeight: 1.35,
+            display: '-webkit-box',
+            WebkitLineClamp: 2,
+            WebkitBoxOrient: 'vertical',
+            overflow: 'hidden',
+          }}
+        >
+          {item.summary}
+        </div>
+        <div style={{ display: 'flex', gap: '8px', fontSize: '11px', color: 'var(--oc-muted, #8e96a4)', flexWrap: 'wrap' }}>
+          <span>
+            {item.diagramCount === 1
+              ? t('list.diagrams_one', { count: item.diagramCount })
+              : t('list.diagrams_many', { count: item.diagramCount })}
+          </span>
+          <span>•</span>
+          <span>
+            {item.decisionCount === 1
+              ? t('list.decisions_one', { count: item.decisionCount })
+              : t('list.decisions_many', { count: item.decisionCount })}
+          </span>
+        </div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '6px', minWidth: 0 }}>
+          <span
+            title={item.projectDir}
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '4px',
+              maxWidth: '100%',
+              padding: '1.5px 7px',
+              borderRadius: '999px',
+              border: '1px solid var(--oc-border, #2b303a)',
+              background: 'var(--oc-bg, #111317)',
+              fontSize: '10.5px',
+              color: 'var(--oc-muted, #9aa3b2)',
+              overflow: 'hidden',
+              textOverflow: 'ellipsis',
+              whiteSpace: 'nowrap',
+            }}
+          >
+            <span>{t('tags.projectPill')}</span>
+            <span
+              style={{
+                color: 'var(--oc-fg, #e6e8ec)',
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+                whiteSpace: 'nowrap',
+              }}
+            >
+              {sourceProject}
+            </span>
+          </span>
+        </div>
+        <div
+          style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '4px' }}
+          onClick={(e) => e.stopPropagation()}
+        >
+          {cardTags.length > 0 ? (
+            cardTags.map((tag) => renderEditableTagChip(item, tag))
+          ) : (
+            <span style={{ fontSize: '11px', color: 'var(--oc-muted, #8e96a4)' }}>
+              {t('tags.noTagsOnReview')}
+            </span>
+          )}
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              if (isEditing) {
+                setTagEditorFor(null);
+                setTagDraft('');
+                setTagEditError(null);
+              } else {
+                setTagEditorFor(item.id);
+                setTagDraft('');
+                setTagEditError(null);
+              }
+            }}
+            aria-expanded={isEditing}
+            title={t('tags.addButton')}
+            aria-label={t('tags.addButton')}
+            style={{
+              width: '20px',
+              height: '20px',
+              padding: 0,
+              borderRadius: '999px',
+              border: '1px dashed var(--oc-border, #2b303a)',
+              background: 'transparent',
+              color: 'var(--oc-primary-text, #60a5fa)',
+              cursor: 'pointer',
+              fontSize: '12px',
+              lineHeight: 1,
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
+          >
+            ＋
+          </button>
+        </div>
+        {isEditing && (
+          <div
+            onClick={(e) => e.stopPropagation()}
+            style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}
+          >
+            <div style={{ display: 'flex', gap: '4px', alignItems: 'center' }}>
+              <input
+                type="text"
+                value={tagDraft}
+                autoFocus
+                onChange={(e) => {
+                  setTagDraft(e.target.value);
+                  if (tagEditError) setTagEditError(null);
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    void handleAddTag(item, tagDraft);
+                  } else if (e.key === 'Escape') {
+                    e.stopPropagation();
+                    setTagEditorFor(null);
+                    setTagDraft('');
+                    setTagEditError(null);
+                  }
+                }}
+                placeholder={t('tags.addPlaceholder')}
+                aria-label={t('tags.addPlaceholder')}
+                spellCheck={false}
+                autoComplete="off"
+                style={{
+                  flex: 1,
+                  minWidth: 0,
+                  padding: '4px 7px',
+                  borderRadius: 'var(--oc-radius, 6px)',
+                  border: tagEditError
+                    ? '1px solid var(--oc-error, #d9534f)'
+                    : '1px solid var(--oc-border, #2b303a)',
+                  background: 'var(--oc-bg, #111317)',
+                  color: 'var(--oc-fg, #e6e8ec)',
+                  fontSize: '11.5px',
+                }}
+              />
+              <button
+                type="button"
+                disabled={tagBusy}
+                onClick={() => void handleAddTag(item, tagDraft)}
+                style={{
+                  padding: '4px 8px',
+                  borderRadius: 'var(--oc-radius, 6px)',
+                  border: 'none',
+                  background: 'var(--oc-primary, #3b82f6)',
+                  color: 'var(--oc-primary-fg, #ffffff)',
+                  cursor: tagBusy ? 'wait' : 'pointer',
+                  fontSize: '11.5px',
+                  fontWeight: 500,
+                }}
+              >
+                {t('tags.addButton')}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setTagEditorFor(null);
+                  setTagDraft('');
+                  setTagEditError(null);
+                }}
+                style={{
+                  padding: '4px 7px',
+                  borderRadius: 'var(--oc-radius, 6px)',
+                  border: '1px solid var(--oc-border, #2b303a)',
+                  background: 'transparent',
+                  color: 'var(--oc-muted, #9aa3b2)',
+                  cursor: 'pointer',
+                  fontSize: '11.5px',
+                }}
+              >
+                {t('explain.cancel')}
+              </button>
+            </div>
+            {tagEditError && (
+              <div role="alert" style={{ fontSize: '11px', color: 'var(--oc-error-text, #ff8a80)' }}>
+                {tagEditError}
+              </div>
+            )}
+            <div style={{ fontSize: '10.5px', color: 'var(--oc-muted, #8e96a4)' }}>
+              {t('tags.addHint')}
+            </div>
+          </div>
+        )}
+      </div>
+    );
+  };
+
+  const renderTagGroupsList = () => {
+    if (!resolvedKind) {
+      return (
+        <div
+          style={{
+            padding: '14px',
+            borderRadius: 'var(--oc-radius, 6px)',
+            border: '1px dashed var(--oc-border, #2b303a)',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '8px',
+          }}
+        >
+          <div style={{ fontWeight: 500 }}>{t('tags.emptyNoTags')}</div>
+          <div style={{ color: 'var(--oc-muted, #8e96a4)', fontSize: '12px', lineHeight: 1.4 }}>
+            {t('tags.emptyNoTagsHint')}
+          </div>
+        </div>
+      );
+    }
+    if (tagGroups.length === 0) {
+      return (
+        <div
+          style={{
+            padding: '14px',
+            borderRadius: 'var(--oc-radius, 6px)',
+            border: '1px dashed var(--oc-border, #2b303a)',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '8px',
+          }}
+        >
+          <div style={{ fontWeight: 500 }}>{t('tags.emptyTitle')}</div>
+          <div style={{ color: 'var(--oc-muted, #8e96a4)', fontSize: '12px', lineHeight: 1.4 }}>
+            {t('tags.emptySub')}
+          </div>
+          <button
+            type="button"
+            onClick={clearAllTagFilters}
+            style={{
+              alignSelf: 'flex-start',
+              padding: '6px 10px',
+              borderRadius: 'var(--oc-radius, 6px)',
+              border: 'none',
+              background: 'var(--oc-primary, #3b82f6)',
+              color: 'var(--oc-primary-fg, #ffffff)',
+              cursor: 'pointer',
+              fontSize: '12px',
+              fontWeight: 500,
+            }}
+          >
+            {t('tags.clearAll')}
+          </button>
+        </div>
+      );
+    }
+    return (
+      <>
+        {tagGroups.map((group) => {
+          const key = group.tag ?? '__unassigned__';
+          const collapsed = collapsedGroups.has(key);
+          const groupTag = group.tag;
+          const isCurrent = groupTag !== null && groupTag === currentTag;
+          const filterActive = groupTag !== null && tagFilter === groupTag;
+          return (
+            <div key={key} style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap', minWidth: 0 }}>
+                <button
+                  type="button"
+                  onClick={() => toggleGroupCollapsed(key)}
+                  aria-expanded={!collapsed}
+                  title={collapsed ? t('tags.expandGroup') : t('tags.collapseGroup')}
+                  style={{
+                    width: '20px',
+                    height: '20px',
+                    padding: 0,
+                    borderRadius: '4px',
+                    border: '1px solid var(--oc-border, #2b303a)',
+                    background: 'transparent',
+                    color: 'var(--oc-muted, #9aa3b2)',
+                    cursor: 'pointer',
+                    fontSize: '10px',
+                    lineHeight: 1,
+                    flexShrink: 0,
+                  }}
+                >
+                  {collapsed ? '▸' : '▾'}
+                </button>
+                {groupTag !== null ? (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => toggleTagFilter(groupTag)}
+                      title={groupTag}
+                      style={{
+                        maxWidth: '100%',
+                        padding: '1.5px 7px',
+                        borderRadius: '999px',
+                        border: filterActive
+                          ? '1px solid var(--oc-primary, #3b82f6)'
+                          : '1px solid var(--oc-border, #2b303a)',
+                        background: filterActive
+                          ? 'var(--oc-selection, rgba(59,130,246,0.22))'
+                          : 'var(--oc-muted-surface, #242933)',
+                        color: 'var(--oc-primary-text, #60a5fa)',
+                        cursor: 'pointer',
+                        fontFamily: 'var(--oc-mono, monospace)',
+                        fontSize: '11px',
+                        overflow: 'hidden',
+                        textOverflow: 'ellipsis',
+                        whiteSpace: 'nowrap',
+                      }}
+                    >
+                      {groupTag}
+                    </button>
+                    <span
+                      title={tagValue(groupTag)}
+                      style={{
+                        fontWeight: 600,
+                        fontSize: '12.5px',
+                        minWidth: 0,
+                        overflow: 'hidden',
+                        textOverflow: 'ellipsis',
+                        whiteSpace: 'nowrap',
+                        flex: '1 1 auto',
+                      }}
+                    >
+                      {tagValue(groupTag)}
+                    </span>
+                    {isCurrent && (
+                      <span
+                        style={{
+                          fontSize: '10.5px',
+                          padding: '1px 6px',
+                          borderRadius: '999px',
+                          background: 'var(--oc-selection, rgba(59,130,246,0.18))',
+                          color: 'var(--oc-primary-text, #60a5fa)',
+                          whiteSpace: 'nowrap',
+                          flexShrink: 0,
+                        }}
+                      >
+                        {t('tags.currentBadge')}
+                      </span>
+                    )}
+                    <span
+                      style={{
+                        fontSize: '11px',
+                        color: 'var(--oc-muted, #8e96a4)',
+                        whiteSpace: 'nowrap',
+                        flexShrink: 0,
+                      }}
+                    >
+                      {t('tags.groupStats', {
+                        count: group.reviews.length,
+                        projects: group.projectCount,
+                      })}
+                    </span>
+                  </>
+                ) : (
+                  <>
+                    <span
+                      style={{
+                        fontSize: '11px',
+                        padding: '1.5px 7px',
+                        borderRadius: '999px',
+                        border: '1px dashed var(--oc-border, #2b303a)',
+                        color: 'var(--oc-muted, #9aa3b2)',
+                      }}
+                    >
+                      {t('tags.unassigned', { kind: resolvedKind, count: group.reviews.length })}
+                    </span>
+                    <span style={{ fontSize: '11px', color: 'var(--oc-muted, #8e96a4)' }}>
+                      {t('tags.unassignedNote', { kind: resolvedKind })}
+                    </span>
+                  </>
+                )}
+              </div>
+              {!collapsed && (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                  {group.reviews.map((reviewItem) => renderTagGroupCard(reviewItem))}
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </>
+    );
+  };
+
+  const renderTagBrowser = () => {
+    const selectKinds =
+      groupKind !== 'auto' && !tagKindOptions.includes(groupKind)
+        ? [...tagKindOptions, groupKind]
+        : tagKindOptions;
+    return (
+      <>
+        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '6px' }}>
+          <label
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '4px',
+              fontSize: '11px',
+              color: 'var(--oc-muted, #9aa3b2)',
+            }}
+          >
+            <span>{t('tags.groupBy')}</span>
+            <select
+              value={groupKind}
+              onChange={(e) => changeGroupKind(e.target.value)}
+              title={t('tags.groupHint')}
+              aria-label={t('tags.groupBy')}
+              style={{
+                padding: '3px 5px',
+                borderRadius: '4px',
+                border: '1px solid var(--oc-border, #2b303a)',
+                background: 'var(--oc-elevated, #1a1d24)',
+                color: 'var(--oc-fg, #e6e8ec)',
+                fontSize: '11px',
+              }}
+            >
+              <option value="auto">{t('tags.groupAuto')}</option>
+              {selectKinds.map((kind) => (
+                <option key={kind} value={kind}>
+                  {kind}
+                </option>
+              ))}
+            </select>
+          </label>
+          <input
+            type="text"
+            value={tagsQuery}
+            onChange={(e) => setTagsQuery(e.target.value)}
+            placeholder={t('tags.searchPlaceholder')}
+            aria-label={t('tags.searchPlaceholder')}
+            style={{
+              flex: '1 1 110px',
+              minWidth: '80px',
+              padding: '4px 7px',
+              borderRadius: 'var(--oc-radius, 6px)',
+              border: '1px solid var(--oc-border, #2b303a)',
+              background: 'var(--oc-elevated, #1a1d24)',
+              color: 'var(--oc-fg, #e6e8ec)',
+              fontSize: '11.5px',
+            }}
+          />
+        </div>
+        <div style={{ fontSize: '11px', color: 'var(--oc-muted, #8e96a4)', lineHeight: 1.4 }}>
+          {t('tags.groupHint')}
+        </div>
+        {currentTag && (
+          <label
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '5px',
+              fontSize: '11.5px',
+              color: 'var(--oc-fg, #e6e8ec)',
+              cursor: 'pointer',
+            }}
+            title={t('tags.currentTitle')}
+          >
+            <input
+              type="checkbox"
+              checked={onlyCurrentTag === currentTag}
+              onChange={(e) => setOnlyCurrentTag(e.target.checked ? currentTag : null)}
+            />
+            <span>{t('tags.currentOnly', { tag: currentTag })}</span>
+          </label>
+        )}
+        {tagFilter && (
+          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap', fontSize: '11.5px' }}>
+            <span style={{ color: 'var(--oc-muted, #9aa3b2)' }}>{t('tags.filtering')}</span>
+            <span
+              title={tagFilter}
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '4px',
+                maxWidth: '100%',
+                padding: '1.5px 7px',
+                borderRadius: '999px',
+                border: '1px solid var(--oc-primary, #3b82f6)',
+                background: 'var(--oc-selection, rgba(59,130,246,0.18))',
+                color: 'var(--oc-primary-text, #60a5fa)',
+                fontFamily: 'var(--oc-mono, monospace)',
+                fontSize: '11px',
+              }}
+            >
+              <button
+                type="button"
+                onClick={() => setTagFilter(null)}
+                style={{
+                  padding: 0,
+                  border: 'none',
+                  background: 'transparent',
+                  color: 'inherit',
+                  cursor: 'pointer',
+                  font: 'inherit',
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                {tagFilter}
+              </button>
+              <button
+                type="button"
+                onClick={() => setTagFilter(null)}
+                title={t('tags.clearFilter')}
+                aria-label={t('tags.clearFilter')}
+                style={{
+                  padding: 0,
+                  border: 'none',
+                  background: 'transparent',
+                  color: 'inherit',
+                  cursor: 'pointer',
+                  font: 'inherit',
+                }}
+              >
+                ×
+              </button>
+            </span>
+            <button
+              type="button"
+              onClick={() => setTagFilter(null)}
+              style={{
+                padding: 0,
+                border: 'none',
+                background: 'transparent',
+                color: 'var(--oc-primary-text, #60a5fa)',
+                cursor: 'pointer',
+                fontSize: '11px',
+              }}
+            >
+              {t('tags.clearFilter')}
+            </button>
+          </div>
+        )}
+        {allError && (
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: '8px',
+              padding: '8px 10px',
+              borderRadius: 'var(--oc-radius, 6px)',
+              border: '1px solid var(--oc-error, #d9534f)',
+              background: 'var(--oc-elevated, #1a1d24)',
+              color: 'var(--oc-error-text, #ff8a80)',
+              fontSize: '12px',
+            }}
+          >
+            <span style={{ minWidth: 0 }}>{t('tags.loadFailed', { error: allError })}</span>
+            <button
+              type="button"
+              onClick={() => void loadAllReviews()}
+              style={{
+                padding: '4px 8px',
+                borderRadius: 'var(--oc-radius, 6px)',
+                border: '1px solid var(--oc-border, #2b303a)',
+                background: 'transparent',
+                color: 'var(--oc-fg, #e6e8ec)',
+                cursor: 'pointer',
+                fontSize: '11.5px',
+                flexShrink: 0,
+              }}
+            >
+              {t('common.refresh')}
+            </button>
+          </div>
+        )}
+        {allLoading && allSummaries.length === 0 ? (
+          <div style={{ color: 'var(--oc-muted, #8e96a4)', fontSize: '12px', padding: '12px 0' }}>
+            {t('tags.loading')}
+          </div>
+        ) : allError && allSummaries.length === 0 ? null : (
+          renderTagGroupsList()
+        )}
+      </>
+    );
+  };
+
   // Compact rail panel list view: renders review list directly and opens diagram in place on click
   return (
     <div
@@ -1932,7 +2916,48 @@ function PageApp({ host }: { host: HostClient }) {
               {basenameOf(activeDirectory)}
             </div>
           </div>
-          <div style={{ display: 'flex', gap: '6px', flexShrink: 0 }}>
+          <div style={{ display: 'flex', gap: '6px', flexShrink: 0, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+            <div
+              style={{
+                display: 'inline-flex',
+                borderRadius: 'var(--oc-radius, 6px)',
+                border: '1px solid var(--oc-border, #2b303a)',
+                overflow: 'hidden',
+              }}
+              title={t('tags.viewToggleTitle')}
+            >
+              {(
+                [
+                  { id: 'project', label: t('tags.viewByProject') },
+                  { id: 'tags', label: t('tags.viewByTags') },
+                ] as Array<{ id: 'project' | 'tags'; label: string }>
+              ).map((mode) => {
+                const active = listViewMode === mode.id;
+                return (
+                  <button
+                    key={mode.id}
+                    type="button"
+                    onClick={() => changeListViewMode(mode.id)}
+                    style={{
+                      padding: '4px 8px',
+                      border: 'none',
+                      background: active
+                        ? 'var(--oc-selection, rgba(59,130,246,0.18))'
+                        : 'transparent',
+                      color: active
+                        ? 'var(--oc-primary-text, #60a5fa)'
+                        : 'var(--oc-muted, #9aa3b2)',
+                      cursor: 'pointer',
+                      fontSize: '12px',
+                      fontWeight: active ? 600 : 400,
+                      whiteSpace: 'nowrap',
+                    }}
+                  >
+                    {mode.label}
+                  </button>
+                );
+              })}
+            </div>
             <button
               type="button"
               onClick={() => setSubBarMode((prev) => (prev === 'settings' ? 'status' : 'settings'))}
@@ -2046,6 +3071,10 @@ function PageApp({ host }: { host: HostClient }) {
         )}
 
         <div style={{ flex: 1, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+          {listViewMode === 'tags' ? (
+            renderTagBrowser()
+          ) : (
+            <>
           {!activeDirectory && (
             <div style={{ color: 'var(--oc-muted, #8e96a4)', fontSize: '12px', padding: '12px 0' }}>
               {t('list.openProjectHint')}
@@ -2156,9 +3185,56 @@ function PageApp({ host }: { host: HostClient }) {
                       : t('list.decisions_many', { count: item.decisionCount })}
                   </span>
                 </div>
+                {Array.isArray(item.tags) && item.tags.length > 0 && (
+                  <div
+                    style={{
+                      display: 'flex',
+                      gap: '4px',
+                      flexWrap: 'wrap',
+                      maxWidth: '100%',
+                      overflow: 'hidden',
+                    }}
+                  >
+                    {item.tags.slice(0, 4).map((tag) => (
+                      <span
+                        key={tag}
+                        title={tag}
+                        style={{
+                          fontSize: '10px',
+                          padding: '1.5px 7px',
+                          borderRadius: '999px',
+                          background: 'var(--oc-muted-surface, #242933)',
+                          color: 'var(--oc-primary-text, #60a5fa)',
+                          maxWidth: '100%',
+                          overflow: 'hidden',
+                          textOverflow: 'ellipsis',
+                          whiteSpace: 'nowrap',
+                        }}
+                      >
+                        {tag}
+                      </span>
+                    ))}
+                    {item.tags.length > 4 && (
+                      <span
+                        title={item.tags.join(', ')}
+                        style={{
+                          fontSize: '10px',
+                          padding: '1.5px 7px',
+                          borderRadius: '999px',
+                          background: 'var(--oc-muted-surface, #242933)',
+                          color: 'var(--oc-muted, #9aa3b2)',
+                        }}
+                      >
+                        {`+${item.tags.length - 4}`}
+                      </span>
+                    )}
+                  </div>
+                )}
               </button>
             );
           })}
+            </>
+          )}
         </div>
       </div>
       ) : (
@@ -2302,7 +3378,51 @@ function PageApp({ host }: { host: HostClient }) {
             )}
           </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexShrink: 0 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexShrink: 0, flexWrap: 'wrap' }}>
+            {!(isPanelCompact && panelView === 'list') && (
+              <div
+                style={{
+                  display: 'inline-flex',
+                  borderRadius: 'var(--oc-radius, 6px)',
+                  border: '1px solid var(--oc-border, #2b303a)',
+                  overflow: 'hidden',
+                  flexShrink: 0,
+                }}
+                title={t('tags.viewToggleTitle')}
+              >
+                {(['project', 'tags'] as const).map((mode) => {
+                  const active = listViewMode === mode;
+                  return (
+                    <button
+                      key={mode}
+                      type="button"
+                      onClick={() => {
+                        changeListViewMode(mode);
+                        if (isPanelCompact && panelView === 'review') {
+                          setPanelView('list');
+                        }
+                      }}
+                      style={{
+                        padding: '4px 8px',
+                        border: 'none',
+                        background: active
+                          ? 'var(--oc-selection, rgba(59,130,246,0.22))'
+                          : 'transparent',
+                        color: active
+                          ? 'var(--oc-primary-text, #60a5fa)'
+                          : 'var(--oc-muted, #9aa3b2)',
+                        cursor: 'pointer',
+                        fontSize: '11px',
+                        fontWeight: active ? 600 : 400,
+                        whiteSpace: 'nowrap',
+                      }}
+                    >
+                      {mode === 'project' ? t('tags.viewByProject') : t('tags.viewByTags')}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
             {!isCompact && review && (
               <div ref={exportMenuRef} style={{ position: 'relative' }}>
                 <button
@@ -2798,7 +3918,95 @@ function PageApp({ host }: { host: HostClient }) {
       </header>
 
       <main ref={mainContainerRef} style={{ flex: 1, display: 'flex', minHeight: 0 }}>
-        {summaries.length === 0 && !diffLoading && !diffError ? (
+        {listViewMode === 'tags' && !isPanelCompact && !isCompact && (
+          <section
+            aria-label={t('tags.reviewsPane')}
+            style={{
+              width: tagPaneCollapsed ? '64px' : '348px',
+              flexShrink: 0,
+              height: '100%',
+              overflowY: 'auto',
+              borderRight: '1px solid var(--oc-border, #2b303a)',
+              background: 'var(--oc-bg, #111317)',
+              padding: tagPaneCollapsed ? '8px 4px' : '12px',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '8px',
+              fontSize: '13px',
+            }}
+          >
+            {tagPaneCollapsed ? (
+              <button
+                type="button"
+                onClick={() => setTagPaneCollapsed(false)}
+                title={t('tags.expandList')}
+                style={{
+                  padding: '4px 2px',
+                  borderRadius: 'var(--oc-radius, 6px)',
+                  border: '1px solid var(--oc-border, #2b303a)',
+                  background: 'transparent',
+                  color: 'var(--oc-fg, #e6e8ec)',
+                  cursor: 'pointer',
+                  fontSize: '10px',
+                  lineHeight: 1.3,
+                  whiteSpace: 'normal',
+                }}
+              >
+                {t('tags.expandList')}
+              </button>
+            ) : (
+              <>
+                <div
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: '6px',
+                  }}
+                >
+                  <span style={{ fontWeight: 600, fontSize: '13px' }}>{t('tags.reviewsPane')}</span>
+                  <button
+                    type="button"
+                    onClick={() => setTagPaneCollapsed(true)}
+                    title={t('tags.collapseList')}
+                    style={{
+                      padding: '3px 7px',
+                      borderRadius: 'var(--oc-radius, 6px)',
+                      border: '1px solid var(--oc-border, #2b303a)',
+                      background: 'transparent',
+                      color: 'var(--oc-muted, #9aa3b2)',
+                      cursor: 'pointer',
+                      fontSize: '11px',
+                      whiteSpace: 'nowrap',
+                    }}
+                  >
+                    {t('tags.collapseList')}
+                  </button>
+                </div>
+                {renderTagBrowser()}
+              </>
+            )}
+          </section>
+        )}
+        {listViewMode === 'tags' && !isPanelCompact && isCompact ? (
+          <section
+            aria-label={t('tags.reviewsPane')}
+            style={{
+              flex: 1,
+              minWidth: 0,
+              height: '100%',
+              overflowY: 'auto',
+              background: 'var(--oc-bg, #111317)',
+              padding: '12px',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '8px',
+              fontSize: '13px',
+            }}
+          >
+            {renderTagBrowser()}
+          </section>
+        ) : summaries.length === 0 && !diffLoading && !diffError ? (
           <div
             style={{
               flex: 1,

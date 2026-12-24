@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **Review tags (`tags?: string[]`):** Optional `<kind>:<value>` tags on review JSON (whitelisted kinds `task`, `pr`, `repo`, `session`, `project`, `date`, `user`, custom kinds matching `[a-z][a-z0-9-]{0,15}`, max 32 tags per review), validated in shared `src/shared/tags.ts` and persisted only when non-empty. Old reviews without `tags` remain valid with zero migration.
+- **Auto tags, project defaults & tag editing:** `whiteboard_create_review` and `POST /reviews` accept `tags` and `sessionId`, always merge auto `project:<basename>` and `date:<local YYYY-MM-DD>` (plus `session:<id>` when available) with read-only `.openchamber/whiteboard.json` `defaultTags` (max 16, 64 KB cap), keeping auto tags reserved under the 32-tag cap. New service routes `GET /default-tags?dir=`, `GET /all-reviews[?tag=]`, `POST /reviews/:id/tags?dir=` (add/remove with 32-tag limit and project-dir equality check), `GET /reviews?dir=&tag=`, and the 25th service error code `INVALID_TAGS` with EN/ZH messages.
+- **Panel By Project / By Tags views:** The panel persists `listViewMode` and `groupKind` in `host.storage`, groups cross-project reviews by kind (`task` first, otherwise the kind with the most tagged reviews, ties lexicographic; unassigned group last), and adds tag chips with inline add/remove, chip/title filtering, an "only current" default-tag filter, group collapse/stats, source-project pills, read-only chips in the project list, and a full-width list on narrow pages.
+- **Plugin tools:** `whiteboard_list_reviews` gained `tag` and `allProjects`; `whiteboard_create_review` gained `tags` and returns the merged `tags`; `whiteboard_list_reviews` summaries include `tags`.
+
 ## [0.9.2] - 2026-12-24
 
 ### Added

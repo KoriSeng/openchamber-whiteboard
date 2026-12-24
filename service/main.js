@@ -476,6 +476,44 @@ var EN = {
   "list.decisions_many": "{count} decisions",
   "list.explainPlaceholder": "Explain a data flow\u2026",
   "list.explainButton": "Explain",
+  "tags.viewByProject": "By Project",
+  "tags.viewByTags": "By Tags",
+  "tags.viewToggleTitle": "Switch between project view and tag view",
+  "tags.groupBy": "Group by",
+  "tags.groupAuto": "Auto",
+  "tags.groupHint": 'Auto picks "task" when present, otherwise the kind with the most tagged reviews. Reviews without a tag of the selected kind appear under Unassigned.',
+  "tags.currentOnly": "Only current {tag}",
+  "tags.currentTitle": "Show only reviews tagged with the current directory default tag",
+  "tags.currentBadge": "\u25CF Current",
+  "tags.unassigned": "Unassigned {kind} ({count})",
+  "tags.unassignedNote": "Reviews without a {kind} tag",
+  "tags.groupStats": "{count} reviews \xB7 across {projects} projects",
+  "tags.filtering": "Filtering:",
+  "tags.clearFilter": "Clear filter",
+  "tags.clearAll": "Clear filters & search",
+  "tags.emptyTitle": "No matching reviews",
+  "tags.emptySub": "No reviews match the current tag filter, search query, or current-only filter. Try clearing them.",
+  "tags.emptyNoTags": "No tagged reviews yet",
+  "tags.emptyNoTagsHint": "Create a review with tags, or add tags from the By Tags view after creating one.",
+  "tags.loadFailed": "Failed to load reviews: {error}",
+  "tags.searchPlaceholder": "Search titles\u2026",
+  "tags.addPlaceholder": "kind:value, press Enter to add",
+  "tags.addButton": "Add",
+  "tags.addHint": "Lowercase kind + colon + value, e.g. pr:12, repo:demo",
+  "tags.invalidFormat": "Invalid format: expected kind:value.",
+  "tags.duplicate": "Tag already exists.",
+  "tags.limit": "A review can have at most {max} tags.",
+  "tags.saved": "Saved",
+  "tags.saveFailed": "Failed to save tags: {error}",
+  "tags.removeTitle": "Remove tag {tag}",
+  "tags.noTagsOnReview": "No tags",
+  "tags.reviewsPane": "Reviews",
+  "tags.collapseList": "Collapse list",
+  "tags.expandList": "Expand list",
+  "tags.collapseGroup": "Collapse group",
+  "tags.expandGroup": "Expand group",
+  "tags.loading": "Loading reviews\u2026",
+  "tags.projectPill": "Project:",
   "explain.placeholder": 'What data flow should the agent draw? (e.g. "cost-centre handover flow")',
   "explain.draftPrompt": "Draft Prompt",
   "explain.cancel": "Cancel",
@@ -682,7 +720,8 @@ var EN = {
   "serviceError.PATH_ESCAPES_PROJECT": "Path escapes project directory.",
   "serviceError.SYMLINK_ESCAPES_PROJECT": "Symlink target escapes project directory.",
   "serviceError.FILE_NOT_FOUND": "File not found: {path}",
-  "serviceError.NOT_REGULAR_FILE": "Target is not a regular file: {path}"
+  "serviceError.NOT_REGULAR_FILE": "Target is not a regular file: {path}",
+  "serviceError.INVALID_TAGS": "Invalid tags."
 };
 var ZH = {
   "common.noProject": "\u65E0\u9879\u76EE",
@@ -777,6 +816,44 @@ var ZH = {
   "list.decisions_many": "{count} \u6761\u51B3\u7B56",
   "list.explainPlaceholder": "\u8BF4\u660E\u6570\u636E\u6D41\u2026",
   "list.explainButton": "\u8BF4\u660E",
+  "tags.viewByProject": "\u6309\u9879\u76EE",
+  "tags.viewByTags": "\u6309\u6807\u7B7E",
+  "tags.viewToggleTitle": "\u5728\u6309\u9879\u76EE\u89C6\u56FE\u4E0E\u6309\u6807\u7B7E\u89C6\u56FE\u4E4B\u95F4\u5207\u6362",
+  "tags.groupBy": "\u5206\u7EC4\u4F9D\u636E",
+  "tags.groupAuto": "\u81EA\u52A8",
+  "tags.groupHint": "\u81EA\u52A8\uFF1A\u6709 task \u6807\u7B7E\u65F6\u6309 task \u5206\u7EC4\uFF0C\u5426\u5219\u9009\u5E26\u8BE5 kind \u6807\u7B7E\u7684\u8BC4\u5BA1\u6700\u591A\u7684 kind\uFF1B\u6CA1\u6709\u6240\u9009 kind \u6807\u7B7E\u7684\u8BC4\u5BA1\u5F52\u5165\u672A\u5F52\u5C5E\u3002",
+  "tags.currentOnly": "\u53EA\u770B\u5F53\u524D {tag}",
+  "tags.currentTitle": "\u53EA\u770B\u5E26\u5F53\u524D\u76EE\u5F55\u9ED8\u8BA4\u6807\u7B7E\u7684\u8BC4\u5BA1",
+  "tags.currentBadge": "\u25CF \u5F53\u524D",
+  "tags.unassigned": "\u672A\u5F52\u5C5E {kind}\uFF08{count}\uFF09",
+  "tags.unassignedNote": "\u6CA1\u6709 {kind} \u6807\u7B7E\u7684\u8BC4\u5BA1",
+  "tags.groupStats": "{count} \u4EFD\u8BC4\u5BA1 \xB7 \u8DE8 {projects} \u4E2A\u9879\u76EE",
+  "tags.filtering": "\u7B5B\u9009\u4E2D\uFF1A",
+  "tags.clearFilter": "\u6E05\u9664\u7B5B\u9009",
+  "tags.clearAll": "\u6E05\u9664\u7B5B\u9009\u4E0E\u641C\u7D22",
+  "tags.emptyTitle": "\u6CA1\u6709\u5339\u914D\u7684\u8BC4\u5BA1",
+  "tags.emptySub": "\u5F53\u524D\u7B5B\u9009\u6761\u4EF6\uFF08\u6807\u7B7E\u7B5B\u9009 / \u53EA\u770B\u5F53\u524D / \u641C\u7D22\uFF09\u4E0B\u6CA1\u6709\u8BC4\u5BA1\uFF0C\u8BD5\u8BD5\u6E05\u9664\u540E\u91CD\u770B\u3002",
+  "tags.emptyNoTags": "\u8FD8\u6CA1\u6709\u5E26\u6807\u7B7E\u7684\u8BC4\u5BA1",
+  "tags.emptyNoTagsHint": "\u65B0\u5EFA\u5E26\u6807\u7B7E\u7684\u8BC4\u5BA1\uFF0C\u6216\u521B\u5EFA\u8BC4\u5BA1\u540E\u5728\u6309\u6807\u7B7E\u89C6\u56FE\u91CC\u6DFB\u52A0\u6807\u7B7E\u3002",
+  "tags.loadFailed": "\u52A0\u8F7D\u8BC4\u5BA1\u5931\u8D25\uFF1A{error}",
+  "tags.searchPlaceholder": "\u641C\u7D22\u6807\u9898\u2026",
+  "tags.addPlaceholder": "kind:value\uFF0C\u56DE\u8F66\u6DFB\u52A0",
+  "tags.addButton": "\u6DFB\u52A0",
+  "tags.addHint": "\u5C0F\u5199 kind + \u5192\u53F7 + \u503C\uFF0C\u5982 pr:12\u3001repo:demo",
+  "tags.invalidFormat": "\u683C\u5F0F\u65E0\u6548\uFF1A\u9700\u4E3A kind:value\uFF08kind \u5C0F\u5199\u5B57\u6BCD\u5F00\u5934\uFF09\u3002",
+  "tags.duplicate": "\u8BE5\u6807\u7B7E\u5DF2\u5B58\u5728\u3002",
+  "tags.limit": "\u6BCF\u4E2A\u8BC4\u5BA1\u6700\u591A {max} \u4E2A\u6807\u7B7E\u3002",
+  "tags.saved": "\u5DF2\u4FDD\u5B58",
+  "tags.saveFailed": "\u4FDD\u5B58\u6807\u7B7E\u5931\u8D25\uFF1A{error}",
+  "tags.removeTitle": "\u5220\u9664\u6807\u7B7E {tag}",
+  "tags.noTagsOnReview": "\u6682\u65E0\u6807\u7B7E",
+  "tags.reviewsPane": "\u8BC4\u5BA1\u5217\u8868",
+  "tags.collapseList": "\u6536\u8D77\u5217\u8868",
+  "tags.expandList": "\u5C55\u5F00\u5217\u8868",
+  "tags.collapseGroup": "\u6298\u53E0\u5206\u7EC4",
+  "tags.expandGroup": "\u5C55\u5F00\u5206\u7EC4",
+  "tags.loading": "\u6B63\u5728\u52A0\u8F7D\u8BC4\u5BA1\u2026",
+  "tags.projectPill": "\u9879\u76EE\uFF1A",
   "explain.placeholder": "\u8BA9\u667A\u80FD\u4F53\u7ED8\u5236\u4EC0\u4E48\u6570\u636E\u6D41\uFF1F\uFF08\u4F8B\u5982\uFF1A\u201C\u6210\u672C\u4E2D\u5FC3\u4EA4\u63A5\u6D41\u7A0B\u201D\uFF09",
   "explain.draftPrompt": "\u8D77\u8349\u63D0\u793A\u8BCD",
   "explain.cancel": "\u53D6\u6D88",
@@ -983,7 +1060,8 @@ var ZH = {
   "serviceError.PATH_ESCAPES_PROJECT": "\u8DEF\u5F84\u8D8A\u51FA\u9879\u76EE\u76EE\u5F55\u3002",
   "serviceError.SYMLINK_ESCAPES_PROJECT": "\u7B26\u53F7\u94FE\u63A5\u76EE\u6807\u8D8A\u51FA\u9879\u76EE\u76EE\u5F55\u3002",
   "serviceError.FILE_NOT_FOUND": "\u672A\u627E\u5230\u6587\u4EF6\uFF1A{path}",
-  "serviceError.NOT_REGULAR_FILE": "\u76EE\u6807\u4E0D\u662F\u666E\u901A\u6587\u4EF6\uFF1A{path}"
+  "serviceError.NOT_REGULAR_FILE": "\u76EE\u6807\u4E0D\u662F\u666E\u901A\u6587\u4EF6\uFF1A{path}",
+  "serviceError.INVALID_TAGS": "\u6807\u7B7E\u65E0\u6548\u3002"
 };
 function translate(locale, key, vars) {
   const table = locale === "zh" ? ZH : EN;
@@ -2261,22 +2339,522 @@ var LIVE_LOOP_DECISION_INSTRUCTION = [
 
 // src/shared/storage.ts
 import crypto from "node:crypto";
-import fs2 from "node:fs";
+import fs3 from "node:fs";
 import os from "node:os";
+import path2 from "node:path";
+
+// src/service/git.ts
+import { execFile } from "node:child_process";
+import fs2 from "node:fs";
 import path from "node:path";
+import { promisify } from "node:util";
+var execFileAsync = promisify(execFile);
+var GIT_REF_PATTERN = /^[a-zA-Z0-9._/\-~^]+$/;
+var MAX_SNIPPET_LINES = 400;
+var DEFAULT_SNIPPET_WINDOW = 40;
+var BadRequestError = class extends Error {
+  status = 400;
+  code;
+  params;
+  constructor(message, code, params) {
+    super(message);
+    this.name = "BadRequestError";
+    this.code = code;
+    if (params) this.params = params;
+  }
+};
+var PathTraversalError = class extends Error {
+  status = 403;
+  code;
+  params;
+  constructor(message, code, params) {
+    super(message);
+    this.name = "PathTraversalError";
+    this.code = code;
+    if (params) this.params = params;
+  }
+};
+var NotFoundError = class extends Error {
+  status = 404;
+  code;
+  params;
+  constructor(message, code, params) {
+    super(message);
+    this.name = "NotFoundError";
+    this.code = code;
+    if (params) this.params = params;
+  }
+};
+function isValidGitRef(ref) {
+  if (!ref || ref.length > 200) return false;
+  if (ref.startsWith("-")) return false;
+  if (ref.includes("..")) return false;
+  if (ref.endsWith("/") || ref.endsWith(".lock")) return false;
+  return GIT_REF_PATTERN.test(ref);
+}
+function resolveSafeProjectPath(projectDir, relPath) {
+  if (!relPath || relPath.includes("\0") || path.isAbsolute(relPath)) {
+    throw new PathTraversalError("Invalid relative file path.", "INVALID_FILE_PATH");
+  }
+  const root = path.resolve(projectDir);
+  const resolved = path.resolve(root, relPath);
+  const rootPrefix = root.endsWith(path.sep) ? root : `${root}${path.sep}`;
+  if (!resolved.startsWith(rootPrefix)) {
+    throw new PathTraversalError("Path escapes project directory.", "PATH_ESCAPES_PROJECT");
+  }
+  try {
+    const realRoot = fs2.realpathSync(root);
+    const realTarget = fs2.realpathSync(resolved);
+    const realPrefix = realRoot.endsWith(path.sep) ? realRoot : `${realRoot}${path.sep}`;
+    if (!realTarget.startsWith(realPrefix)) {
+      throw new PathTraversalError("Symlink target escapes project directory.", "SYMLINK_ESCAPES_PROJECT");
+    }
+  } catch (err2) {
+    if (err2?.code !== "ENOENT") {
+      throw err2;
+    }
+  }
+  return resolved;
+}
+async function execGit(projectDir, args2) {
+  const { stdout } = await execFileAsync("git", args2, {
+    cwd: path.resolve(projectDir),
+    maxBuffer: 16 * 1024 * 1024,
+    env: {
+      ...process.env,
+      GIT_OPTIONAL_LOCKS: "0"
+    }
+  });
+  return stdout;
+}
+function mapGitStatus(code) {
+  if (code.startsWith("A")) return "added";
+  if (code.startsWith("D")) return "deleted";
+  if (code.startsWith("R")) return "renamed";
+  return "modified";
+}
+function parseNameStatusZ(output) {
+  const statuses = /* @__PURE__ */ new Map();
+  const tokens = output.split("\0");
+  let i2 = 0;
+  while (i2 < tokens.length) {
+    const code = tokens[i2++];
+    if (!code) continue;
+    if (code.startsWith("R") || code.startsWith("C")) {
+      const _oldPath = tokens[i2++];
+      const newPath = tokens[i2++];
+      if (newPath) statuses.set(newPath, mapGitStatus(code));
+    } else {
+      const filePath = tokens[i2++];
+      if (filePath) statuses.set(filePath, mapGitStatus(code));
+    }
+  }
+  return statuses;
+}
+function parseNumstatZ(output) {
+  const results = [];
+  const tokens = output.split("\0");
+  let i2 = 0;
+  while (i2 < tokens.length) {
+    const record = tokens[i2++];
+    if (!record) continue;
+    const [addRaw, delRaw, pathRest] = record.split("	");
+    const additions = addRaw === "-" ? 0 : Number.parseInt(addRaw ?? "0", 10) || 0;
+    const deletions = delRaw === "-" ? 0 : Number.parseInt(delRaw ?? "0", 10) || 0;
+    if (pathRest === "") {
+      const _oldPath = tokens[i2++];
+      const newPath = tokens[i2++];
+      if (newPath) {
+        results.push({ filePath: newPath, additions, deletions });
+      }
+    } else if (pathRest !== void 0) {
+      results.push({ filePath: pathRest, additions, deletions });
+    }
+  }
+  return results;
+}
+function splitRawDiffByFile(rawOutput) {
+  const diffs = /* @__PURE__ */ new Map();
+  if (!rawOutput.trim()) return diffs;
+  const chunks = rawOutput.split(/^diff --git /m);
+  for (const chunk of chunks) {
+    if (!chunk.trim()) continue;
+    const fullChunk = `diff --git ${chunk}`;
+    const lines = fullChunk.split("\n");
+    let targetPath = null;
+    for (const line of lines.slice(0, 12)) {
+      if (line.startsWith("+++ b/")) {
+        targetPath = line.slice(6).trim();
+        break;
+      }
+      if (line.startsWith("rename to ")) {
+        targetPath = line.slice(10).trim();
+      }
+    }
+    if (!targetPath) {
+      for (const line of lines.slice(0, 12)) {
+        if (line.startsWith("--- a/")) {
+          targetPath = line.slice(6).trim();
+          break;
+        }
+      }
+    }
+    if (!targetPath) {
+      const headerMatch = lines[0]?.match(/^diff --git a\/.+ b\/(.+)$/);
+      if (headerMatch?.[1]) {
+        targetPath = headerMatch[1].trim();
+      }
+    }
+    if (targetPath) {
+      diffs.set(targetPath, fullChunk.trimEnd());
+    }
+  }
+  return diffs;
+}
+async function getReviewDiff(projectDir, baseRef, headRef, fileFilter) {
+  if (!isValidGitRef(baseRef)) {
+    throw new BadRequestError(`Invalid baseRef "${baseRef}".`, "INVALID_BASE_REF", { ref: baseRef });
+  }
+  if (!isValidGitRef(headRef)) {
+    throw new BadRequestError(`Invalid headRef "${headRef}".`, "INVALID_HEAD_REF", { ref: headRef });
+  }
+  let normalizedFilter;
+  if (fileFilter && fileFilter.trim()) {
+    resolveSafeProjectPath(projectDir, fileFilter.trim());
+    normalizedFilter = fileFilter.trim().replace(/\\/g, "/");
+  }
+  const range = `${baseRef}...${headRef}`;
+  const pathArgs = normalizedFilter ? ["--", normalizedFilter] : [];
+  const [nameStatusOut, numstatOut, rawDiffOut] = await Promise.all([
+    execGit(projectDir, ["diff", "--name-status", "-z", range, ...pathArgs]),
+    execGit(projectDir, ["diff", "--numstat", "-z", range, ...pathArgs]),
+    execGit(projectDir, ["diff", "--no-color", range, ...pathArgs])
+  ]);
+  const statuses = parseNameStatusZ(nameStatusOut);
+  const stats = parseNumstatZ(numstatOut);
+  const rawDiffs = splitRawDiffByFile(rawDiffOut);
+  const files = [];
+  const seen = /* @__PURE__ */ new Set();
+  for (const stat of stats) {
+    seen.add(stat.filePath);
+    files.push({
+      filePath: stat.filePath,
+      status: statuses.get(stat.filePath) ?? "modified",
+      additions: stat.additions,
+      deletions: stat.deletions,
+      rawDiff: rawDiffs.get(stat.filePath) ?? ""
+    });
+  }
+  for (const [filePath, status] of statuses) {
+    if (seen.has(filePath)) continue;
+    files.push({
+      filePath,
+      status,
+      additions: 0,
+      deletions: 0,
+      rawDiff: rawDiffs.get(filePath) ?? ""
+    });
+  }
+  return files;
+}
+async function tryResolveCommitSha(projectDir, ref) {
+  if (!isValidGitRef(ref)) return void 0;
+  try {
+    const sha = (await execGit(projectDir, ["rev-parse", "--verify", `${ref}^{commit}`])).trim();
+    return /^[0-9a-f]{7,40}$/i.test(sha) ? sha : void 0;
+  } catch {
+    return void 0;
+  }
+}
+async function resolveDefaultDiffRefs(projectDir, requestedBase, requestedHead) {
+  const trimmedHead = requestedHead?.trim();
+  if (trimmedHead && !isValidGitRef(trimmedHead)) {
+    throw new BadRequestError(`Invalid headRef "${trimmedHead}".`, "INVALID_HEAD_REF", { ref: trimmedHead });
+  }
+  const headRef = trimmedHead || "HEAD";
+  const trimmedBase = requestedBase?.trim();
+  if (trimmedBase && !isValidGitRef(trimmedBase)) {
+    throw new BadRequestError(`Invalid baseRef "${trimmedBase}".`, "INVALID_BASE_REF", { ref: trimmedBase });
+  }
+  const headSha = await tryResolveCommitSha(projectDir, headRef);
+  if (trimmedBase) {
+    return { baseRef: trimmedBase, headRef, ...headSha ? { headSha } : {} };
+  }
+  const candidates = [];
+  try {
+    const originSym = (await execGit(projectDir, ["symbolic-ref", "--short", "refs/remotes/origin/HEAD"])).trim();
+    if (originSym && isValidGitRef(originSym)) {
+      if (originSym.startsWith("origin/")) {
+        candidates.push(originSym.slice("origin/".length));
+      }
+      candidates.push(originSym);
+    }
+  } catch {
+  }
+  candidates.push("main", "master", "develop");
+  let baseRef;
+  let baseSha;
+  for (const candidate of candidates) {
+    const resolved = await tryResolveCommitSha(projectDir, candidate);
+    if (resolved) {
+      baseRef = candidate;
+      baseSha = resolved;
+      break;
+    }
+  }
+  if (!baseRef || headSha && baseSha === headSha && headRef === "HEAD") {
+    const parentSha = await tryResolveCommitSha(projectDir, "HEAD~1");
+    if (parentSha) {
+      baseRef = "HEAD~1";
+    }
+  }
+  return {
+    baseRef: baseRef ?? "main",
+    headRef,
+    ...headSha ? { headSha } : {}
+  };
+}
+async function getDiffStatSummary(projectDir, requestedBase, requestedHead) {
+  const { baseRef, headRef, headSha } = await resolveDefaultDiffRefs(
+    projectDir,
+    requestedBase,
+    requestedHead
+  );
+  const baseSha = await tryResolveCommitSha(projectDir, baseRef);
+  if (!headSha || !baseSha || baseSha === headSha) {
+    return { baseRef, headRef, ...headSha ? { headSha } : {}, entries: [] };
+  }
+  const range = `${baseRef}...${headRef}`;
+  const [nameStatusOut, numstatOut] = await Promise.all([
+    execGit(projectDir, ["diff", "--name-status", "-z", range]),
+    execGit(projectDir, ["diff", "--numstat", "-z", range])
+  ]);
+  const statuses = parseNameStatusZ(nameStatusOut);
+  const stats = parseNumstatZ(numstatOut);
+  const entries = [];
+  const seen = /* @__PURE__ */ new Set();
+  for (const stat of stats) {
+    seen.add(stat.filePath);
+    entries.push(stat);
+  }
+  for (const filePath of statuses.keys()) {
+    if (seen.has(filePath)) continue;
+    entries.push({ filePath, additions: 0, deletions: 0 });
+  }
+  return { baseRef, headRef, headSha, entries };
+}
+async function getReviewFreshness(projectDir, headRef, recordedHeadSha) {
+  if (!recordedHeadSha || !/^[0-9a-f]{7,40}$/i.test(recordedHeadSha) || !isValidGitRef(headRef)) {
+    return void 0;
+  }
+  let currentHeadSha;
+  try {
+    currentHeadSha = (await execGit(projectDir, ["rev-parse", "--verify", `${headRef}^{commit}`])).trim();
+  } catch {
+    return void 0;
+  }
+  if (!/^[0-9a-f]{7,40}$/i.test(currentHeadSha)) {
+    return void 0;
+  }
+  if (currentHeadSha.toLowerCase() === recordedHeadSha.toLowerCase()) {
+    return {
+      recordedHeadSha,
+      currentHeadSha,
+      isStale: false,
+      commitsBehind: 0
+    };
+  }
+  let commitsBehind = 1;
+  try {
+    const countRaw = (await execGit(projectDir, ["rev-list", "--count", `${recordedHeadSha}..${currentHeadSha}`])).trim();
+    const parsed = Number.parseInt(countRaw, 10);
+    if (Number.isFinite(parsed) && parsed >= 0) {
+      commitsBehind = parsed;
+    }
+  } catch {
+    commitsBehind = 1;
+  }
+  return {
+    recordedHeadSha,
+    currentHeadSha,
+    isStale: true,
+    commitsBehind
+  };
+}
+function readSafeProjectFile(projectDir, relPath) {
+  const safePath = resolveSafeProjectPath(projectDir, relPath);
+  let fd;
+  try {
+    fd = fs2.openSync(safePath, "r");
+  } catch (err2) {
+    const code = err2?.code;
+    if (code === "ENOENT") {
+      throw new NotFoundError(`File not found: ${relPath}`, "FILE_NOT_FOUND", { path: relPath });
+    }
+    if (code === "EISDIR") {
+      throw new BadRequestError(`Target is not a regular file: ${relPath}`, "NOT_REGULAR_FILE", { path: relPath });
+    }
+    throw err2;
+  }
+  try {
+    const stat = fs2.fstatSync(fd);
+    if (!stat.isFile()) {
+      throw new BadRequestError(`Target is not a regular file: ${relPath}`, "NOT_REGULAR_FILE", { path: relPath });
+    }
+    return fs2.readFileSync(fd, "utf8");
+  } finally {
+    fs2.closeSync(fd);
+  }
+}
+function readFileSnippet(projectDir, relPath, requestedStart, requestedEnd) {
+  const content = readSafeProjectFile(projectDir, relPath);
+  const allLines = content.split(/\r?\n/);
+  const totalLines = allLines.length;
+  const startLine = Math.max(1, Math.min(totalLines, Number.isFinite(requestedStart) ? Math.floor(requestedStart) : 1));
+  const rawEnd = requestedEnd !== void 0 && Number.isFinite(requestedEnd) ? Math.floor(requestedEnd) : startLine + DEFAULT_SNIPPET_WINDOW - 1;
+  const clampedEnd = Math.min(totalLines, Math.max(startLine, Math.min(rawEnd, startLine + MAX_SNIPPET_LINES - 1)));
+  const lines = [];
+  for (let ln = startLine; ln <= clampedEnd; ln++) {
+    lines.push({
+      lineNumber: ln,
+      text: allLines[ln - 1] ?? ""
+    });
+  }
+  return {
+    filePath: relPath.replace(/\\/g, "/"),
+    startLine,
+    endLine: clampedEnd,
+    totalLines,
+    lines
+  };
+}
+
+// src/shared/tags.ts
+var MAX_TAGS_PER_REVIEW = 32;
+var MAX_CONFIG_DEFAULT_TAGS = 16;
+var MAX_TAG_VALUE_LEN = 120;
+var MAX_TAG_LENGTH = 140;
+var MAX_AUTO_TAGS = 3;
+var TAG_KIND_RE = /^[a-z][a-z0-9-]{0,15}$/;
+var TAG_VALUE_RE = /^[^\x00-\x1f\x7f:\\]{1,120}$/;
+var DATE_VALUE_RE = /^\d{4}-\d{2}-\d{2}$/;
+var DEFAULT_TAGS_FILE = ".openchamber/whiteboard.json";
+function sanitizeTagValue(raw) {
+  return raw.replace(/[\x00-\x1f\x7f\\:\s]+/g, "-").replace(/^-+|-+$/g, "").slice(0, MAX_TAG_VALUE_LEN);
+}
+function normalizeTag(raw) {
+  if (typeof raw !== "string") return null;
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  const idx = trimmed.indexOf(":");
+  if (idx <= 0) return null;
+  const kind = trimmed.slice(0, idx).trim().toLowerCase();
+  const value = trimmed.slice(idx + 1).trim();
+  if (!TAG_KIND_RE.test(kind)) return null;
+  if (!TAG_VALUE_RE.test(value)) return null;
+  if (kind === "date" && !DATE_VALUE_RE.test(value)) return null;
+  const normalized = `${kind}:${value}`;
+  return normalized.length <= MAX_TAG_LENGTH ? normalized : null;
+}
+function normalizeTags(raw, max = MAX_TAGS_PER_REVIEW) {
+  if (!Array.isArray(raw)) return [];
+  const out2 = [];
+  const seen = /* @__PURE__ */ new Set();
+  for (const item of raw) {
+    if (out2.length >= max) break;
+    const normalized = normalizeTag(item);
+    if (!normalized || seen.has(normalized)) continue;
+    seen.add(normalized);
+    out2.push(normalized);
+  }
+  return out2;
+}
+function parseExplicitTags(input) {
+  if (input === void 0 || input === null) return { ok: true, tags: [] };
+  if (!Array.isArray(input)) return { ok: false, reason: "invalid" };
+  const out2 = [];
+  const seen = /* @__PURE__ */ new Set();
+  for (const item of input) {
+    if (typeof item !== "string") return { ok: false, reason: "invalid" };
+    const normalized = normalizeTag(item);
+    if (!normalized) return { ok: false, reason: "invalid" };
+    if (seen.has(normalized)) continue;
+    seen.add(normalized);
+    out2.push(normalized);
+  }
+  if (out2.length > MAX_TAGS_PER_REVIEW) return { ok: false, reason: "limit" };
+  return { ok: true, tags: out2 };
+}
+function buildAutoTags(projectDir, options) {
+  const tags = [];
+  const parts2 = projectDir.replace(/\\/g, "/").split("/").filter(Boolean);
+  const base = parts2.length > 0 ? parts2[parts2.length - 1] : projectDir;
+  const projectValue = sanitizeTagValue(base);
+  if (projectValue) {
+    const projectTag = normalizeTag(`project:${projectValue}`);
+    if (projectTag) tags.push(projectTag);
+  }
+  const now = options?.now ?? /* @__PURE__ */ new Date();
+  const year = String(now.getFullYear()).padStart(4, "0");
+  const month = String(now.getMonth() + 1).padStart(2, "0");
+  const day = String(now.getDate()).padStart(2, "0");
+  const dateTag = normalizeTag(`date:${year}-${month}-${day}`);
+  if (dateTag) tags.push(dateTag);
+  const sessionRaw = typeof options?.sessionId === "string" ? options.sessionId.trim() : "";
+  if (sessionRaw) {
+    const sessionTag = normalizeTag(`session:${sessionRaw}`);
+    if (sessionTag) tags.push(sessionTag);
+  }
+  return tags;
+}
+function dedupePreserveOrder(tags) {
+  const out2 = [];
+  const seen = /* @__PURE__ */ new Set();
+  for (const tag of tags) {
+    if (seen.has(tag)) continue;
+    seen.add(tag);
+    out2.push(tag);
+  }
+  return out2;
+}
+function mergeReviewTags(explicit, configDefaults, auto) {
+  const autoKept = normalizeTags(auto, MAX_AUTO_TAGS);
+  const autoSet = new Set(autoKept);
+  const prefix = dedupePreserveOrder([
+    ...normalizeTags(explicit, MAX_TAGS_PER_REVIEW),
+    ...normalizeTags(configDefaults, MAX_CONFIG_DEFAULT_TAGS)
+  ]).filter((tag) => !autoSet.has(tag));
+  const maxPrefix = Math.max(0, MAX_TAGS_PER_REVIEW - autoKept.length);
+  return [...prefix.slice(0, maxPrefix), ...autoKept];
+}
+function applyTagEdits(current, edits) {
+  const removeSet = new Set(normalizeTags(edits.remove, Number.MAX_SAFE_INTEGER));
+  const next = normalizeTags(current, Number.MAX_SAFE_INTEGER).filter((tag) => !removeSet.has(tag));
+  const seen = new Set(next);
+  for (const tag of normalizeTags(edits.add, Number.MAX_SAFE_INTEGER)) {
+    if (seen.has(tag)) continue;
+    seen.add(tag);
+    next.push(tag);
+  }
+  if (next.length > MAX_TAGS_PER_REVIEW) return { ok: false, reason: "limit" };
+  return { ok: true, tags: next };
+}
+
+// src/shared/storage.ts
+var DEFAULT_TAGS_MAX_BYTES = 64 * 1024;
 var REVIEW_ID_PATTERN = /^[a-zA-Z0-9_-]{1,80}$/;
 function getStoreRoot() {
   const override = process.env.OPENCHAMBER_WHITEBOARD_DIR?.trim();
   if (override) {
-    return path.resolve(override);
+    return path2.resolve(override);
   }
-  return path.join(os.homedir(), ".config", "openchamber", "whiteboard");
+  return path2.join(os.homedir(), ".config", "openchamber", "whiteboard");
 }
 function projectHash(projectDir) {
-  return crypto.createHash("sha256").update(path.resolve(projectDir)).digest("hex").slice(0, 16);
+  return crypto.createHash("sha256").update(path2.resolve(projectDir)).digest("hex").slice(0, 16);
 }
 function getProjectStoreDir(projectDir) {
-  return path.join(getStoreRoot(), projectHash(projectDir));
+  return path2.join(getStoreRoot(), projectHash(projectDir));
 }
 function isValidReviewId(id) {
   return REVIEW_ID_PATTERN.test(id);
@@ -2285,35 +2863,35 @@ function getReviewFilePath(projectDir, reviewId) {
   if (!isValidReviewId(reviewId)) {
     throw new Error(`Invalid reviewId "${reviewId}". Expected 1-80 chars of [a-zA-Z0-9_-].`);
   }
-  return path.join(getProjectStoreDir(projectDir), `${reviewId}.json`);
+  return path2.join(getProjectStoreDir(projectDir), `${reviewId}.json`);
 }
 function getExportFilePath(projectDir, reviewId, ext) {
   if (!isValidReviewId(reviewId)) {
     throw new Error(`Invalid reviewId "${reviewId}". Expected 1-80 chars of [a-zA-Z0-9_-].`);
   }
-  return path.join(getProjectStoreDir(projectDir), "exports", `${reviewId}.${ext}`);
+  return path2.join(getProjectStoreDir(projectDir), "exports", `${reviewId}.${ext}`);
 }
 function writeReview(review) {
   const targetPath = getReviewFilePath(review.projectDir, review.id);
-  const dir = path.dirname(targetPath);
-  fs2.mkdirSync(dir, { recursive: true });
+  const dir = path2.dirname(targetPath);
+  fs3.mkdirSync(dir, { recursive: true });
   const tempPath = `${targetPath}.${process.pid}.${crypto.randomBytes(4).toString("hex")}.tmp`;
-  fs2.writeFileSync(tempPath, `${JSON.stringify(review, null, 2)}
+  fs3.writeFileSync(tempPath, `${JSON.stringify(review, null, 2)}
 `, "utf8");
-  fs2.renameSync(tempPath, targetPath);
+  fs3.renameSync(tempPath, targetPath);
 }
 function writeExportArtifact(projectDir, reviewId, ext, content) {
   const targetPath = getExportFilePath(projectDir, reviewId, ext);
-  fs2.mkdirSync(path.dirname(targetPath), { recursive: true });
+  fs3.mkdirSync(path2.dirname(targetPath), { recursive: true });
   const tempPath = `${targetPath}.${process.pid}.${crypto.randomBytes(4).toString("hex")}.tmp`;
-  fs2.writeFileSync(tempPath, content, "utf8");
-  fs2.renameSync(tempPath, targetPath);
+  fs3.writeFileSync(tempPath, content, "utf8");
+  fs3.renameSync(tempPath, targetPath);
   return targetPath;
 }
 function readReview(projectDir, reviewId) {
   const targetPath = getReviewFilePath(projectDir, reviewId);
   try {
-    const raw = fs2.readFileSync(targetPath, "utf8");
+    const raw = fs3.readFileSync(targetPath, "utf8");
     return JSON.parse(raw);
   } catch (error) {
     const code = error?.code;
@@ -2324,6 +2902,7 @@ function readReview(projectDir, reviewId) {
   }
 }
 function toReviewSummary(review) {
+  const tags = Array.isArray(review.tags) ? normalizeTags(review.tags) : [];
   return {
     id: review.id,
     projectDir: review.projectDir,
@@ -2336,14 +2915,15 @@ function toReviewSummary(review) {
     createdAt: review.createdAt,
     updatedAt: review.updatedAt,
     ...review.parentReviewId ? { parentReviewId: review.parentReviewId } : {},
-    ...typeof review.stackOrder === "number" ? { stackOrder: review.stackOrder } : {}
+    ...typeof review.stackOrder === "number" ? { stackOrder: review.stackOrder } : {},
+    ...tags.length > 0 ? { tags } : {}
   };
 }
-function listReviews(projectDir) {
+function listReviews(projectDir, options) {
   const dir = getProjectStoreDir(projectDir);
   let entries;
   try {
-    entries = fs2.readdirSync(dir);
+    entries = fs3.readdirSync(dir);
   } catch (error) {
     const code = error?.code;
     if (code === "ENOENT") {
@@ -2351,19 +2931,63 @@ function listReviews(projectDir) {
     }
     throw error;
   }
+  const tagFilter = options?.tag;
   const summaries = [];
   for (const name2 of entries) {
     if (!name2.endsWith(".json")) continue;
     const reviewId = name2.slice(0, -5);
     if (!isValidReviewId(reviewId)) continue;
-    const fullPath = path.join(dir, name2);
+    const fullPath = path2.join(dir, name2);
     try {
-      const raw = fs2.readFileSync(fullPath, "utf8");
+      const raw = fs3.readFileSync(fullPath, "utf8");
       const parsed = JSON.parse(raw);
       if (parsed && typeof parsed.id === "string") {
-        summaries.push(toReviewSummary(parsed));
+        const summary = toReviewSummary(parsed);
+        if (tagFilter && !summary.tags?.includes(tagFilter)) continue;
+        summaries.push(summary);
       }
     } catch {
+    }
+  }
+  summaries.sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt));
+  return summaries;
+}
+function listAllReviews(options) {
+  const storeRoot = getStoreRoot();
+  let subdirs;
+  try {
+    subdirs = fs3.readdirSync(storeRoot, { withFileTypes: true });
+  } catch (error) {
+    const code = error?.code;
+    if (code === "ENOENT") return [];
+    throw error;
+  }
+  const tagFilter = options?.tag;
+  const summaries = [];
+  for (const dirent of subdirs) {
+    if (!dirent.isDirectory()) continue;
+    const projectStoreDir = path2.join(storeRoot, dirent.name);
+    let files;
+    try {
+      files = fs3.readdirSync(projectStoreDir);
+    } catch {
+      continue;
+    }
+    for (const fileName of files) {
+      if (!fileName.endsWith(".json")) continue;
+      const reviewId = fileName.slice(0, -5);
+      if (!isValidReviewId(reviewId)) continue;
+      try {
+        const raw = fs3.readFileSync(path2.join(projectStoreDir, fileName), "utf8");
+        const parsed = JSON.parse(raw);
+        if (!parsed || typeof parsed.id !== "string" || typeof parsed.projectDir !== "string") {
+          continue;
+        }
+        const summary = toReviewSummary(parsed);
+        if (tagFilter && !summary.tags?.includes(tagFilter)) continue;
+        summaries.push(summary);
+      } catch {
+      }
     }
   }
   summaries.sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt));
@@ -2373,7 +2997,7 @@ function listProjects() {
   const storeRoot = getStoreRoot();
   let subdirs;
   try {
-    subdirs = fs2.readdirSync(storeRoot, { withFileTypes: true });
+    subdirs = fs3.readdirSync(storeRoot, { withFileTypes: true });
   } catch (error) {
     const code = error?.code;
     if (code === "ENOENT") return [];
@@ -2382,10 +3006,10 @@ function listProjects() {
   const byProject = /* @__PURE__ */ new Map();
   for (const dirent of subdirs) {
     if (!dirent.isDirectory()) continue;
-    const projectStoreDir = path.join(storeRoot, dirent.name);
+    const projectStoreDir = path2.join(storeRoot, dirent.name);
     let files;
     try {
-      files = fs2.readdirSync(projectStoreDir);
+      files = fs3.readdirSync(projectStoreDir);
     } catch {
       continue;
     }
@@ -2394,12 +3018,12 @@ function listProjects() {
       const reviewId = fileName.slice(0, -5);
       if (!isValidReviewId(reviewId)) continue;
       try {
-        const raw = fs2.readFileSync(path.join(projectStoreDir, fileName), "utf8");
+        const raw = fs3.readFileSync(path2.join(projectStoreDir, fileName), "utf8");
         const parsed = JSON.parse(raw);
         if (!parsed || typeof parsed.id !== "string" || typeof parsed.projectDir !== "string") {
           continue;
         }
-        const projectDir = path.resolve(parsed.projectDir);
+        const projectDir = path2.resolve(parsed.projectDir);
         const updatedAt = typeof parsed.updatedAt === "string" ? parsed.updatedAt : parsed.createdAt ?? "";
         const existing = byProject.get(projectDir);
         if (!existing) {
@@ -2416,13 +3040,13 @@ function listProjects() {
   }
   const baseCounts = /* @__PURE__ */ new Map();
   for (const projectDir of byProject.keys()) {
-    const base = path.basename(projectDir) || projectDir;
+    const base = path2.basename(projectDir) || projectDir;
     baseCounts.set(base, (baseCounts.get(base) ?? 0) + 1);
   }
   const projects = [];
   for (const [projectDir, info2] of byProject.entries()) {
-    const base = path.basename(projectDir) || projectDir;
-    const parent = path.basename(path.dirname(projectDir));
+    const base = path2.basename(projectDir) || projectDir;
+    const parent = path2.basename(path2.dirname(projectDir));
     const disambiguated = (baseCounts.get(base) ?? 0) > 1 && parent ? `${parent}/${base}` : base;
     projects.push({
       projectDir,
@@ -2433,6 +3057,38 @@ function listProjects() {
   }
   projects.sort((a, b) => Date.parse(b.latestUpdatedAt) - Date.parse(a.latestUpdatedAt));
   return projects;
+}
+function readDefaultTags(projectDir) {
+  try {
+    const safePath = resolveSafeProjectPath(projectDir, DEFAULT_TAGS_FILE);
+    const stat = fs3.statSync(safePath);
+    if (!stat.isFile() || stat.size > DEFAULT_TAGS_MAX_BYTES) return [];
+    const raw = readSafeProjectFile(projectDir, DEFAULT_TAGS_FILE);
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return [];
+    const rawDefaults = parsed.defaultTags;
+    if (!Array.isArray(rawDefaults)) return [];
+    return normalizeTags(rawDefaults, MAX_CONFIG_DEFAULT_TAGS);
+  } catch {
+    return [];
+  }
+}
+function resolveNewReviewTags(projectDir, explicitTags, options) {
+  return mergeReviewTags(explicitTags, readDefaultTags(projectDir), buildAutoTags(projectDir, options));
+}
+function updateReviewTags(projectDir, reviewId, edits) {
+  const review = readReview(projectDir, reviewId);
+  if (!review) return null;
+  const result = applyTagEdits(normalizeTags(review.tags ?? []), edits);
+  if (!result.ok) return { ok: false, reason: result.reason };
+  if (result.tags.length === 0) {
+    delete review.tags;
+  } else {
+    review.tags = result.tags;
+  }
+  review.updatedAt = (/* @__PURE__ */ new Date()).toISOString();
+  writeReview(review);
+  return { ok: true, review };
 }
 
 // src/service/ast.ts
@@ -6387,392 +7043,6 @@ var Parser = class {
   }
 };
 
-// src/service/git.ts
-import { execFile } from "node:child_process";
-import fs3 from "node:fs";
-import path2 from "node:path";
-import { promisify } from "node:util";
-var execFileAsync = promisify(execFile);
-var GIT_REF_PATTERN = /^[a-zA-Z0-9._/\-~^]+$/;
-var MAX_SNIPPET_LINES = 400;
-var DEFAULT_SNIPPET_WINDOW = 40;
-var BadRequestError = class extends Error {
-  status = 400;
-  code;
-  params;
-  constructor(message, code, params) {
-    super(message);
-    this.name = "BadRequestError";
-    this.code = code;
-    if (params) this.params = params;
-  }
-};
-var PathTraversalError = class extends Error {
-  status = 403;
-  code;
-  params;
-  constructor(message, code, params) {
-    super(message);
-    this.name = "PathTraversalError";
-    this.code = code;
-    if (params) this.params = params;
-  }
-};
-var NotFoundError = class extends Error {
-  status = 404;
-  code;
-  params;
-  constructor(message, code, params) {
-    super(message);
-    this.name = "NotFoundError";
-    this.code = code;
-    if (params) this.params = params;
-  }
-};
-function isValidGitRef(ref) {
-  if (!ref || ref.length > 200) return false;
-  if (ref.startsWith("-")) return false;
-  if (ref.includes("..")) return false;
-  if (ref.endsWith("/") || ref.endsWith(".lock")) return false;
-  return GIT_REF_PATTERN.test(ref);
-}
-function resolveSafeProjectPath(projectDir, relPath) {
-  if (!relPath || relPath.includes("\0") || path2.isAbsolute(relPath)) {
-    throw new PathTraversalError("Invalid relative file path.", "INVALID_FILE_PATH");
-  }
-  const root = path2.resolve(projectDir);
-  const resolved = path2.resolve(root, relPath);
-  const rootPrefix = root.endsWith(path2.sep) ? root : `${root}${path2.sep}`;
-  if (!resolved.startsWith(rootPrefix)) {
-    throw new PathTraversalError("Path escapes project directory.", "PATH_ESCAPES_PROJECT");
-  }
-  try {
-    const realRoot = fs3.realpathSync(root);
-    const realTarget = fs3.realpathSync(resolved);
-    const realPrefix = realRoot.endsWith(path2.sep) ? realRoot : `${realRoot}${path2.sep}`;
-    if (!realTarget.startsWith(realPrefix)) {
-      throw new PathTraversalError("Symlink target escapes project directory.", "SYMLINK_ESCAPES_PROJECT");
-    }
-  } catch (err2) {
-    if (err2?.code !== "ENOENT") {
-      throw err2;
-    }
-  }
-  return resolved;
-}
-async function execGit(projectDir, args2) {
-  const { stdout } = await execFileAsync("git", args2, {
-    cwd: path2.resolve(projectDir),
-    maxBuffer: 16 * 1024 * 1024,
-    env: {
-      ...process.env,
-      GIT_OPTIONAL_LOCKS: "0"
-    }
-  });
-  return stdout;
-}
-function mapGitStatus(code) {
-  if (code.startsWith("A")) return "added";
-  if (code.startsWith("D")) return "deleted";
-  if (code.startsWith("R")) return "renamed";
-  return "modified";
-}
-function parseNameStatusZ(output) {
-  const statuses = /* @__PURE__ */ new Map();
-  const tokens = output.split("\0");
-  let i2 = 0;
-  while (i2 < tokens.length) {
-    const code = tokens[i2++];
-    if (!code) continue;
-    if (code.startsWith("R") || code.startsWith("C")) {
-      const _oldPath = tokens[i2++];
-      const newPath = tokens[i2++];
-      if (newPath) statuses.set(newPath, mapGitStatus(code));
-    } else {
-      const filePath = tokens[i2++];
-      if (filePath) statuses.set(filePath, mapGitStatus(code));
-    }
-  }
-  return statuses;
-}
-function parseNumstatZ(output) {
-  const results = [];
-  const tokens = output.split("\0");
-  let i2 = 0;
-  while (i2 < tokens.length) {
-    const record = tokens[i2++];
-    if (!record) continue;
-    const [addRaw, delRaw, pathRest] = record.split("	");
-    const additions = addRaw === "-" ? 0 : Number.parseInt(addRaw ?? "0", 10) || 0;
-    const deletions = delRaw === "-" ? 0 : Number.parseInt(delRaw ?? "0", 10) || 0;
-    if (pathRest === "") {
-      const _oldPath = tokens[i2++];
-      const newPath = tokens[i2++];
-      if (newPath) {
-        results.push({ filePath: newPath, additions, deletions });
-      }
-    } else if (pathRest !== void 0) {
-      results.push({ filePath: pathRest, additions, deletions });
-    }
-  }
-  return results;
-}
-function splitRawDiffByFile(rawOutput) {
-  const diffs = /* @__PURE__ */ new Map();
-  if (!rawOutput.trim()) return diffs;
-  const chunks = rawOutput.split(/^diff --git /m);
-  for (const chunk of chunks) {
-    if (!chunk.trim()) continue;
-    const fullChunk = `diff --git ${chunk}`;
-    const lines = fullChunk.split("\n");
-    let targetPath = null;
-    for (const line of lines.slice(0, 12)) {
-      if (line.startsWith("+++ b/")) {
-        targetPath = line.slice(6).trim();
-        break;
-      }
-      if (line.startsWith("rename to ")) {
-        targetPath = line.slice(10).trim();
-      }
-    }
-    if (!targetPath) {
-      for (const line of lines.slice(0, 12)) {
-        if (line.startsWith("--- a/")) {
-          targetPath = line.slice(6).trim();
-          break;
-        }
-      }
-    }
-    if (!targetPath) {
-      const headerMatch = lines[0]?.match(/^diff --git a\/.+ b\/(.+)$/);
-      if (headerMatch?.[1]) {
-        targetPath = headerMatch[1].trim();
-      }
-    }
-    if (targetPath) {
-      diffs.set(targetPath, fullChunk.trimEnd());
-    }
-  }
-  return diffs;
-}
-async function getReviewDiff(projectDir, baseRef, headRef, fileFilter) {
-  if (!isValidGitRef(baseRef)) {
-    throw new BadRequestError(`Invalid baseRef "${baseRef}".`, "INVALID_BASE_REF", { ref: baseRef });
-  }
-  if (!isValidGitRef(headRef)) {
-    throw new BadRequestError(`Invalid headRef "${headRef}".`, "INVALID_HEAD_REF", { ref: headRef });
-  }
-  let normalizedFilter;
-  if (fileFilter && fileFilter.trim()) {
-    resolveSafeProjectPath(projectDir, fileFilter.trim());
-    normalizedFilter = fileFilter.trim().replace(/\\/g, "/");
-  }
-  const range = `${baseRef}...${headRef}`;
-  const pathArgs = normalizedFilter ? ["--", normalizedFilter] : [];
-  const [nameStatusOut, numstatOut, rawDiffOut] = await Promise.all([
-    execGit(projectDir, ["diff", "--name-status", "-z", range, ...pathArgs]),
-    execGit(projectDir, ["diff", "--numstat", "-z", range, ...pathArgs]),
-    execGit(projectDir, ["diff", "--no-color", range, ...pathArgs])
-  ]);
-  const statuses = parseNameStatusZ(nameStatusOut);
-  const stats = parseNumstatZ(numstatOut);
-  const rawDiffs = splitRawDiffByFile(rawDiffOut);
-  const files = [];
-  const seen = /* @__PURE__ */ new Set();
-  for (const stat of stats) {
-    seen.add(stat.filePath);
-    files.push({
-      filePath: stat.filePath,
-      status: statuses.get(stat.filePath) ?? "modified",
-      additions: stat.additions,
-      deletions: stat.deletions,
-      rawDiff: rawDiffs.get(stat.filePath) ?? ""
-    });
-  }
-  for (const [filePath, status] of statuses) {
-    if (seen.has(filePath)) continue;
-    files.push({
-      filePath,
-      status,
-      additions: 0,
-      deletions: 0,
-      rawDiff: rawDiffs.get(filePath) ?? ""
-    });
-  }
-  return files;
-}
-async function tryResolveCommitSha(projectDir, ref) {
-  if (!isValidGitRef(ref)) return void 0;
-  try {
-    const sha = (await execGit(projectDir, ["rev-parse", "--verify", `${ref}^{commit}`])).trim();
-    return /^[0-9a-f]{7,40}$/i.test(sha) ? sha : void 0;
-  } catch {
-    return void 0;
-  }
-}
-async function resolveDefaultDiffRefs(projectDir, requestedBase, requestedHead) {
-  const trimmedHead = requestedHead?.trim();
-  if (trimmedHead && !isValidGitRef(trimmedHead)) {
-    throw new BadRequestError(`Invalid headRef "${trimmedHead}".`, "INVALID_HEAD_REF", { ref: trimmedHead });
-  }
-  const headRef = trimmedHead || "HEAD";
-  const trimmedBase = requestedBase?.trim();
-  if (trimmedBase && !isValidGitRef(trimmedBase)) {
-    throw new BadRequestError(`Invalid baseRef "${trimmedBase}".`, "INVALID_BASE_REF", { ref: trimmedBase });
-  }
-  const headSha = await tryResolveCommitSha(projectDir, headRef);
-  if (trimmedBase) {
-    return { baseRef: trimmedBase, headRef, ...headSha ? { headSha } : {} };
-  }
-  const candidates = [];
-  try {
-    const originSym = (await execGit(projectDir, ["symbolic-ref", "--short", "refs/remotes/origin/HEAD"])).trim();
-    if (originSym && isValidGitRef(originSym)) {
-      if (originSym.startsWith("origin/")) {
-        candidates.push(originSym.slice("origin/".length));
-      }
-      candidates.push(originSym);
-    }
-  } catch {
-  }
-  candidates.push("main", "master", "develop");
-  let baseRef;
-  let baseSha;
-  for (const candidate of candidates) {
-    const resolved = await tryResolveCommitSha(projectDir, candidate);
-    if (resolved) {
-      baseRef = candidate;
-      baseSha = resolved;
-      break;
-    }
-  }
-  if (!baseRef || headSha && baseSha === headSha && headRef === "HEAD") {
-    const parentSha = await tryResolveCommitSha(projectDir, "HEAD~1");
-    if (parentSha) {
-      baseRef = "HEAD~1";
-    }
-  }
-  return {
-    baseRef: baseRef ?? "main",
-    headRef,
-    ...headSha ? { headSha } : {}
-  };
-}
-async function getDiffStatSummary(projectDir, requestedBase, requestedHead) {
-  const { baseRef, headRef, headSha } = await resolveDefaultDiffRefs(
-    projectDir,
-    requestedBase,
-    requestedHead
-  );
-  const baseSha = await tryResolveCommitSha(projectDir, baseRef);
-  if (!headSha || !baseSha || baseSha === headSha) {
-    return { baseRef, headRef, ...headSha ? { headSha } : {}, entries: [] };
-  }
-  const range = `${baseRef}...${headRef}`;
-  const [nameStatusOut, numstatOut] = await Promise.all([
-    execGit(projectDir, ["diff", "--name-status", "-z", range]),
-    execGit(projectDir, ["diff", "--numstat", "-z", range])
-  ]);
-  const statuses = parseNameStatusZ(nameStatusOut);
-  const stats = parseNumstatZ(numstatOut);
-  const entries = [];
-  const seen = /* @__PURE__ */ new Set();
-  for (const stat of stats) {
-    seen.add(stat.filePath);
-    entries.push(stat);
-  }
-  for (const filePath of statuses.keys()) {
-    if (seen.has(filePath)) continue;
-    entries.push({ filePath, additions: 0, deletions: 0 });
-  }
-  return { baseRef, headRef, headSha, entries };
-}
-async function getReviewFreshness(projectDir, headRef, recordedHeadSha) {
-  if (!recordedHeadSha || !/^[0-9a-f]{7,40}$/i.test(recordedHeadSha) || !isValidGitRef(headRef)) {
-    return void 0;
-  }
-  let currentHeadSha;
-  try {
-    currentHeadSha = (await execGit(projectDir, ["rev-parse", "--verify", `${headRef}^{commit}`])).trim();
-  } catch {
-    return void 0;
-  }
-  if (!/^[0-9a-f]{7,40}$/i.test(currentHeadSha)) {
-    return void 0;
-  }
-  if (currentHeadSha.toLowerCase() === recordedHeadSha.toLowerCase()) {
-    return {
-      recordedHeadSha,
-      currentHeadSha,
-      isStale: false,
-      commitsBehind: 0
-    };
-  }
-  let commitsBehind = 1;
-  try {
-    const countRaw = (await execGit(projectDir, ["rev-list", "--count", `${recordedHeadSha}..${currentHeadSha}`])).trim();
-    const parsed = Number.parseInt(countRaw, 10);
-    if (Number.isFinite(parsed) && parsed >= 0) {
-      commitsBehind = parsed;
-    }
-  } catch {
-    commitsBehind = 1;
-  }
-  return {
-    recordedHeadSha,
-    currentHeadSha,
-    isStale: true,
-    commitsBehind
-  };
-}
-function readSafeProjectFile(projectDir, relPath) {
-  const safePath = resolveSafeProjectPath(projectDir, relPath);
-  let fd;
-  try {
-    fd = fs3.openSync(safePath, "r");
-  } catch (err2) {
-    const code = err2?.code;
-    if (code === "ENOENT") {
-      throw new NotFoundError(`File not found: ${relPath}`, "FILE_NOT_FOUND", { path: relPath });
-    }
-    if (code === "EISDIR") {
-      throw new BadRequestError(`Target is not a regular file: ${relPath}`, "NOT_REGULAR_FILE", { path: relPath });
-    }
-    throw err2;
-  }
-  try {
-    const stat = fs3.fstatSync(fd);
-    if (!stat.isFile()) {
-      throw new BadRequestError(`Target is not a regular file: ${relPath}`, "NOT_REGULAR_FILE", { path: relPath });
-    }
-    return fs3.readFileSync(fd, "utf8");
-  } finally {
-    fs3.closeSync(fd);
-  }
-}
-function readFileSnippet(projectDir, relPath, requestedStart, requestedEnd) {
-  const content = readSafeProjectFile(projectDir, relPath);
-  const allLines = content.split(/\r?\n/);
-  const totalLines = allLines.length;
-  const startLine = Math.max(1, Math.min(totalLines, Number.isFinite(requestedStart) ? Math.floor(requestedStart) : 1));
-  const rawEnd = requestedEnd !== void 0 && Number.isFinite(requestedEnd) ? Math.floor(requestedEnd) : startLine + DEFAULT_SNIPPET_WINDOW - 1;
-  const clampedEnd = Math.min(totalLines, Math.max(startLine, Math.min(rawEnd, startLine + MAX_SNIPPET_LINES - 1)));
-  const lines = [];
-  for (let ln = startLine; ln <= clampedEnd; ln++) {
-    lines.push({
-      lineNumber: ln,
-      text: allLines[ln - 1] ?? ""
-    });
-  }
-  return {
-    filePath: relPath.replace(/\\/g, "/"),
-    startLine,
-    endLine: clampedEnd,
-    totalLines,
-    lines
-  };
-}
-
 // src/service/ast.ts
 var EXT_TO_GRAMMAR = {
   ".ts": "typescript",
@@ -7342,6 +7612,15 @@ function parseOptionalInt(value) {
   }
   return parsed;
 }
+function parseOptionalTagQuery(url) {
+  const raw = url.searchParams.get("tag");
+  if (raw === null || raw.trim() === "") return void 0;
+  const normalized = normalizeTag(raw);
+  if (!normalized) {
+    throw new BadRequestError(`Invalid tag "${raw}".`, "INVALID_TAGS");
+  }
+  return normalized;
+}
 async function computeEnrichedDiff(projectDir, baseRef, headRef, overrides, fileFilter) {
   const parsedFiles = await getReviewDiff(projectDir, baseRef, headRef, fileFilter);
   const gitAttributes = loadGitAttributeOverrides(projectDir);
@@ -7709,6 +7988,17 @@ var server = http.createServer(async (req, res) => {
       sendJson(res, 200, { projects });
       return;
     }
+    if (method === "GET" && pathname === "/default-tags") {
+      const projectDir = requireProjectDir(url);
+      requireExistingDir(projectDir);
+      sendJson(res, 200, { defaultTags: readDefaultTags(projectDir) });
+      return;
+    }
+    if (method === "GET" && pathname === "/all-reviews") {
+      const tag = parseOptionalTagQuery(url);
+      sendJson(res, 200, { reviews: listAllReviews(tag ? { tag } : void 0) });
+      return;
+    }
     if (method === "POST" && pathname === "/instructions") {
       const projectDir = requireProjectDir(url);
       requireExistingDir(projectDir);
@@ -7780,7 +8070,8 @@ var server = http.createServer(async (req, res) => {
     if (method === "GET" && pathname === "/reviews") {
       const projectDir = requireProjectDir(url);
       watchProjectStore(projectDir);
-      const reviews = listReviews(projectDir);
+      const tag = parseOptionalTagQuery(url);
+      const reviews = listReviews(projectDir, tag ? { tag } : void 0);
       sendJson(res, 200, { reviews });
       return;
     }
@@ -7806,6 +8097,12 @@ var server = http.createServer(async (req, res) => {
       const hunkOverrides = Array.isArray(body2.hunkOverrides) ? sanitizeIncomingOverrides(body2.hunkOverrides) : [];
       const decisions = sanitizeIncomingDecisions(body2.decisions);
       const callouts = sanitizeIncomingCallouts(body2.callouts);
+      const parsedTags = parseExplicitTags(body2.tags);
+      if (!parsedTags.ok) {
+        throw new BadRequestError('Invalid "tags" field.', "INVALID_TAGS");
+      }
+      const sessionId = boundedString(body2.sessionId, 160) || void 0;
+      const tags = resolveNewReviewTags(projectDir, parsedTags.tags, sessionId ? { sessionId } : {});
       const now = (/* @__PURE__ */ new Date()).toISOString();
       const review = {
         id: `rev_${Date.now().toString(36)}_${crypto2.randomBytes(4).toString("hex")}`,
@@ -7820,7 +8117,8 @@ var server = http.createServer(async (req, res) => {
         diagrams,
         hunkOverrides,
         decisions,
-        ...callouts && callouts.length > 0 ? { callouts } : {}
+        ...callouts && callouts.length > 0 ? { callouts } : {},
+        ...tags.length > 0 ? { tags } : {}
       };
       writeReview(review);
       watchProjectStore(projectDir);
@@ -7850,6 +8148,52 @@ var server = http.createServer(async (req, res) => {
       writeReview(review);
       emitRefreshBestEffort(projectDir);
       sendJson(res, 200, { review });
+      return;
+    }
+    const tagsMatch = pathname.match(/^\/reviews\/([^/]+)\/tags$/);
+    if (method === "POST" && tagsMatch) {
+      const reviewId = decodeURIComponent(tagsMatch[1] ?? "");
+      if (!isValidReviewId(reviewId)) {
+        throw new BadRequestError(`Invalid reviewId "${reviewId}".`, "INVALID_REVIEW_ID", { reviewId });
+      }
+      const projectDir = requireProjectDir(url);
+      requireExistingDir(projectDir);
+      const existing = readReview(projectDir, reviewId);
+      if (!existing) {
+        throw new NotFoundError(`Review "${reviewId}" not found.`, "REVIEW_NOT_FOUND", { reviewId });
+      }
+      if (typeof existing.projectDir !== "string" || path4.resolve(existing.projectDir) !== path4.resolve(projectDir)) {
+        throw new NotFoundError(`Review "${reviewId}" not found.`, "REVIEW_NOT_FOUND", { reviewId });
+      }
+      const body2 = parseJsonBody(await readBody(req));
+      const parseEditList = (raw, field) => {
+        if (raw === void 0) return [];
+        if (!Array.isArray(raw)) {
+          throw new BadRequestError(`"${field}" must be an array of tags.`, "INVALID_TAGS");
+        }
+        const parsed = parseExplicitTags(raw);
+        if (!parsed.ok) {
+          throw new BadRequestError(`Invalid tag in "${field}".`, "INVALID_TAGS");
+        }
+        return parsed.tags;
+      };
+      const add = parseEditList(body2.add, "add");
+      const remove = parseEditList(body2.remove, "remove");
+      if (add.length === 0 && remove.length === 0) {
+        throw new BadRequestError('"add" or "remove" must contain at least one tag.', "INVALID_TAGS");
+      }
+      const updated = updateReviewTags(projectDir, reviewId, {
+        ...add.length > 0 ? { add } : {},
+        ...remove.length > 0 ? { remove } : {}
+      });
+      if (updated === null) {
+        throw new NotFoundError(`Review "${reviewId}" not found.`, "REVIEW_NOT_FOUND", { reviewId });
+      }
+      if (!updated.ok) {
+        throw new BadRequestError("Too many tags on review.", "INVALID_TAGS");
+      }
+      emitRefreshBestEffort(projectDir);
+      sendJson(res, 200, { review: updated.review });
       return;
     }
     const reviewMatch = pathname.match(/^\/reviews\/([^/]+)$/);

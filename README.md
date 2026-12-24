@@ -40,6 +40,7 @@ Reviewing large AI-generated changes or unfamiliar modules inside remote **Coder
 | Feature | What It Does |
 | :--- | :--- |
 | **Direct-Render Panel & Multi-Project Page** | Click any review card in the **Whiteboard** rail panel to open its interactive diagram immediately in place (expanding seamlessly when maximized), or switch across projects from the global **Pages → Whiteboard Review** view (`GET /projects`). |
+| **Review Tags & Tag View** | Optional review `tags` (`kind:value`) with automatic `project:` / `date:` / `session:` tags and inherited `.openchamber/whiteboard.json` `defaultTags`; panel **By Project / By Tags** views grouped by kind (auto: `task` first, else the busiest kind), inline chip add/remove, chip/title/current-tag filtering, and `GET /all-reviews`, `GET /default-tags`, `POST /reviews/:id/tags`. |
 | **Swimlane Sequence + ELK Graph Canvas** | Renders `sequence` diagrams as vertical-lifeline swimlanes (**Swimlane \| Graph** toggle) alongside deterministic React Flow + ELK + `@chenglou/pretext` auto-layout (`Compact \| Wide` density, MiniMap, **Prev / Next** Walkthrough bar). |
 | **Verification & Unexplained-Changes Guard** | Track verified logic files across sessions, flag modified logic files not anchored anywhere in the review (`Unexplained` filter + 1-click **Ask Agent**), group files into **Diff Lenses**, and detect stale branches (`Stale (+N) • Refresh`). |
 | **Multi-Language Tree-sitter AST & `.gitattributes`** | First-class WASMs for TypeScript, TSX, JavaScript, Python, Go, Rust, and Java plus linear-time heuristics for C#, Kotlin, Swift, Ruby, and more, alongside `.gitattributes` `linguist-generated` / `linguist-vendored` folding and Pseudocode Summaries. |
@@ -104,14 +105,14 @@ You can toggle how Whiteboard captures `agent-autonomous` vs. `user-directed` de
 
 | Tool | Purpose |
 | :--- | :--- |
-| `whiteboard_create_review` | Creates a `diff` (`baseRef` → `headRef`, capturing `headSha`) or `explain` review, with optional `parentReviewId` and `stackOrder` for stacked reviews. |
+| `whiteboard_create_review` | Creates a `diff` (`baseRef` → `headRef`, capturing `headSha`) or `explain` review, with optional `parentReviewId` and `stackOrder` for stacked reviews and optional `tags` (`kind:value`; auto `project:` / `date:` tags and `.openchamber/whiteboard.json` `defaultTags` are merged). |
 | `whiteboard_add_diagram` | Adds an `architecture`, `sequence`, or `er` diagram with validated node/edge IDs, sequence `order`, and `CodeAnchor`s. |
 | `whiteboard_annotate_diff` | Attaches or upserts readable `pseudocode` summaries (`high` / `medium` / `low` importance) per modified symbol. |
 | `whiteboard_add_decision` | Records `agent-autonomous` or `user-directed` decisions with `rationale`, `alternativesConsidered`, and code `anchors`. |
 | `whiteboard_set_lenses` | Organizes changed files into named topic chapters (**Diff Lenses**) with path/glob patterns. |
 | `whiteboard_add_callout` | Adds severity-coded callouts (`info`, `warning`, `breaking`, `security`) anchored to source lines. |
 | `whiteboard_export_artifact` | Exports a review on request to self-contained interactive `.html` or `.md` + Mermaid inside the review store or a safe project-relative path. |
-| `whiteboard_list_reviews` | Lists saved reviews for the active project directory. |
+| `whiteboard_list_reviews` | Lists saved reviews for the active project directory; supports an exact `tag` filter and `allProjects: true` to scan every project store. |
 
 ---
 

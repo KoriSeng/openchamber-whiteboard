@@ -43,6 +43,7 @@
 | 功能 | 作用 |
 | --- | --- |
 | **直接渲染的面板与多项目页面** | 在 **Whiteboard** 侧栏面板中点击任意评审卡片，即可就地打开其交互式图示（最大化时无缝展开）；也可以在全局 **Pages → Whiteboard Review** 视图中跨项目切换（`GET /projects`）。 |
+| **评审标签与按标签视图** | 评审可选 `tags`（`kind:value`），自动附加 `project:` / `date:` / `session:` 标签并继承 `.openchamber/whiteboard.json` 的 `defaultTags`；面板提供**按项目 / 按标签**两视图，按 kind 分组（自动：有 `task` 优先，否则带标签评审最多的 kind），支持卡片内联增删 chip、按 chip/标题/只看当前标签筛选，以及 `GET /all-reviews`、`GET /default-tags`、`POST /reviews/:id/tags`。 |
 | **泳道时序图 + ELK 图画布** | 把 `sequence` 图示渲染成带垂直生命线的泳道（**泳道 \| 图** 切换），同时提供基于 React Flow + ELK + `@chenglou/pretext` 的确定性自动布局（**紧凑 \| 宽松** 密度、小地图、**上一步 / 下一步** 讲解栏）。 |
 | **验证与未引用变更守卫** | 跨会话记录已核对的逻辑文件；标出未被评审中任何位置锚定的已修改逻辑文件（**未引用**筛选 + 一键**询问智能体**）；把文件分组为**差异视角**（Diff Lenses）；检测过期分支（**已过期（+N）• 刷新**）。 |
 | **多语言 Tree-sitter AST 与 `.gitattributes`** | 内置 TypeScript、TSX、JavaScript、Python、Go、Rust、Java 的 WASM 解析器，并为 C#、Kotlin、Swift、Ruby 等提供线性时间的启发式解析；同时支持 `.gitattributes` 的 `linguist-generated` / `linguist-vendored` 折叠和伪代码摘要。 |
@@ -109,14 +110,14 @@ flowchart LR
 
 | 工具 | 用途 |
 | --- | --- |
-| `whiteboard_create_review` | 创建 `diff` 评审（`baseRef` → `headRef`，并记录 `headSha`）或 `explain` 评审，可选 `parentReviewId` 和 `stackOrder` 用于堆叠评审。 |
+| `whiteboard_create_review` | 创建 `diff` 评审（`baseRef` → `headRef`，并记录 `headSha`）或 `explain` 评审，可选 `parentReviewId` 和 `stackOrder` 用于堆叠评审，以及可选 `tags`（`kind:value`；自动合并 `project:` / `date:` 与 `.openchamber/whiteboard.json` 的 `defaultTags`）。 |
 | `whiteboard_add_diagram` | 添加 `architecture`、`sequence` 或 `er` 图示，节点/边 ID 经过校验，时序图带 `order`，并附带 `CodeAnchor`。 |
 | `whiteboard_annotate_diff` | 为每个被修改的符号附加或更新易读的 `pseudocode` 摘要（重要性分 `high` / `medium` / `low`）。 |
 | `whiteboard_add_decision` | 记录 `agent-autonomous` 或 `user-directed` 决策，包含 `rationale`、`alternativesConsidered` 和代码 `anchors`。 |
 | `whiteboard_set_lenses` | 用路径/glob 模式把变更文件整理成命名的主题章节（**差异视角**）。 |
 | `whiteboard_add_callout` | 添加按严重程度区分的风险提示（`info`、`warning`、`breaking`、`security`），锚定到源码行。 |
 | `whiteboard_export_artifact` | 按需把评审导出为自包含的交互式 `.html` 或 `.md` + Mermaid，保存到评审存储目录或安全的项目相对路径。 |
-| `whiteboard_list_reviews` | 列出当前项目目录下已保存的评审。 |
+| `whiteboard_list_reviews` | 列出当前项目目录下已保存的评审；支持精确 `tag` 筛选，以及 `allProjects: true` 跨全部项目目录扫描。 |
 
 > 工具名称、参数和返回内容始终是英文，不随界面语言变化。
 

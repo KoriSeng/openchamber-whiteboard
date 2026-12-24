@@ -21,11 +21,30 @@ import type {
   SemanticHunkOverride,
   WhiteboardReview,
 } from '../shared/schema.ts';
-import { getExportFilePath, isValidReviewId, listReviews, readReview, writeReview } from '../shared/storage.ts';
+import {
+  getExportFilePath,
+  isValidReviewId,
+  listAllReviews,
+  listReviews,
+  readReview,
+  resolveNewReviewTags,
+  writeReview,
+} from '../shared/storage.ts';
+import { normalizeTag, parseExplicitTags } from '../shared/tags.ts';
 
 interface ToolExecutionContext {
   directory?: string;
   worktree?: string;
+}
+
+function extractExecSessionId(execCtx: ToolExecutionContext | undefined): string | undefined {
+  if (!execCtx) return undefined;
+  const record = execCtx as unknown as Record<string, unknown>;
+  for (const key of ['sessionID', 'sessionId']) {
+    const value = record[key];
+    if (typeof value === 'string' && value.trim()) return value.trim();
+  }
+  return undefined;
 }
 
 interface ToolDefinition {
@@ -208,6 +227,12 @@ const whiteboardPlugin = {
               description: 'Optional position inside a parent review stack',
             },
             projectDir: { type: 'string', description: 'Optional absolute project directory override' },
+            tags: {
+              type: 'array',
+              items: { type: 'string' },
+              description:
+                'Optional grouping tags "<kind>:<value>" (e.g. task:42, pr:12, repo:demo); merged with .openchamber/whiteboard.json defaultTags and auto project:/date: tags',
+            },
           },
           required: ['summary'],
           additionalProperties: false,
@@ -245,8 +270,20 @@ const whiteboardPlugin = {
                 'baseRef is required when mode is "diff". Pass mode: "explain" for a data-flow explanation without a git diff.',
             });
           }
+          const parsedTags = parseExplicitTags(args.tags);
+          if (!parsedTags.ok) {
+            return jsonResult({
+              error: 'Invalid tags: expected an array of valid "<kind>:<value>" strings (max 32).',
+            });
+          }
 
           const projectDir = resolveProjectDir(args.projectDir, execCtx, ctx);
+          const sessionId = extractExecSessionId(execCtx);
+          const tags = resolveNewReviewTags(
+            projectDir,
+            parsedTags.tags,
+            sessionId ? { sessionId } : {},
+          );
           const now = new Date().toISOString();
           const reviewId = generateId('rev');
           const headSha = mode === 'diff' ? tryResolveGitSha(projectDir, headRef) : undefined;
@@ -266,6 +303,7 @@ const whiteboardPlugin = {
             diagrams: [],
             hunkOverrides: [],
             decisions: [],
+            ...(tags.length > 0 ? { tags } : {}),
           };
 
           writeReview(review);
@@ -278,6 +316,7 @@ const whiteboardPlugin = {
             ...(headSha ? { headSha } : {}),
             ...(parentReviewId ? { parentReviewId } : {}),
             ...(stackOrder !== undefined ? { stackOrder } : {}),
+            ...(tags.length > 0 ? { tags } : {}),
           });
         },
       });
@@ -768,12 +807,29 @@ const whiteboardPlugin = {
           type: 'object',
           properties: {
             projectDir: { type: 'string', description: 'Optional absolute project directory override' },
+            tag: { type: 'string', description: 'Optional exact tag filter "<kind>:<value>"' },
+            allProjects: {
+              type: 'boolean',
+              description: 'When true, list reviews across all project directories instead of only projectDir',
+            },
           },
           additionalProperties: false,
         },
         async execute(args, execCtx) {
+          let tag: string | undefined;
+          if (args.tag !== undefined) {
+            const rawTag = typeof args.tag === 'string' ? args.tag.trim() : '';
+            const normalized = rawTag ? normalizeTag(rawTag) : null;
+            if (!normalized) {
+              return jsonResult({ error: `Invalid tag "${String(args.tag)}".` });
+            }
+            tag = normalized;
+          }
+          if (args.allProjects === true) {
+            return jsonResult({ reviews: listAllReviews(tag ? { tag } : undefined) });
+          }
           const projectDir = resolveProjectDir(args.projectDir, execCtx, ctx);
-          const reviews = listReviews(projectDir);
+          const reviews = listReviews(projectDir, tag ? { tag } : undefined);
           return jsonResult({ projectDir, reviews });
         },
       });
