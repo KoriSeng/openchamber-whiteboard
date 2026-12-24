@@ -736,7 +736,21 @@ export function parseLocalePreference(raw: unknown): LocalePreference {
 
 /** Normalizes an incoming service locale value; zh* becomes zh, everything else en. */
 export function normalizeLocale(raw: unknown): Locale {
-  return typeof raw === 'string' && raw.toLowerCase().startsWith('zh') ? 'zh' : 'en';
+  return typeof raw === 'string' && isSimplifiedChinese(raw) ? 'zh' : 'en';
+}
+
+/**
+ * True for Simplified Chinese tags (zh, zh-CN, zh-SG, zh-Hans*). Traditional tags
+ * (zh-TW, zh-HK, zh-MO, zh-Hant*) are false: OpenChamber's rule is that zh-TW never
+ * receives Simplified strings, so those fall back to English until a dictionary exists.
+ */
+export function isSimplifiedChinese(tag: string): boolean {
+  const parts = tag.toLowerCase().trim().replace(/_/g, '-').split('-');
+  if (parts[0] !== 'zh') return false;
+  const rest = parts.slice(1);
+  if (rest.includes('hant')) return false;
+  if (rest.includes('hans')) return true;
+  return !rest.some((p) => p === 'tw' || p === 'hk' || p === 'mo');
 }
 
 /** Collects browser language tags, tolerating missing or malformed navigator fields. */
@@ -762,8 +776,22 @@ export function resolveLocale(
   tags?: readonly unknown[],
 ): Locale {
   if (pref === 'zh' || pref === 'en') return pref;
-  const first = (typeof tags?.[0] === 'string' ? (tags[0] as string) : '').toLowerCase().trim();
-  return first.startsWith('zh') ? 'zh' : 'en';
+  const first = typeof tags?.[0] === 'string' ? (tags[0] as string) : '';
+  return isSimplifiedChinese(first) ? 'zh' : 'en';
+}
+
+/**
+ * Like resolveLocale, but `auto` follows the OpenChamber app language (HostReadyContext.locale /
+ * host.onLocale) first and only falls back to browser tags when the host sent none (older hosts).
+ */
+export function resolveLocaleWithHost(
+  pref: LocalePreference | string,
+  hostLocale: unknown,
+  tags?: readonly unknown[],
+): Locale {
+  if (pref === 'zh' || pref === 'en') return pref;
+  if (typeof hostLocale === 'string' && hostLocale.trim() !== '') return normalizeLocale(hostLocale);
+  return resolveLocale('auto', tags);
 }
 
 /** Returns only the wb.* keys for embedding into a self-contained HTML export. */

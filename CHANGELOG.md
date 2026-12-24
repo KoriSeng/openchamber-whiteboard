@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- **`Auto` language now follows the OpenChamber app language:** `Auto` used to read only the browser's language tags. It now uses the host language (`HostReadyContext.locale`) and updates live when the user changes it (`host.onLocale`), falling back to browser tags on hosts that send none. Traditional Chinese hosts (`zh-TW`, `zh-HK`, `zh-MO`, `zh-Hant*`) fall back to English instead of receiving Simplified strings. The sidebar tab label and page title come from the manifest and are not affected (host limitation).
+
 ## [0.9.2] - 2026-12-24
 
 ### Added

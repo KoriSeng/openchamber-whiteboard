@@ -16,6 +16,7 @@ import {
   getLocale,
   parseLocalePreference,
   resolveLocale,
+  resolveLocaleWithHost,
   setLocale,
   t,
   type LocalePreference,
@@ -150,6 +151,8 @@ function PageApp({ host }: { host: HostClient }) {
   });
   const [dismissedNudgeByProject, setDismissedNudgeByProject] = useState<Record<string, string>>({});
   const [localePreference, setLocalePreference] = useState<LocalePreference>('auto');
+  const hostLocaleRef = useRef<string | null>(null);
+  const localePreferenceRef = useRef<LocalePreference>('auto');
   const [changeStatus, setChangeStatus] = useState<WorkspaceChangeStatus | null>(null);
   const [subBarMode, setSubBarMode] = useState<'status' | 'explain' | 'settings'>('status');
   const [exportMenuOpen, setExportMenuOpen] = useState(false);
@@ -364,8 +367,9 @@ function PageApp({ host }: { host: HostClient }) {
       .get('uiLocale')
       .then((val) => {
         const pref = parseLocalePreference(val);
+        localePreferenceRef.current = pref;
         setLocalePreference(pref);
-        setLocale(resolveLocale(pref, browserLocaleTags()));
+        setLocale(resolveLocaleWithHost(pref, hostLocaleRef.current, browserLocaleTags()));
       })
       .catch(() => {});
 
@@ -407,8 +411,24 @@ function PageApp({ host }: { host: HostClient }) {
       })
       .catch(() => {});
 
+    const unsubLocale =
+      host.onLocale?.((hostLocale) => {
+        hostLocaleRef.current = hostLocale;
+        setLocale(
+          resolveLocaleWithHost(localePreferenceRef.current, hostLocale, browserLocaleTags()),
+        );
+      }) ?? (() => {});
+
     const unsubReady = host.onReady((ctx) => {
       applyHostReady(ctx, document.documentElement);
+      hostLocaleRef.current = typeof ctx.locale === 'string' ? ctx.locale : null;
+      setLocale(
+        resolveLocaleWithHost(
+          localePreferenceRef.current,
+          hostLocaleRef.current,
+          browserLocaleTags(),
+        ),
+      );
       const nextSurface = typeof ctx.surface === 'string' ? ctx.surface : 'page';
       setSurface(nextSurface);
 
@@ -651,6 +671,7 @@ function PageApp({ host }: { host: HostClient }) {
 
     return () => {
       unsubReady();
+      unsubLocale();
       unsubDir();
       unsubEvent();
       unsubItem();
@@ -1011,9 +1032,10 @@ function PageApp({ host }: { host: HostClient }) {
 
   const handleLocalePreferenceChange = useCallback(
     (next: LocalePreference) => {
+      localePreferenceRef.current = next;
       setLocalePreference(next);
       void host.storage.set('uiLocale', next).catch(() => {});
-      setLocale(resolveLocale(next, browserLocaleTags()));
+      setLocale(resolveLocaleWithHost(next, hostLocaleRef.current, browserLocaleTags()));
     },
     [host],
   );

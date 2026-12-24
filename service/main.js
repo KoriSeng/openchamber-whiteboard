@@ -995,7 +995,15 @@ function translate(locale, key, vars) {
   );
 }
 function normalizeLocale(raw) {
-  return typeof raw === "string" && raw.toLowerCase().startsWith("zh") ? "zh" : "en";
+  return typeof raw === "string" && isSimplifiedChinese(raw) ? "zh" : "en";
+}
+function isSimplifiedChinese(tag) {
+  const parts2 = tag.toLowerCase().trim().replace(/_/g, "-").split("-");
+  if (parts2[0] !== "zh") return false;
+  const rest = parts2.slice(1);
+  if (rest.includes("hant")) return false;
+  if (rest.includes("hans")) return true;
+  return !rest.some((p) => p === "tw" || p === "hk" || p === "mo");
 }
 function viewerMessages(locale) {
   const table = locale === "zh" ? ZH : EN;

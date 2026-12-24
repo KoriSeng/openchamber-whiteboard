@@ -11,6 +11,9 @@ import {
   hasMessageKey,
   parseLocalePreference,
   resolveLocale,
+  resolveLocaleWithHost,
+  isSimplifiedChinese,
+  normalizeLocale,
   viewerMessages,
 } from '../src/shared/i18n.ts';
 import { translate } from '../src/shared/i18n.ts';
@@ -244,5 +247,44 @@ describe('shared i18n catalogue and locale resolution', () => {
       assert.deepEqual(extraInZh, [], `zh ${key} uses placeholders absent from en`);
       assert.deepEqual(missingInZh, [], `zh ${key} omits placeholders present in en`);
     }
+  });
+});
+
+describe('auto locale follows the OpenChamber host language', () => {
+  it('maps host Simplified Chinese tags to zh and everything else to en', () => {
+    for (const tag of ['zh', 'zh-CN', 'zh_CN', 'zh-SG', 'zh-Hans', 'zh-Hans-CN', ' ZH-cn ']) {
+      assert.equal(resolveLocaleWithHost('auto', tag, ['en-US']), 'zh', tag);
+    }
+    for (const tag of ['en', 'en-US', 'de', 'uk', 'pt-BR', 'ar']) {
+      assert.equal(resolveLocaleWithHost('auto', tag, ['zh-CN']), 'en', tag);
+    }
+  });
+
+  it('never gives Simplified strings to Traditional Chinese hosts', () => {
+    for (const tag of ['zh-TW', 'zh-HK', 'zh-MO', 'zh-Hant', 'zh-Hant-TW']) {
+      assert.equal(isSimplifiedChinese(tag), false, tag);
+      assert.equal(resolveLocaleWithHost('auto', tag, ['zh-CN']), 'en', tag);
+      assert.equal(normalizeLocale(tag), 'en', tag);
+    }
+  });
+
+  it('lets an explicit preference override the host locale', () => {
+    assert.equal(resolveLocaleWithHost('en', 'zh-CN', ['zh-CN']), 'en');
+    assert.equal(resolveLocaleWithHost('zh', 'en-US', ['en-US']), 'zh');
+  });
+
+  it('falls back to browser tags when the host sent no locale', () => {
+    for (const host of [undefined, null, '', '   ', 42]) {
+      assert.equal(resolveLocaleWithHost('auto', host, ['zh-CN']), 'zh');
+      assert.equal(resolveLocaleWithHost('auto', host, ['en-US']), 'en');
+      assert.equal(resolveLocaleWithHost('auto', host, undefined), 'en');
+    }
+  });
+
+  it('wires host.onReady and host.onLocale in the page', () => {
+    const src = fs.readFileSync(path.join(ROOT, 'src/page/main.tsx'), 'utf8');
+    assert.ok(src.includes('host.onLocale'));
+    assert.ok(src.includes('ctx.locale'));
+    assert.ok(src.includes('resolveLocaleWithHost'));
   });
 });
