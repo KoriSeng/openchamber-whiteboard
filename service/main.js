@@ -1094,7 +1094,8 @@ function exportReviewToMarkdown(review, files, locale = "en") {
     out2.push("", translate(locale, "md.calloutsHeading"), "");
     for (const c of callouts) {
       const anchorStr = c.anchor ? ` (${formatAnchor(c.anchor)})` : "";
-      out2.push(`- **[${c.severity.toUpperCase()}] ${c.title}**${anchorStr}: ${c.body}`);
+      const sev = translate(locale, `wb.severity.${c.severity}`);
+      out2.push(`- **[${sev.toUpperCase()}] ${c.title}**${anchorStr}: ${c.body}`);
     }
   }
   if (review.diagrams.length > 0) {
@@ -1106,7 +1107,7 @@ function exportReviewToMarkdown(review, files, locale = "en") {
   if (review.decisions.length > 0) {
     out2.push("", translate(locale, "md.decisionsHeading"), "");
     for (const dec of review.decisions) {
-      const badge = dec.autonomy === "agent-autonomous" ? "agent-autonomous" : "user-directed";
+      const badge = translate(locale, `wb.autonomy.${dec.autonomy}`);
       const anchorList = dec.anchors.length > 0 ? ` \u2014 ${dec.anchors.map((a) => formatAnchor(a)).join(", ")}` : "";
       out2.push(`- **${dec.title}** (\`${badge}\`)${anchorList}`);
       out2.push(`  - ${translate(locale, "md.rationale", { text: dec.rationale })}`);

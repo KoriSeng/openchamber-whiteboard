@@ -1,5 +1,5 @@
 import { matchesLensPath } from './coverage.ts';
-import { translate, type Locale } from './i18n.ts';
+import { translate, type Locale, type MessageKey } from './i18n.ts';
 import type {
   ClassifiedFileDiff,
   CodeAnchor,
@@ -117,7 +117,8 @@ export function exportReviewToMarkdown(
     out.push('', translate(locale, 'md.calloutsHeading'), '');
     for (const c of callouts) {
       const anchorStr = c.anchor ? ` (${formatAnchor(c.anchor)})` : '';
-      out.push(`- **[${c.severity.toUpperCase()}] ${c.title}**${anchorStr}: ${c.body}`);
+      const sev = translate(locale, `wb.severity.${c.severity}` as MessageKey);
+      out.push(`- **[${sev.toUpperCase()}] ${c.title}**${anchorStr}: ${c.body}`);
     }
   }
 
@@ -131,7 +132,7 @@ export function exportReviewToMarkdown(
   if (review.decisions.length > 0) {
     out.push('', translate(locale, 'md.decisionsHeading'), '');
     for (const dec of review.decisions) {
-      const badge = dec.autonomy === 'agent-autonomous' ? 'agent-autonomous' : 'user-directed';
+      const badge = translate(locale, `wb.autonomy.${dec.autonomy}` as MessageKey);
       const anchorList =
         dec.anchors.length > 0 ? ` — ${dec.anchors.map((a) => formatAnchor(a)).join(', ')}` : '';
       out.push(`- **${dec.title}** (\`${badge}\`)${anchorList}`);
