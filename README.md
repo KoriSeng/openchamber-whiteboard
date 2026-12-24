@@ -4,6 +4,8 @@
 
 **Code-anchored visual review canvas, swimlane sequence diagrams, verification coverage, and Tree-sitter semantic diffs — natively inside OpenChamber.**
 
+**English** · [简体中文](./README.zh-CN.md)
+
 [![CI](https://github.com/KoriSeng/openchamber-whiteboard/actions/workflows/ci.yml/badge.svg)](https://github.com/KoriSeng/openchamber-whiteboard/actions/workflows/ci.yml)
 [![CodeQL](https://github.com/KoriSeng/openchamber-whiteboard/actions/workflows/codeql.yml/badge.svg)](https://github.com/KoriSeng/openchamber-whiteboard/actions/workflows/codeql.yml)
 [![Release](https://img.shields.io/github/v/release/KoriSeng/openchamber-whiteboard)](https://github.com/KoriSeng/openchamber-whiteboard/releases)
@@ -43,6 +45,7 @@ Reviewing large AI-generated changes or unfamiliar modules inside remote **Coder
 | **Multi-Language Tree-sitter AST & `.gitattributes`** | First-class WASMs for TypeScript, TSX, JavaScript, Python, Go, Rust, and Java plus linear-time heuristics for C#, Kotlin, Swift, Ruby, and more, alongside `.gitattributes` `linguist-generated` / `linguist-vendored` folding and Pseudocode Summaries. |
 | **Callouts, Decision Log & Reverse Lookup** | Surfaces severity-coded `Callouts` (`security`, `breaking`, `warning`, `info`), `agent-autonomous` vs `user-directed` decisions, **Canvas** reverse-lookup highlights (`Diff → Diagram`), and `/` + `Escape` keyboard shortcuts. |
 | **Forge-Agnostic Export (`Export ▾`) & Stacked Reviews** | Single **Export ▾** dropdown provides **Copy Markdown**, **Save Markdown (`.md`)** with Mermaid (`flowchart`, `sequenceDiagram`), and **Save Interactive HTML (`.html`)** (compact, self-contained SVG + diff/decision viewer safe inside sandboxed PR/MR iframes). Group multi-step work cleanly with `parentReviewId` / `stackOrder`. |
+| **Simplified Chinese UI (Language setting)** | **Settings → Language** offers **Auto \| English \| 简体中文**. The UI, exported HTML and Markdown reports, service error messages, and the chat prompts drafted from the UI follow the selected language. English is the default. See [README.zh-CN.md](./README.zh-CN.md). |
 | **Small Model Quick Draft, Bundled Skill & Auto-Review** | Generate reviews and per-file pseudocode summaries via OpenChamber's Small Model (**Quick Draft** / **Summarize**), ship the `whiteboard-review` skill (`contributes.skills`), and configure post-turn **Off \| Nudge \| Auto Draft** and **Decisions** preferences via the **Settings** button in Whiteboard's top bar and rail badge. |
 
 ---
