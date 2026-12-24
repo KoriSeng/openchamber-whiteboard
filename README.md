@@ -143,5 +143,6 @@ See [OPENCHAMBER_WHITEBOARD_TDD.md](./OPENCHAMBER_WHITEBOARD_TDD.md) for the ini
 
 - Built for [`openchamber/openchamber`](https://github.com/openchamber/openchamber) (`@openchamber/sdk`)
 - Inspired by [`devdotfast/whiteboard`](https://github.com/devdotfast/whiteboard)
+- Simplified Chinese localization by [@smdd-laj](https://github.com/smdd-laj) ([#11](https://github.com/KoriSeng/openchamber-whiteboard/pull/11))
 - Released under the [MIT License](./LICENSE)
 - Third-party runtime dependencies bundled into pre-built artifacts (React Flow, ELK.js under EPL-2.0, `@chenglou/pretext`, React, D3 modules, `@openchamber/sdk`, `web-tree-sitter`, and Tree-sitter grammar WASMs) are attributed in [THIRD_PARTY_NOTICES.md](./THIRD_PARTY_NOTICES.md)

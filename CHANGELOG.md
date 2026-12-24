@@ -5,6 +5,14 @@ All notable changes to `openchamber-whiteboard` are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+- **Simplified Chinese (`zh`) locale:** Shared EN/ZH message catalogue (`src/shared/i18n.ts`), a **Language** selector (`Auto | English | 简体中文`) persisted in `host.storage` as `uiLocale`, localized panel/canvas/Diff drawer/decision log/callouts/toasts, locale-aware HTML and Markdown exports, localized composer prompts, and stable service error `code`/`params` alongside the unchanged English `error` text. Default locale stays English. Contributed by [@smdd-laj](https://github.com/smdd-laj) in [#11](https://github.com/KoriSeng/openchamber-whiteboard/pull/11).
+
+### Fixed
+- **Status bar emphasis and Markdown export labels under localization:** The logic-file count and git refs render in `<strong>` / `<code>` again, and Markdown callout severity and decision autonomy badges follow the locale.
+
 ## [0.9.1] - 2026-12-17
 
 ### Fixed
