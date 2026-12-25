@@ -20,6 +20,7 @@ import {
   matchesTitle,
   normalizeDirPath,
   resolveAutoKind,
+  selectTagViewSummaries,
 } from '../src/page/reviewGroups.ts';
 import {
   DEFAULT_TAGS_FILE,
@@ -521,8 +522,34 @@ describe('page reviewGroups rules (T7-T9)', () => {
   });
 });
 
+describe('page reviewGroups tag-view scope (T13)', () => {
+  it('T13 scopes the tag view data source: panel uses current-project summaries, full page uses all reviews', () => {
+    const a1 = makeSummary('a1', '/proj/a', ['task:t1']);
+    const b1 = makeSummary('b1', '/proj/b', ['task:t1']);
+    const a = [a1];
+    const b = [a1, b1];
+
+    assert.equal(selectTagViewSummaries('panel', a, b), a);
+    assert.equal(selectTagViewSummaries('page', a, b), b);
+
+    const panelGroups = groupByKind(selectTagViewSummaries('panel', a, b), 'task');
+    assert.deepEqual(
+      panelGroups.flatMap((group) => group.reviews.map((review) => review.id)),
+      ['a1'],
+    );
+    assert.ok(panelGroups.every((group) => group.projectCount === 1));
+
+    const pageGroups = groupByKind(selectTagViewSummaries('page', a, b), 'task');
+    assert.deepEqual(
+      pageGroups.flatMap((group) => group.reviews.map((review) => review.id)).sort(),
+      ['a1', 'b1'],
+    );
+    assert.deepEqual(pageGroups.map((group) => group.projectCount), [2]);
+  });
+});
+
 describe('plugin tools with tags (T10)', () => {
-  it('T10 persists merged tags and exposes tag/allProjects listing', async () => {
+  it('T10 persists merged tags and exposes tag-scoped listing', async () => {
     const storeDir = makeTempDir('oc-wb-tags-plugin-store-');
     const base = makeTempDir('oc-wb-tags-plugin-proj-');
     const projA = path.join(base, 'repo-a');
@@ -612,17 +639,18 @@ describe('plugin tools with tags (T10)', () => {
         assert.equal(localFiltered.projectDir, projA);
         assert.deepEqual(localFiltered.reviews.map((r) => r.id), [merged.reviewId]);
 
-        const allUnfiltered = JSON.parse(
-          (await listTool.execute({ allProjects: true }, { directory: projA })).content,
-        );
-        const allIds = allUnfiltered.reviews.map((r) => r.id);
-        assert.ok(allIds.includes(merged.reviewId));
-        assert.ok(allIds.includes(otherProject.reviewId));
+        assert.equal('allProjects' in listTool.input.properties, false);
+        assert.deepEqual(Object.keys(listTool.input.properties).sort(), ['projectDir', 'tag']);
 
-        const allFiltered = JSON.parse(
-          (await listTool.execute({ allProjects: true, tag: 'pr:7' }, { directory: projA })).content,
+        const localAll = JSON.parse(
+          (await listTool.execute({ tag: 'task:t1' }, { directory: projA })).content,
         );
-        assert.deepEqual(allFiltered.reviews.map((r) => r.id), [merged.reviewId]);
+        assert.equal(localAll.projectDir, projA);
+        assert.deepEqual(
+          localAll.reviews.map((r) => r.id).sort(),
+          [plain.reviewId, merged.reviewId, withSession.reviewId, withCamelSession.reviewId].sort(),
+        );
+        assert.ok(!localAll.reviews.some((r) => r.id === otherProject.reviewId));
 
         const badTag = JSON.parse(
           (await listTool.execute({ tag: 'bogus' }, { directory: projA })).content,
@@ -874,7 +902,7 @@ describe('service routes, errors, and export for tags (T11-T12)', () => {
     assert.ok(Object.keys(ZH_CN).includes('serviceError.INVALID_TAGS'));
     const enTagsKeys = Object.keys(EN).filter((key) => key.startsWith('tags.'));
     const zhTagsKeys = Object.keys(ZH_CN).filter((key) => key.startsWith('tags.'));
-    assert.equal(enTagsKeys.length, 40);
+    assert.equal(enTagsKeys.length, 41);
     assert.deepEqual([...zhTagsKeys].sort(), [...enTagsKeys].sort());
     for (const key of enTagsKeys) {
       assert.ok(!key.startsWith('wb.'));

@@ -24,7 +24,6 @@ import type {
 import {
   getExportFilePath,
   isValidReviewId,
-  listAllReviews,
   listReviews,
   readReview,
   resolveNewReviewTags,
@@ -808,10 +807,6 @@ const whiteboardPlugin = {
           properties: {
             projectDir: { type: 'string', description: 'Optional absolute project directory override' },
             tag: { type: 'string', description: 'Optional exact tag filter "<kind>:<value>"' },
-            allProjects: {
-              type: 'boolean',
-              description: 'When true, list reviews across all project directories instead of only projectDir',
-            },
           },
           additionalProperties: false,
         },
@@ -824,9 +819,6 @@ const whiteboardPlugin = {
               return jsonResult({ error: `Invalid tag "${String(args.tag)}".` });
             }
             tag = normalized;
-          }
-          if (args.allProjects === true) {
-            return jsonResult({ reviews: listAllReviews(tag ? { tag } : undefined) });
           }
           const projectDir = resolveProjectDir(args.projectDir, execCtx, ctx);
           const reviews = listReviews(projectDir, tag ? { tag } : undefined);

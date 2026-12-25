@@ -36,7 +36,7 @@ When asked to explain how an existing flow or subsystem works:
 - **Kinds:** conventions are `task`, `pr`, `repo`, `session`, `project`, `date`, `user`; custom kinds must match `[a-z][a-z0-9-]{0,15}`, and values cannot contain control characters, `:` or `\` (max 120 chars; `date` must be `YYYY-MM-DD`).
 - **Pass known sources explicitly:** task/work item → `task:<id>`, PR/MR → `pr:<n>`, repository → `repo:<name>`, session → `session:<id>`. When the tool context does not expose the session id, pass `session:<id>` yourself.
 - **Project defaults:** `<projectDir>/.openchamber/whiteboard.json` may define `defaultTags: string[]` (read-only, max 16, 64 KB cap); they are merged automatically on create. Merge order is explicit tags → `defaultTags` → auto tags, deduped first-wins, and auto tags are always kept.
-- **Listing:** `whiteboard_list_reviews` accepts `tag: "<kind>:<value>"` to filter, and `allProjects: true` to scan every project store.
+- **Listing:** `whiteboard_list_reviews` accepts `tag: "<kind>:<value>"` to filter reviews in the current project directory.
 - **Note:** `project:` uses the directory basename, so different directories sharing the same basename (for example `/a/app` and `/b/app`) group together.
 
 ## Post-Implementation Offer (Substantial Changes Only)

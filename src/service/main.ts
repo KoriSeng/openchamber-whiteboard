@@ -643,6 +643,8 @@ const server = http.createServer(async (req, res) => {
       return;
     }
 
+    // Cross-project listing for the full-page (Pages → Whiteboard Review) tag view only.
+    // The sidebar panel is scoped to the active project and uses GET /reviews?dir= instead.
     if (method === 'GET' && pathname === '/all-reviews') {
       const tag = parseOptionalTagQuery(url);
       sendJson(res, 200, { reviews: listAllReviews(tag ? { tag } : undefined) });

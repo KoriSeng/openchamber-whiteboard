@@ -179,6 +179,7 @@ export const EN = {
   'tags.unassignedAllNote':
     'No tags yet. Add tags with ＋ on a card and reviews will be grouped by tag automatically.',
   'tags.groupStats': '{count} reviews · across {projects} projects',
+  'tags.groupStatsCount': '{count} reviews',
   'tags.filtering': 'Filtering:',
   'tags.clearFilter': 'Clear filter',
   'tags.clearAll': 'Clear filters & search',

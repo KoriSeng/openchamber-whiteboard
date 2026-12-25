@@ -1,4 +1,4 @@
-// Pure grouping/filtering rules for the panel's tag view; shared by the page UI and unit tests.
+// Pure grouping/filtering rules for the By Tags view (panel & full page); shared by the page UI and unit tests.
 // Group names are not generated here: the UI renders `tagValue(tag)` and localizes the unassigned label.
 import type { WhiteboardReviewSummary } from '../shared/schema.ts';
 import { firstTagOfKind, tagKind } from '../shared/tags.ts';
@@ -178,4 +178,16 @@ export function matchesTagFilters(
   }
   if (!matchesTitle(item, opts.query ?? '')) return false;
   return true;
+}
+
+/**
+ * Scopes the By Tags data source by surface: the sidebar panel lists only the active project's
+ * summaries (`GET /reviews?dir=`), while the full page keeps the cross-project all-reviews list.
+ */
+export function selectTagViewSummaries(
+  surface: string,
+  projectSummaries: readonly WhiteboardReviewSummary[],
+  allSummaries: readonly WhiteboardReviewSummary[],
+): readonly WhiteboardReviewSummary[] {
+  return surface === 'panel' ? projectSummaries : allSummaries;
 }

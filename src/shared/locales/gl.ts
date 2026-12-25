@@ -122,6 +122,7 @@ export const GL = {
   'tags.unassignedAllNote':
     'Aínda non hai etiquetas. Engade etiquetas con ＋ nunha tarxeta e as revisións agruparanse por etiqueta automaticamente.',
   'tags.groupStats': '{count} revisións · en {projects} proxectos',
+  'tags.groupStatsCount': '{count} revisións',
   'tags.filtering': 'Filtrando:',
   'tags.clearFilter': 'Quitar filtro',
   'tags.clearAll': 'Quitar filtros e busca',

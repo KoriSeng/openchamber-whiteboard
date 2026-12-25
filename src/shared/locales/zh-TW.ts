@@ -121,6 +121,7 @@ export const ZH_TW = {
   'tags.unassignedAllNote':
     '還沒有任何標籤；在卡片上用 ＋ 新增標籤後即會自動依標籤分組。',
   'tags.groupStats': '{count} 份審查 · 跨 {projects} 個專案',
+  'tags.groupStatsCount': '{count} 份審查',
   'tags.filtering': '篩選中：',
   'tags.clearFilter': '清除篩選',
   'tags.clearAll': '清除篩選與搜尋',

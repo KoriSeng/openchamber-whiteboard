@@ -120,6 +120,7 @@ export const ZH_CN = {
   'tags.unassignedAll': '未归属（{count}）',
   'tags.unassignedAllNote': '还没有任何标签；在卡片上用 ＋ 加标签后即会按标签分组。',
   'tags.groupStats': '{count} 份评审 · 跨 {projects} 个项目',
+  'tags.groupStatsCount': '{count} 份评审',
   'tags.filtering': '筛选中：',
   'tags.clearFilter': '清除筛选',
   'tags.clearAll': '清除筛选与搜索',

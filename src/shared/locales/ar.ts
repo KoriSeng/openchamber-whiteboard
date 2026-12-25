@@ -117,6 +117,7 @@ export const AR = {
   'tags.unassignedAllNote':
     'لا توجد وسوم بعد. أضف وسومًا بالضغط على ＋ على البطاقة وستُجمَّع المراجعات حسب الوسم تلقائيًا.',
   'tags.groupStats': '{count} مراجعات · عبر {projects} مشاريع',
+  'tags.groupStatsCount': '{count} مراجعات',
   'tags.filtering': 'التصفية:',
   'tags.clearFilter': 'مسح عامل التصفية',
   'tags.clearAll': 'مسح عوامل التصفية والبحث',

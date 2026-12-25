@@ -122,6 +122,7 @@ export const PT_BR = {
   'tags.unassignedAllNote':
     'Ainda não há tags. Adicione tags com ＋ em um cartão e as revisões serão agrupadas por tag automaticamente.',
   'tags.groupStats': '{count} revisões · em {projects} projetos',
+  'tags.groupStatsCount': '{count} revisões',
   'tags.filtering': 'Filtrando:',
   'tags.clearFilter': 'Limpar filtro',
   'tags.clearAll': 'Limpar filtros e busca',

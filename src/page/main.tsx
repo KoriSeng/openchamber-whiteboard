@@ -84,6 +84,7 @@ import {
   matchesTitle,
   normalizeDirPath,
   resolveAutoKind,
+  selectTagViewSummaries,
 } from './reviewGroups.ts';
 import { SequenceCanvas } from './SequenceCanvas.tsx';
 import { tRich } from './richText.tsx';
@@ -120,6 +121,7 @@ function basenameOf(dir: string | null): string {
 function PageApp({ host }: { host: HostClient }) {
   const locale = useLocale();
   const [surface, setSurface] = useState<string>('page');
+  const [hostReady, setHostReady] = useState(false);
   const [containerWidth, setContainerWidth] = useState<number>(1024);
   const [panelView, setPanelView] = useState<'list' | 'review'>('review');
   const [compactTab, setCompactTab] = useState<CompactTab>('canvas');
@@ -207,8 +209,9 @@ function PageApp({ host }: { host: HostClient }) {
   const selectedByProjectRef = useRef<Record<string, string>>({});
 
   const activeDirectory = selectedProjectDir ?? hostDirectory;
+  const isPanelSurface = surface === 'panel';
   const isCompact = containerWidth > 0 && containerWidth < 760;
-  const isPanelCompact = surface === 'panel' && isCompact;
+  const isPanelCompact = isPanelSurface && isCompact;
 
   const persistSelectedReview = useCallback(
     (projectDir: string, reviewId: string) => {
@@ -412,11 +415,10 @@ function PageApp({ host }: { host: HostClient }) {
   );
 
   useEffect(() => {
-    if (listViewMode === 'tags') {
-      void loadAllReviews();
-      void loadDefaultTags(activeDirectory);
-    }
-  }, [listViewMode, activeDirectory, loadAllReviews, loadDefaultTags]);
+    if (!hostReady || listViewMode !== 'tags') return;
+    void loadDefaultTags(activeDirectory);
+    if (!isPanelSurface) void loadAllReviews();
+  }, [hostReady, isPanelSurface, listViewMode, activeDirectory, loadAllReviews, loadDefaultTags]);
 
   // Track iframe width for compact rail vs full split-pane adaptation
   useEffect(() => {
@@ -537,6 +539,7 @@ function PageApp({ host }: { host: HostClient }) {
       );
       const nextSurface = typeof ctx.surface === 'string' ? ctx.surface : 'page';
       setSurface(nextSurface);
+      setHostReady(true);
 
       const prevHostDir = hostDirRef.current;
       hostDirRef.current = ctx.directory;
@@ -926,10 +929,12 @@ function PageApp({ host }: { host: HostClient }) {
   const handleOpenReviewFromTags = async (item: WhiteboardReviewSummary) => {
     const targetDir = item.projectDir;
     const currentDir = selectedDirRef.current ?? hostDirRef.current;
-    if (normalizeDirPath(targetDir) === normalizeDirPath(currentDir)) {
+    if (isPanelSurface) {
       await handleSelectReviewChange(item.id, true);
-    } else {
+    } else if (normalizeDirPath(targetDir) !== normalizeDirPath(currentDir)) {
       await handleSelectProjectChange(targetDir, item.id);
+    } else {
+      await handleSelectReviewChange(item.id, true);
     }
     setPanelView('review');
     setCompactTab('canvas');
@@ -953,10 +958,17 @@ function PageApp({ host }: { host: HostClient }) {
     if (activeDirectory) {
       void loadWorkspaceReviews(activeDirectory, activeReviewIdRef.current, true);
     }
-    void loadAllReviews();
+    if (!isPanelSurface) {
+      void loadAllReviews();
+    }
   };
 
+  const tagEditDir = (item: WhiteboardReviewSummary) =>
+    isPanelSurface ? activeDirectory : item.projectDir;
+
   const handleAddTag = async (item: WhiteboardReviewSummary, raw: string) => {
+    const targetDir = tagEditDir(item);
+    if (!targetDir) return;
     const normalized = normalizeTag(raw);
     if (!normalized) {
       setTagEditError(t('tags.invalidFormat'));
@@ -980,7 +992,7 @@ function PageApp({ host }: { host: HostClient }) {
         host,
         `/reviews/${encodeURIComponent(item.id)}/tags`,
         { add: [normalized] },
-        { dir: item.projectDir },
+        { dir: targetDir },
       );
       setTagEditorFor(null);
       setTagDraft('');
@@ -1001,6 +1013,8 @@ function PageApp({ host }: { host: HostClient }) {
   };
 
   const handleRemoveTag = async (item: WhiteboardReviewSummary, tag: string) => {
+    const targetDir = tagEditDir(item);
+    if (!targetDir) return;
     if (tagBusyRef.current) return;
     tagBusyRef.current = true;
     setTagBusy(true);
@@ -1010,7 +1024,7 @@ function PageApp({ host }: { host: HostClient }) {
         host,
         `/reviews/${encodeURIComponent(item.id)}/tags`,
         { remove: [tag] },
-        { dir: item.projectDir },
+        { dir: targetDir },
       );
       if (tagFilter === tag) {
         setTagFilter(null);
@@ -1163,7 +1177,7 @@ function PageApp({ host }: { host: HostClient }) {
       await Promise.all([
         loadProjectsIndex(),
         loadWorkspaceReviews(activeDirectory, created.review.id),
-        ...(listViewMode === 'tags' ? [loadAllReviews()] : []),
+        ...(!isPanelSurface && listViewMode === 'tags' ? [loadAllReviews()] : []),
       ]);
       await host.toast({
         kind: 'success',
@@ -1186,6 +1200,7 @@ function PageApp({ host }: { host: HostClient }) {
   }, [
     activeDirectory,
     host,
+    isPanelSurface,
     listViewMode,
     loadAllReviews,
     loadProjectsIndex,
@@ -1476,8 +1491,10 @@ function PageApp({ host }: { host: HostClient }) {
 
   const stackedSummaries = useMemo(() => orderStackedReviews(summaries), [summaries]);
 
-  const tagKindOptions = useMemo(() => listKindOptions(allSummaries), [allSummaries]);
-  const autoKind = useMemo(() => resolveAutoKind(allSummaries), [allSummaries]);
+  const tagViewSummaries = selectTagViewSummaries(surface, summaries, allSummaries);
+
+  const tagKindOptions = useMemo(() => listKindOptions(tagViewSummaries), [tagViewSummaries]);
+  const autoKind = useMemo(() => resolveAutoKind(tagViewSummaries), [tagViewSummaries]);
   const resolvedKind = groupKind === 'auto' ? autoKind : groupKind;
   const currentTag = resolvedKind ? findCurrentTag(defaultTags, resolvedKind) : null;
 
@@ -1488,7 +1505,7 @@ function PageApp({ host }: { host: HostClient }) {
 
   const filteredTagSummaries = useMemo(() => {
     if (!resolvedKind) return [];
-    let list: WhiteboardReviewSummary[] = allSummaries;
+    let list: readonly WhiteboardReviewSummary[] = tagViewSummaries;
     if (tagFilter) {
       list = filterSummariesByTag(list, tagFilter);
     }
@@ -1497,17 +1514,17 @@ function PageApp({ host }: { host: HostClient }) {
         matchesTitle(item, tagsQuery) &&
         matchesTagFilters(item, { onlyCurrentTag, currentTag }),
     );
-  }, [allSummaries, resolvedKind, tagFilter, onlyCurrentTag, currentTag, tagsQuery]);
+  }, [tagViewSummaries, resolvedKind, tagFilter, onlyCurrentTag, currentTag, tagsQuery]);
 
   const tagGroups = useMemo(() => {
     if (resolvedKind) return groupByKind(filteredTagSummaries, resolvedKind, { currentTag });
     // No tags anywhere yet: keep reviews reachable as one unassigned group so tags can be added inline.
-    let list: WhiteboardReviewSummary[] = allSummaries;
+    let list: readonly WhiteboardReviewSummary[] = tagViewSummaries;
     if (tagFilter) list = filterSummariesByTag(list, tagFilter);
     const ungrouped = list.filter((item) => matchesTitle(item, tagsQuery));
     if (ungrouped.length === 0) return [];
     return [{ tag: null, kind: '', reviews: ungrouped, projectCount: 0 }];
-  }, [filteredTagSummaries, resolvedKind, currentTag, allSummaries, tagFilter, tagsQuery]);
+  }, [filteredTagSummaries, resolvedKind, currentTag, tagViewSummaries, tagFilter, tagsQuery]);
 
   const clearAllTagFilters = () => {
     setTagFilter(null);
@@ -2274,7 +2291,6 @@ function PageApp({ host }: { host: HostClient }) {
     const isExplain = isExplainReview(item);
     const isEditing = tagEditorFor === item.id;
     const saved = savedMarks[item.id] !== undefined;
-    const sourceProject = basenameOf(item.projectDir);
     return (
       <div
         key={item.id}
@@ -2360,38 +2376,40 @@ function PageApp({ host }: { host: HostClient }) {
               : t('list.decisions_many', { count: item.decisionCount })}
           </span>
         </div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '6px', minWidth: 0 }}>
-          <span
-            title={item.projectDir}
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '4px',
-              maxWidth: '100%',
-              padding: '1.5px 7px',
-              borderRadius: '999px',
-              border: '1px solid var(--oc-border, #2b303a)',
-              background: 'var(--oc-bg, #111317)',
-              fontSize: '10.5px',
-              color: 'var(--oc-muted, #9aa3b2)',
-              overflow: 'hidden',
-              textOverflow: 'ellipsis',
-              whiteSpace: 'nowrap',
-            }}
-          >
-            <span>{t('tags.projectPill')}</span>
+        {!isPanelSurface && (
+          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', minWidth: 0 }}>
             <span
+              title={item.projectDir}
               style={{
-                color: 'var(--oc-fg, #e6e8ec)',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '4px',
+                maxWidth: '100%',
+                padding: '1.5px 7px',
+                borderRadius: '999px',
+                border: '1px solid var(--oc-border, #2b303a)',
+                background: 'var(--oc-bg, #111317)',
+                fontSize: '10.5px',
+                color: 'var(--oc-muted, #9aa3b2)',
                 overflow: 'hidden',
                 textOverflow: 'ellipsis',
                 whiteSpace: 'nowrap',
               }}
             >
-              {sourceProject}
+              <span>{t('tags.projectPill')}</span>
+              <span
+                style={{
+                  color: 'var(--oc-fg, #e6e8ec)',
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                {basenameOf(item.projectDir)}
+              </span>
             </span>
-          </span>
-        </div>
+          </div>
+        )}
         <div
           style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '4px' }}
           onClick={(e) => e.stopPropagation()}
@@ -2534,7 +2552,7 @@ function PageApp({ host }: { host: HostClient }) {
   };
 
   const renderTagGroupsList = () => {
-    if (!resolvedKind && allSummaries.length === 0) {
+    if (!resolvedKind && tagViewSummaries.length === 0) {
       return (
         <div
           style={{
@@ -2685,10 +2703,12 @@ function PageApp({ host }: { host: HostClient }) {
                         flexShrink: 0,
                       }}
                     >
-                      {t('tags.groupStats', {
-                        count: group.reviews.length,
-                        projects: group.projectCount,
-                      })}
+                      {isPanelSurface
+                        ? t('tags.groupStatsCount', { count: group.reviews.length })
+                        : t('tags.groupStats', {
+                            count: group.reviews.length,
+                            projects: group.projectCount,
+                          })}
                     </span>
                   </>
                 ) : (
@@ -2876,7 +2896,43 @@ function PageApp({ host }: { host: HostClient }) {
             </button>
           </div>
         )}
-        {allError && (
+        {isPanelSurface && !isPanelCompact && diffError && (
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: '8px',
+              padding: '8px 10px',
+              borderRadius: 'var(--oc-radius, 6px)',
+              border: '1px solid var(--oc-error, #d9534f)',
+              background: 'var(--oc-elevated, #1a1d24)',
+              color: 'var(--oc-error-text, #ff8a80)',
+              fontSize: '12px',
+            }}
+          >
+            <span style={{ minWidth: 0 }}>{t('tags.loadFailed', { error: diffError })}</span>
+            <button
+              type="button"
+              onClick={() =>
+                void loadWorkspaceReviews(activeDirectory, activeReviewIdRef.current, true)
+              }
+              style={{
+                padding: '4px 8px',
+                borderRadius: 'var(--oc-radius, 6px)',
+                border: '1px solid var(--oc-border, #2b303a)',
+                background: 'transparent',
+                color: 'var(--oc-fg, #e6e8ec)',
+                cursor: 'pointer',
+                fontSize: '11.5px',
+                flexShrink: 0,
+              }}
+            >
+              {t('common.refresh')}
+            </button>
+          </div>
+        )}
+        {!isPanelSurface && allError && (
           <div
             style={{
               display: 'flex',
@@ -2910,11 +2966,12 @@ function PageApp({ host }: { host: HostClient }) {
             </button>
           </div>
         )}
-        {allLoading && allSummaries.length === 0 ? (
+        {!isPanelSurface && allLoading && allSummaries.length === 0 ? (
           <div style={{ color: 'var(--oc-muted, #8e96a4)', fontSize: '12px', padding: '12px 0' }}>
             {t('tags.loading')}
           </div>
-        ) : allError && allSummaries.length === 0 ? null : (
+        ) : (!isPanelSurface && !!allError && allSummaries.length === 0) ||
+          (isPanelSurface && !!diffError && summaries.length === 0) ? null : (
           renderTagGroupsList()
         )}
       </>

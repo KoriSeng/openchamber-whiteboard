@@ -117,6 +117,7 @@ export const HE = {
   'tags.unassignedAllNote':
     'עדיין אין תגיות. הוסיפו תגיות עם ＋ בכרטיס והסקירות יקובצו לפי תגית אוטומטית.',
   'tags.groupStats': '{count} סקירות · ב-{projects} פרויקטים',
+  'tags.groupStatsCount': '{count} סקירות',
   'tags.filtering': 'סינון:',
   'tags.clearFilter': 'ניקוי המסנן',
   'tags.clearAll': 'ניקוי מסננים וחיפוש',

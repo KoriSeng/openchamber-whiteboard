@@ -119,6 +119,7 @@ export const KO = {
   'tags.unassignedAllNote':
     '아직 태그가 없습니다. 카드에서 ＋로 태그를 추가하면 리뷰가 태그별로 자동 그룹화됩니다.',
   'tags.groupStats': '리뷰 {count}개 · 프로젝트 {projects}개',
+  'tags.groupStatsCount': '리뷰 {count}개',
   'tags.filtering': '필터링:',
   'tags.clearFilter': '필터 지우기',
   'tags.clearAll': '필터 및 검색 지우기',

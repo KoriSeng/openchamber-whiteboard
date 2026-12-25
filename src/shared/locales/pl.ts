@@ -122,6 +122,7 @@ export const PL = {
   'tags.unassignedAllNote':
     'Brak tagów. Dodaj tagi za pomocą ＋ na karcie, a przeglądy zostaną automatycznie pogrupowane według tagów.',
   'tags.groupStats': '{count} przeglądów · w {projects} projektach',
+  'tags.groupStatsCount': '{count} przeglądów',
   'tags.filtering': 'Filtrowanie:',
   'tags.clearFilter': 'Wyczyść filtr',
   'tags.clearAll': 'Wyczyść filtry i wyszukiwanie',

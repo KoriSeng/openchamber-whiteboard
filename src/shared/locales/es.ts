@@ -121,6 +121,7 @@ export const ES = {
   'tags.unassignedAllNote':
     'Aún no hay etiquetas. Agrega etiquetas con ＋ en una tarjeta y las revisiones se agruparán por etiqueta automáticamente.',
   'tags.groupStats': '{count} revisiones · en {projects} proyectos',
+  'tags.groupStatsCount': '{count} revisiones',
   'tags.filtering': 'Filtrando:',
   'tags.clearFilter': 'Quitar filtro',
   'tags.clearAll': 'Quitar filtros y búsqueda',

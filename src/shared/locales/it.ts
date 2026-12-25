@@ -122,6 +122,7 @@ export const IT = {
   'tags.unassignedAllNote':
     'Ancora nessun tag. Aggiungi tag con ＋ su una scheda e le revisioni verranno raggruppate automaticamente per tag.',
   'tags.groupStats': '{count} revisioni · su {projects} progetti',
+  'tags.groupStatsCount': '{count} revisioni',
   'tags.filtering': 'Filtro:',
   'tags.clearFilter': 'Rimuovi filtro',
   'tags.clearAll': 'Rimuovi filtri e ricerca',

@@ -119,6 +119,7 @@ export const UK = {
   'tags.unassignedAllNote':
     'Тегів ще немає. Додайте теги кнопкою ＋ на картці, і огляди автоматично групуватимуться за тегами.',
   'tags.groupStats': '{count} оглядів · у {projects} проєктах',
+  'tags.groupStatsCount': '{count} оглядів',
   'tags.filtering': 'Фільтрування:',
   'tags.clearFilter': 'Очистити фільтр',
   'tags.clearAll': 'Очистити фільтри й пошук',

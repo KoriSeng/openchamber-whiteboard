@@ -122,6 +122,7 @@ export const FR = {
   'tags.unassignedAllNote':
     'Aucune étiquette pour l’instant. Ajoutez des étiquettes avec ＋ sur une carte et les revues seront regroupées automatiquement par étiquette.',
   'tags.groupStats': '{count} revues · sur {projects} projets',
+  'tags.groupStatsCount': '{count} revues',
   'tags.filtering': 'Filtrage :',
   'tags.clearFilter': 'Effacer le filtre',
   'tags.clearAll': 'Effacer filtres et recherche',

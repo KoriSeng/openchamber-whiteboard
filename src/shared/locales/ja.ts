@@ -117,6 +117,7 @@ export const JA = {
   'tags.unassignedAllNote':
     'タグはまだありません。カードの ＋ でタグを追加すると、レビューが自動的にタグ別にグループ化されます。',
   'tags.groupStats': 'レビュー {count} 件 · {projects} プロジェクトにまたがる',
+  'tags.groupStatsCount': 'レビュー {count} 件',
   'tags.filtering': '絞り込み:',
   'tags.clearFilter': '絞り込みを解除',
   'tags.clearAll': '絞り込みと検索をクリア',

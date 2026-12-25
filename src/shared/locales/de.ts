@@ -121,6 +121,7 @@ export const DE = {
   'tags.unassignedAllNote':
     'Noch keine Tags. Füge Tags mit ＋ auf einer Karte hinzu, und Reviews werden automatisch nach Tags gruppiert.',
   'tags.groupStats': '{count} Reviews · über {projects} Projekte',
+  'tags.groupStatsCount': '{count} Reviews',
   'tags.filtering': 'Filter:',
   'tags.clearFilter': 'Filter löschen',
   'tags.clearAll': 'Filter & Suche löschen',

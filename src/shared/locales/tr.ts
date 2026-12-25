@@ -117,6 +117,7 @@ export const TR = {
   'tags.unassignedAllNote':
     'Henüz etiket yok. Bir kartta ＋ ile etiket ekleyin; incelemeler otomatik olarak etikete göre gruplanır.',
   'tags.groupStats': '{count} inceleme · {projects} proje genelinde',
+  'tags.groupStatsCount': '{count} inceleme',
   'tags.filtering': 'Filtreleme:',
   'tags.clearFilter': 'Filtreyi temizle',
   'tags.clearAll': 'Filtreleri ve aramayı temizle',

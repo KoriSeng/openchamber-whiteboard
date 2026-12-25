@@ -122,6 +122,7 @@ export const NL = {
   'tags.unassignedAllNote':
     'Nog geen tags. Voeg tags toe met ＋ op een kaart en reviews worden automatisch op tag gegroepeerd.',
   'tags.groupStats': '{count} reviews · over {projects} projecten',
+  'tags.groupStatsCount': '{count} reviews',
   'tags.filtering': 'Filteren:',
   'tags.clearFilter': 'Filter wissen',
   'tags.clearAll': 'Filters en zoeken wissen',

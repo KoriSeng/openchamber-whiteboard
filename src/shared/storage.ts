@@ -169,7 +169,10 @@ export function listReviews(
   return summaries;
 }
 
-/** Scans every project store directory and lists review summaries newest-updated first, optionally filtered by tag. */
+/**
+ * Scans every project store directory and lists review summaries newest-updated first, optionally filtered by tag.
+ * Serves `GET /all-reviews` for the full-page cross-project tag view only; the sidebar panel uses `listReviews`.
+ */
 export function listAllReviews(options?: { tag?: string }): WhiteboardReviewSummary[] {
   const storeRoot = getStoreRoot();
   let subdirs: fs.Dirent[];
