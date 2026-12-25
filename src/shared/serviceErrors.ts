@@ -26,6 +26,7 @@ export const SERVICE_ERROR_CODES = [
   'SYMLINK_ESCAPES_PROJECT',
   'FILE_NOT_FOUND',
   'NOT_REGULAR_FILE',
+  'INVALID_TAGS',
 ] as const;
 
 export type ServiceErrorCode = (typeof SERVICE_ERROR_CODES)[number];

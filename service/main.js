@@ -474,6 +474,47 @@ var ZH_CN = {
   "list.decisions_many": "{count} \u6761\u51B3\u7B56",
   "list.explainPlaceholder": "\u8BF4\u660E\u6570\u636E\u6D41\u2026",
   "list.explainButton": "\u8BF4\u660E",
+  "tags.viewByProject": "\u6309\u9879\u76EE",
+  "tags.viewByTags": "\u6309\u6807\u7B7E",
+  "tags.viewToggleTitle": "\u5728\u6309\u9879\u76EE\u89C6\u56FE\u4E0E\u6309\u6807\u7B7E\u89C6\u56FE\u4E4B\u95F4\u5207\u6362",
+  "tags.groupBy": "\u5206\u7EC4\u4F9D\u636E",
+  "tags.groupAuto": "\u81EA\u52A8",
+  "tags.groupHint": "\u81EA\u52A8\uFF1A\u6709 task \u6807\u7B7E\u65F6\u6309 task \u5206\u7EC4\uFF0C\u5426\u5219\u9009\u5E26\u8BE5 kind \u6807\u7B7E\u7684\u8BC4\u5BA1\u6700\u591A\u7684 kind\uFF1B\u6CA1\u6709\u6240\u9009 kind \u6807\u7B7E\u7684\u8BC4\u5BA1\u5F52\u5165\u672A\u5F52\u5C5E\u3002",
+  "tags.currentOnly": "\u53EA\u770B\u5F53\u524D {tag}",
+  "tags.currentTitle": "\u53EA\u770B\u5E26\u5F53\u524D\u76EE\u5F55\u9ED8\u8BA4\u6807\u7B7E\u7684\u8BC4\u5BA1",
+  "tags.currentBadge": "\u25CF \u5F53\u524D",
+  "tags.unassigned": "\u672A\u5F52\u5C5E {kind}\uFF08{count}\uFF09",
+  "tags.unassignedNote": "\u6CA1\u6709 {kind} \u6807\u7B7E\u7684\u8BC4\u5BA1",
+  "tags.unassignedAll": "\u672A\u5F52\u5C5E\uFF08{count}\uFF09",
+  "tags.unassignedAllNote": "\u8FD8\u6CA1\u6709\u4EFB\u4F55\u6807\u7B7E\uFF1B\u5728\u5361\u7247\u4E0A\u7528 \uFF0B \u52A0\u6807\u7B7E\u540E\u5373\u4F1A\u6309\u6807\u7B7E\u5206\u7EC4\u3002",
+  "tags.groupStats": "{count} \u4EFD\u8BC4\u5BA1 \xB7 \u8DE8 {projects} \u4E2A\u9879\u76EE",
+  "tags.groupStatsCount": "{count} \u4EFD\u8BC4\u5BA1",
+  "tags.filtering": "\u7B5B\u9009\u4E2D\uFF1A",
+  "tags.clearFilter": "\u6E05\u9664\u7B5B\u9009",
+  "tags.clearAll": "\u6E05\u9664\u7B5B\u9009\u4E0E\u641C\u7D22",
+  "tags.emptyTitle": "\u6CA1\u6709\u5339\u914D\u7684\u8BC4\u5BA1",
+  "tags.emptySub": "\u5F53\u524D\u7B5B\u9009\u6761\u4EF6\uFF08\u6807\u7B7E\u7B5B\u9009 / \u53EA\u770B\u5F53\u524D / \u641C\u7D22\uFF09\u4E0B\u6CA1\u6709\u8BC4\u5BA1\uFF0C\u8BD5\u8BD5\u6E05\u9664\u540E\u91CD\u770B\u3002",
+  "tags.emptyNoTags": "\u8FD8\u6CA1\u6709\u5E26\u6807\u7B7E\u7684\u8BC4\u5BA1",
+  "tags.emptyNoTagsHint": "\u65B0\u5EFA\u5E26\u6807\u7B7E\u7684\u8BC4\u5BA1\uFF0C\u6216\u521B\u5EFA\u8BC4\u5BA1\u540E\u5728\u6309\u6807\u7B7E\u89C6\u56FE\u91CC\u6DFB\u52A0\u6807\u7B7E\u3002",
+  "tags.loadFailed": "\u52A0\u8F7D\u8BC4\u5BA1\u5931\u8D25\uFF1A{error}",
+  "tags.searchPlaceholder": "\u641C\u7D22\u6807\u9898\u2026",
+  "tags.addPlaceholder": "kind:value\uFF0C\u56DE\u8F66\u6DFB\u52A0",
+  "tags.addButton": "\u6DFB\u52A0",
+  "tags.addHint": "\u5C0F\u5199 kind + \u5192\u53F7 + \u503C\uFF0C\u5982 pr:12\u3001repo:demo",
+  "tags.invalidFormat": "\u683C\u5F0F\u65E0\u6548\uFF1A\u9700\u4E3A kind:value\uFF08kind \u5C0F\u5199\u5B57\u6BCD\u5F00\u5934\uFF09\u3002",
+  "tags.duplicate": "\u8BE5\u6807\u7B7E\u5DF2\u5B58\u5728\u3002",
+  "tags.limit": "\u6BCF\u4E2A\u8BC4\u5BA1\u6700\u591A {max} \u4E2A\u6807\u7B7E\u3002",
+  "tags.saved": "\u5DF2\u4FDD\u5B58",
+  "tags.saveFailed": "\u4FDD\u5B58\u6807\u7B7E\u5931\u8D25\uFF1A{error}",
+  "tags.removeTitle": "\u5220\u9664\u6807\u7B7E {tag}",
+  "tags.noTagsOnReview": "\u6682\u65E0\u6807\u7B7E",
+  "tags.reviewsPane": "\u8BC4\u5BA1\u5217\u8868",
+  "tags.collapseList": "\u6536\u8D77\u5217\u8868",
+  "tags.expandList": "\u5C55\u5F00\u5217\u8868",
+  "tags.collapseGroup": "\u6298\u53E0\u5206\u7EC4",
+  "tags.expandGroup": "\u5C55\u5F00\u5206\u7EC4",
+  "tags.loading": "\u6B63\u5728\u52A0\u8F7D\u8BC4\u5BA1\u2026",
+  "tags.projectPill": "\u9879\u76EE\uFF1A",
   "explain.placeholder": "\u8BA9\u667A\u80FD\u4F53\u7ED8\u5236\u4EC0\u4E48\u6570\u636E\u6D41\uFF1F\uFF08\u4F8B\u5982\uFF1A\u201C\u6210\u672C\u4E2D\u5FC3\u4EA4\u63A5\u6D41\u7A0B\u201D\uFF09",
   "explain.draftPrompt": "\u8D77\u8349\u63D0\u793A\u8BCD",
   "explain.cancel": "\u53D6\u6D88",
@@ -680,7 +721,8 @@ var ZH_CN = {
   "serviceError.PATH_ESCAPES_PROJECT": "\u8DEF\u5F84\u8D8A\u51FA\u9879\u76EE\u76EE\u5F55\u3002",
   "serviceError.SYMLINK_ESCAPES_PROJECT": "\u7B26\u53F7\u94FE\u63A5\u76EE\u6807\u8D8A\u51FA\u9879\u76EE\u76EE\u5F55\u3002",
   "serviceError.FILE_NOT_FOUND": "\u672A\u627E\u5230\u6587\u4EF6\uFF1A{path}",
-  "serviceError.NOT_REGULAR_FILE": "\u76EE\u6807\u4E0D\u662F\u666E\u901A\u6587\u4EF6\uFF1A{path}"
+  "serviceError.NOT_REGULAR_FILE": "\u76EE\u6807\u4E0D\u662F\u666E\u901A\u6587\u4EF6\uFF1A{path}",
+  "serviceError.INVALID_TAGS": "\u6807\u7B7E\u65E0\u6548\u3002"
 };
 
 // src/shared/locales/zh-TW.ts
@@ -775,6 +817,47 @@ var ZH_TW = {
   "list.decisions_many": "{count} \u9805\u6C7A\u7B56",
   "list.explainPlaceholder": "\u8AAA\u660E\u8CC7\u6599\u6D41\u2026",
   "list.explainButton": "\u8AAA\u660E",
+  "tags.viewByProject": "\u4F9D\u5C08\u6848",
+  "tags.viewByTags": "\u4F9D\u6A19\u7C64",
+  "tags.viewToggleTitle": "\u5728\u4F9D\u5C08\u6848\u6AA2\u8996\u8207\u4F9D\u6A19\u7C64\u6AA2\u8996\u4E4B\u9593\u5207\u63DB",
+  "tags.groupBy": "\u5206\u7D44\u4F9D\u64DA",
+  "tags.groupAuto": "\u81EA\u52D5",
+  "tags.groupHint": "\u81EA\u52D5\uFF1A\u6709 task \u6A19\u7C64\u6642\u4F9D task \u5206\u7D44\uFF0C\u5426\u5247\u9078\u5E36\u8A72 kind \u6A19\u7C64\u7684\u5BE9\u67E5\u6700\u591A\u7684 kind\uFF1B\u6C92\u6709\u6240\u9078 kind \u6A19\u7C64\u7684\u5BE9\u67E5\u6B78\u5165\u672A\u6B78\u5C6C\u3002",
+  "tags.currentOnly": "\u50C5\u986F\u793A\u76EE\u524D {tag}",
+  "tags.currentTitle": "\u50C5\u986F\u793A\u5E36\u6709\u76EE\u524D\u76EE\u9304\u9810\u8A2D\u6A19\u7C64\u7684\u5BE9\u67E5",
+  "tags.currentBadge": "\u25CF \u76EE\u524D",
+  "tags.unassigned": "\u672A\u6B78\u5C6C {kind}\uFF08{count}\uFF09",
+  "tags.unassignedNote": "\u6C92\u6709 {kind} \u6A19\u7C64\u7684\u5BE9\u67E5",
+  "tags.unassignedAll": "\u672A\u6B78\u5C6C\uFF08{count}\uFF09",
+  "tags.unassignedAllNote": "\u9084\u6C92\u6709\u4EFB\u4F55\u6A19\u7C64\uFF1B\u5728\u5361\u7247\u4E0A\u7528 \uFF0B \u65B0\u589E\u6A19\u7C64\u5F8C\u5373\u6703\u81EA\u52D5\u4F9D\u6A19\u7C64\u5206\u7D44\u3002",
+  "tags.groupStats": "{count} \u4EFD\u5BE9\u67E5 \xB7 \u8DE8 {projects} \u500B\u5C08\u6848",
+  "tags.groupStatsCount": "{count} \u4EFD\u5BE9\u67E5",
+  "tags.filtering": "\u7BE9\u9078\u4E2D\uFF1A",
+  "tags.clearFilter": "\u6E05\u9664\u7BE9\u9078",
+  "tags.clearAll": "\u6E05\u9664\u7BE9\u9078\u8207\u641C\u5C0B",
+  "tags.emptyTitle": "\u6C92\u6709\u7B26\u5408\u7684\u5BE9\u67E5",
+  "tags.emptySub": "\u76EE\u524D\u7BE9\u9078\u689D\u4EF6\uFF08\u6A19\u7C64\u7BE9\u9078 / \u50C5\u76EE\u524D / \u641C\u5C0B\uFF09\u4E0B\u6C92\u6709\u5BE9\u67E5\uFF0C\u8A66\u8A66\u6E05\u9664\u5F8C\u91CD\u770B\u3002",
+  "tags.emptyNoTags": "\u9084\u6C92\u6709\u5E36\u6A19\u7C64\u7684\u5BE9\u67E5",
+  "tags.emptyNoTagsHint": "\u65B0\u589E\u5E36\u6A19\u7C64\u7684\u5BE9\u67E5\uFF0C\u6216\u5EFA\u7ACB\u5BE9\u67E5\u5F8C\u5728\u4F9D\u6A19\u7C64\u6AA2\u8996\u88E1\u65B0\u589E\u6A19\u7C64\u3002",
+  "tags.loadFailed": "\u8F09\u5165\u5BE9\u67E5\u5931\u6557\uFF1A{error}",
+  "tags.searchPlaceholder": "\u641C\u5C0B\u6A19\u984C\u2026",
+  "tags.addPlaceholder": "kind:value\uFF0C\u6309 Enter \u65B0\u589E",
+  "tags.addButton": "\u65B0\u589E",
+  "tags.addHint": "\u5C0F\u5BEB kind + \u5192\u865F + \u503C\uFF0C\u4F8B\u5982 pr:12\u3001repo:demo",
+  "tags.invalidFormat": "\u683C\u5F0F\u7121\u6548\uFF1A\u9700\u70BA kind:value\u3002",
+  "tags.duplicate": "\u6B64\u6A19\u7C64\u5DF2\u5B58\u5728\u3002",
+  "tags.limit": "\u6BCF\u4EFD\u5BE9\u67E5\u6700\u591A {max} \u500B\u6A19\u7C64\u3002",
+  "tags.saved": "\u5DF2\u5132\u5B58",
+  "tags.saveFailed": "\u5132\u5B58\u6A19\u7C64\u5931\u6557\uFF1A{error}",
+  "tags.removeTitle": "\u79FB\u9664\u6A19\u7C64 {tag}",
+  "tags.noTagsOnReview": "\u66AB\u7121\u6A19\u7C64",
+  "tags.reviewsPane": "\u5BE9\u67E5\u6E05\u55AE",
+  "tags.collapseList": "\u6536\u5408\u6E05\u55AE",
+  "tags.expandList": "\u5C55\u958B\u6E05\u55AE",
+  "tags.collapseGroup": "\u6536\u5408\u5206\u7D44",
+  "tags.expandGroup": "\u5C55\u958B\u5206\u7D44",
+  "tags.loading": "\u6B63\u5728\u8F09\u5165\u5BE9\u67E5\u2026",
+  "tags.projectPill": "\u5C08\u6848\uFF1A",
   "explain.placeholder": "\u8981\u8ACB\u4EE3\u7406\u7A0B\u5F0F\u7E6A\u88FD\u54EA\u500B\u8CC7\u6599\u6D41\uFF1F\uFF08\u4F8B\u5982\u300C\u6210\u672C\u4E2D\u5FC3\u4EA4\u63A5\u6D41\u7A0B\u300D\uFF09",
   "explain.draftPrompt": "\u8349\u64EC\u63D0\u793A\u8A5E",
   "explain.cancel": "\u53D6\u6D88",
@@ -981,7 +1064,8 @@ var ZH_TW = {
   "serviceError.PATH_ESCAPES_PROJECT": "\u8DEF\u5F91\u8D85\u51FA\u5C08\u6848\u76EE\u9304\u7BC4\u570D\u3002",
   "serviceError.SYMLINK_ESCAPES_PROJECT": "\u7B26\u865F\u9023\u7D50\u7684\u76EE\u6A19\u8D85\u51FA\u5C08\u6848\u76EE\u9304\u7BC4\u570D\u3002",
   "serviceError.FILE_NOT_FOUND": "\u627E\u4E0D\u5230\u6A94\u6848\uFF1A{path}",
-  "serviceError.NOT_REGULAR_FILE": "\u76EE\u6A19\u4E0D\u662F\u4E00\u822C\u6A94\u6848\uFF1A{path}"
+  "serviceError.NOT_REGULAR_FILE": "\u76EE\u6A19\u4E0D\u662F\u4E00\u822C\u6A94\u6848\uFF1A{path}",
+  "serviceError.INVALID_TAGS": "\u6A19\u7C64\u7121\u6548\u3002"
 };
 
 // src/shared/locales/de.ts
@@ -1076,6 +1160,47 @@ var DE = {
   "list.decisions_many": "{count} Entscheidungen",
   "list.explainPlaceholder": "Datenfluss erkl\xE4ren\u2026",
   "list.explainButton": "Erkl\xE4ren",
+  "tags.viewByProject": "Nach Projekt",
+  "tags.viewByTags": "Nach Tags",
+  "tags.viewToggleTitle": "Zwischen Projektansicht und Tag-Ansicht wechseln",
+  "tags.groupBy": "Gruppieren nach",
+  "tags.groupAuto": "Automatisch",
+  "tags.groupHint": "Automatisch w\xE4hlt \u201Etask\u201C, wenn vorhanden, sonst die Art mit den meisten mit Tags versehenen Reviews. Reviews ohne Tag der gew\xE4hlten Art erscheinen unter Nicht zugewiesen.",
+  "tags.currentOnly": "Nur aktuelles {tag}",
+  "tags.currentTitle": "Nur Reviews mit dem Standard-Tag des aktuellen Verzeichnisses anzeigen",
+  "tags.currentBadge": "\u25CF Aktuell",
+  "tags.unassigned": "Nicht zugewiesen {kind} ({count})",
+  "tags.unassignedNote": "Reviews ohne {kind}-Tag",
+  "tags.unassignedAll": "Nicht zugewiesen ({count})",
+  "tags.unassignedAllNote": "Noch keine Tags. F\xFCge Tags mit \uFF0B auf einer Karte hinzu, und Reviews werden automatisch nach Tags gruppiert.",
+  "tags.groupStats": "{count} Reviews \xB7 \xFCber {projects} Projekte",
+  "tags.groupStatsCount": "{count} Reviews",
+  "tags.filtering": "Filter:",
+  "tags.clearFilter": "Filter l\xF6schen",
+  "tags.clearAll": "Filter & Suche l\xF6schen",
+  "tags.emptyTitle": "Keine passenden Reviews",
+  "tags.emptySub": "Keine Reviews entsprechen dem aktuellen Tag-Filter, der Suche oder dem Nur-aktuell-Filter. Versuche, sie zu l\xF6schen.",
+  "tags.emptyNoTags": "Noch keine getaggten Reviews",
+  "tags.emptyNoTagsHint": "Erstelle ein Review mit Tags oder f\xFCge nach dem Erstellen in der Tag-Ansicht Tags hinzu.",
+  "tags.loadFailed": "Reviews konnten nicht geladen werden: {error}",
+  "tags.searchPlaceholder": "Titel durchsuchen\u2026",
+  "tags.addPlaceholder": "kind:value, Enter zum Hinzuf\xFCgen",
+  "tags.addButton": "Hinzuf\xFCgen",
+  "tags.addHint": "Kleingeschriebene Art + Doppelpunkt + Wert, z. B. pr:12, repo:demo",
+  "tags.invalidFormat": "Ung\xFCltiges Format: kind:value erwartet.",
+  "tags.duplicate": "Tag existiert bereits.",
+  "tags.limit": "Ein Review kann h\xF6chstens {max} Tags haben.",
+  "tags.saved": "Gespeichert",
+  "tags.saveFailed": "Tags konnten nicht gespeichert werden: {error}",
+  "tags.removeTitle": "Tag {tag} entfernen",
+  "tags.noTagsOnReview": "Keine Tags",
+  "tags.reviewsPane": "Reviews",
+  "tags.collapseList": "Liste einklappen",
+  "tags.expandList": "Liste ausklappen",
+  "tags.collapseGroup": "Gruppe einklappen",
+  "tags.expandGroup": "Gruppe ausklappen",
+  "tags.loading": "Reviews werden geladen\u2026",
+  "tags.projectPill": "Projekt:",
   "explain.placeholder": "Welchen Datenfluss soll der Agent zeichnen? (z. B. \u201E\xDCbergabe zwischen Kostenstellen\u201C)",
   "explain.draftPrompt": "Prompt entwerfen",
   "explain.cancel": "Abbrechen",
@@ -1282,7 +1407,8 @@ var DE = {
   "serviceError.PATH_ESCAPES_PROJECT": "Der Pfad f\xFChrt aus dem Projektverzeichnis heraus.",
   "serviceError.SYMLINK_ESCAPES_PROJECT": "Das Ziel des symbolischen Links liegt au\xDFerhalb des Projektverzeichnisses.",
   "serviceError.FILE_NOT_FOUND": "Datei nicht gefunden: {path}",
-  "serviceError.NOT_REGULAR_FILE": "Ziel ist keine regul\xE4re Datei: {path}"
+  "serviceError.NOT_REGULAR_FILE": "Ziel ist keine regul\xE4re Datei: {path}",
+  "serviceError.INVALID_TAGS": "Ung\xFCltige Tags."
 };
 
 // src/shared/locales/fr.ts
@@ -1377,6 +1503,47 @@ var FR = {
   "list.decisions_many": "{count} d\xE9cisions",
   "list.explainPlaceholder": "Expliquer un flux de donn\xE9es\u2026",
   "list.explainButton": "Expliquer",
+  "tags.viewByProject": "Par projet",
+  "tags.viewByTags": "Par \xE9tiquettes",
+  "tags.viewToggleTitle": "Basculer entre la vue par projet et la vue par \xE9tiquettes",
+  "tags.groupBy": "Regrouper par",
+  "tags.groupAuto": "Auto",
+  "tags.groupHint": "Auto choisit \xAB task \xBB s\u2019il est pr\xE9sent, sinon le type avec le plus de revues \xE9tiquet\xE9es. Les revues sans \xE9tiquette du type s\xE9lectionn\xE9 apparaissent sous Non attribu\xE9.",
+  "tags.currentOnly": "Uniquement {tag} actuel",
+  "tags.currentTitle": "Afficher uniquement les revues \xE9tiquet\xE9es avec l\u2019\xE9tiquette par d\xE9faut du r\xE9pertoire actuel",
+  "tags.currentBadge": "\u25CF Actuel",
+  "tags.unassigned": "Non attribu\xE9 {kind} ({count})",
+  "tags.unassignedNote": "Revues sans \xE9tiquette {kind}",
+  "tags.unassignedAll": "Non attribu\xE9 ({count})",
+  "tags.unassignedAllNote": "Aucune \xE9tiquette pour l\u2019instant. Ajoutez des \xE9tiquettes avec \uFF0B sur une carte et les revues seront regroup\xE9es automatiquement par \xE9tiquette.",
+  "tags.groupStats": "{count} revues \xB7 sur {projects} projets",
+  "tags.groupStatsCount": "{count} revues",
+  "tags.filtering": "Filtrage :",
+  "tags.clearFilter": "Effacer le filtre",
+  "tags.clearAll": "Effacer filtres et recherche",
+  "tags.emptyTitle": "Aucune revue correspondante",
+  "tags.emptySub": "Aucune revue ne correspond au filtre d\u2019\xE9tiquette actuel, \xE0 la recherche ou au filtre actuel uniquement. Essayez de les effacer.",
+  "tags.emptyNoTags": "Aucune revue \xE9tiquet\xE9e pour l\u2019instant",
+  "tags.emptyNoTagsHint": "Cr\xE9ez une revue avec des \xE9tiquettes, ou ajoutez des \xE9tiquettes depuis la vue Par \xE9tiquettes apr\xE8s en avoir cr\xE9\xE9 une.",
+  "tags.loadFailed": "\xC9chec du chargement des revues : {error}",
+  "tags.searchPlaceholder": "Rechercher des titres\u2026",
+  "tags.addPlaceholder": "kind:value, Entr\xE9e pour ajouter",
+  "tags.addButton": "Ajouter",
+  "tags.addHint": "Type en minuscules + deux-points + valeur, p. ex. pr:12, repo:demo",
+  "tags.invalidFormat": "Format invalide : kind:value attendu.",
+  "tags.duplicate": "L\u2019\xE9tiquette existe d\xE9j\xE0.",
+  "tags.limit": "Une revue peut avoir au maximum {max} \xE9tiquettes.",
+  "tags.saved": "Enregistr\xE9",
+  "tags.saveFailed": "\xC9chec de l\u2019enregistrement des \xE9tiquettes : {error}",
+  "tags.removeTitle": "Supprimer l\u2019\xE9tiquette {tag}",
+  "tags.noTagsOnReview": "Aucune \xE9tiquette",
+  "tags.reviewsPane": "Revues",
+  "tags.collapseList": "R\xE9duire la liste",
+  "tags.expandList": "D\xE9velopper la liste",
+  "tags.collapseGroup": "R\xE9duire le groupe",
+  "tags.expandGroup": "D\xE9velopper le groupe",
+  "tags.loading": "Chargement des revues\u2026",
+  "tags.projectPill": "Projet :",
   "explain.placeholder": "Quel flux de donn\xE9es l\u2019agent doit-il repr\xE9senter ? (Ex. : \xAB transfert entre centres de co\xFBts \xBB)",
   "explain.draftPrompt": "Pr\xE9parer la demande",
   "explain.cancel": "Annuler",
@@ -1583,7 +1750,8 @@ var FR = {
   "serviceError.PATH_ESCAPES_PROJECT": "Le chemin pointe hors du r\xE9pertoire du projet.",
   "serviceError.SYMLINK_ESCAPES_PROJECT": "La cible du lien symbolique se trouve hors du r\xE9pertoire du projet.",
   "serviceError.FILE_NOT_FOUND": "Fichier introuvable : {path}",
-  "serviceError.NOT_REGULAR_FILE": "La cible n\u2019est pas un fichier ordinaire : {path}"
+  "serviceError.NOT_REGULAR_FILE": "La cible n\u2019est pas un fichier ordinaire : {path}",
+  "serviceError.INVALID_TAGS": "\xC9tiquettes invalides."
 };
 
 // src/shared/locales/nl.ts
@@ -1678,6 +1846,47 @@ var NL = {
   "list.decisions_many": "{count} besluiten",
   "list.explainPlaceholder": "Een gegevensstroom toelichten\u2026",
   "list.explainButton": "Toelichten",
+  "tags.viewByProject": "Per project",
+  "tags.viewByTags": "Per tag",
+  "tags.viewToggleTitle": "Wisselen tussen projectweergave en tagweergave",
+  "tags.groupBy": "Groeperen op",
+  "tags.groupAuto": "Automatisch",
+  "tags.groupHint": 'Automatisch kiest "task" als aanwezig, anders het type met de meeste getagde reviews. Reviews zonder tag van het gekozen type verschijnen onder Niet toegewezen.',
+  "tags.currentOnly": "Alleen huidige {tag}",
+  "tags.currentTitle": "Alleen reviews tonen met de standaardtag van de huidige map",
+  "tags.currentBadge": "\u25CF Huidig",
+  "tags.unassigned": "Niet toegewezen {kind} ({count})",
+  "tags.unassignedNote": "Reviews zonder {kind}-tag",
+  "tags.unassignedAll": "Niet toegewezen ({count})",
+  "tags.unassignedAllNote": "Nog geen tags. Voeg tags toe met \uFF0B op een kaart en reviews worden automatisch op tag gegroepeerd.",
+  "tags.groupStats": "{count} reviews \xB7 over {projects} projecten",
+  "tags.groupStatsCount": "{count} reviews",
+  "tags.filtering": "Filteren:",
+  "tags.clearFilter": "Filter wissen",
+  "tags.clearAll": "Filters en zoeken wissen",
+  "tags.emptyTitle": "Geen overeenkomende reviews",
+  "tags.emptySub": "Geen reviews voldoen aan het huidige tagfilter, de zoekopdracht of het filter alleen huidig. Probeer ze te wissen.",
+  "tags.emptyNoTags": "Nog geen getagde reviews",
+  "tags.emptyNoTagsHint": "Maak een review met tags, of voeg na het maken tags toe vanuit de weergave Per tag.",
+  "tags.loadFailed": "Reviews laden mislukt: {error}",
+  "tags.searchPlaceholder": "Titels zoeken\u2026",
+  "tags.addPlaceholder": "kind:value, druk op Enter om toe te voegen",
+  "tags.addButton": "Toevoegen",
+  "tags.addHint": "Kleine letters type + dubbele punt + waarde, bijv. pr:12, repo:demo",
+  "tags.invalidFormat": "Ongeldige indeling: kind:value verwacht.",
+  "tags.duplicate": "Tag bestaat al.",
+  "tags.limit": "Een review kan maximaal {max} tags hebben.",
+  "tags.saved": "Opgeslagen",
+  "tags.saveFailed": "Tags opslaan mislukt: {error}",
+  "tags.removeTitle": "Tag {tag} verwijderen",
+  "tags.noTagsOnReview": "Geen tags",
+  "tags.reviewsPane": "Reviews",
+  "tags.collapseList": "Lijst samenvouwen",
+  "tags.expandList": "Lijst uitvouwen",
+  "tags.collapseGroup": "Groep samenvouwen",
+  "tags.expandGroup": "Groep uitvouwen",
+  "tags.loading": "Reviews laden\u2026",
+  "tags.projectPill": "Project:",
   "explain.placeholder": "Welke gegevensstroom moet de agent tekenen? (bijv. \u2018overdracht van een kostenplaats\u2019)",
   "explain.draftPrompt": "Prompt opstellen",
   "explain.cancel": "Annuleren",
@@ -1884,7 +2093,8 @@ var NL = {
   "serviceError.PATH_ESCAPES_PROJECT": "Het pad verwijst naar een locatie buiten de projectmap.",
   "serviceError.SYMLINK_ESCAPES_PROJECT": "Het doel van de symbolische koppeling ligt buiten de projectmap.",
   "serviceError.FILE_NOT_FOUND": "Bestand niet gevonden: {path}",
-  "serviceError.NOT_REGULAR_FILE": "Het doel is geen regulier bestand: {path}"
+  "serviceError.NOT_REGULAR_FILE": "Het doel is geen regulier bestand: {path}",
+  "serviceError.INVALID_TAGS": "Ongeldige tags."
 };
 
 // src/shared/locales/uk.ts
@@ -1979,6 +2189,47 @@ var UK = {
   "list.decisions_many": "\u0420\u0456\u0448\u0435\u043D\u044C: {count}",
   "list.explainPlaceholder": "\u041F\u043E\u044F\u0441\u043D\u0438\u0442\u0438 \u043F\u043E\u0442\u0456\u043A \u0434\u0430\u043D\u0438\u0445\u2026",
   "list.explainButton": "\u041F\u043E\u044F\u0441\u043D\u0438\u0442\u0438",
+  "tags.viewByProject": "\u0417\u0430 \u043F\u0440\u043E\u0454\u043A\u0442\u043E\u043C",
+  "tags.viewByTags": "\u0417\u0430 \u0442\u0435\u0433\u0430\u043C\u0438",
+  "tags.viewToggleTitle": "\u041F\u0435\u0440\u0435\u043C\u043A\u043D\u0443\u0442\u0438 \u043C\u0456\u0436 \u043F\u043E\u0434\u0430\u043D\u043D\u044F\u043C \u0437\u0430 \u043F\u0440\u043E\u0454\u043A\u0442\u043E\u043C \u0456 \u043F\u043E\u0434\u0430\u043D\u043D\u044F\u043C \u0437\u0430 \u0442\u0435\u0433\u0430\u043C\u0438",
+  "tags.groupBy": "\u0413\u0440\u0443\u043F\u0443\u0432\u0430\u0442\u0438 \u0437\u0430",
+  "tags.groupAuto": "\u0410\u0432\u0442\u043E",
+  "tags.groupHint": '\u0410\u0432\u0442\u043E \u0432\u0438\u0431\u0438\u0440\u0430\u0454 "task", \u044F\u043A\u0449\u043E \u0432\u0456\u043D \u0454, \u0456\u043D\u0430\u043A\u0448\u0435 \u0442\u0438\u043F \u0456\u0437 \u043D\u0430\u0439\u0431\u0456\u043B\u044C\u0448\u043E\u044E \u043A\u0456\u043B\u044C\u043A\u0456\u0441\u0442\u044E \u043E\u0433\u043B\u044F\u0434\u0456\u0432 \u0456\u0437 \u0442\u0435\u0433\u0430\u043C\u0438. \u041E\u0433\u043B\u044F\u0434\u0438 \u0431\u0435\u0437 \u0442\u0435\u0433\u0430 \u0432\u0438\u0431\u0440\u0430\u043D\u043E\u0433\u043E \u0442\u0438\u043F\u0443 \u0437\u2019\u044F\u0432\u043B\u044F\u044E\u0442\u044C\u0441\u044F \u0432 \u0440\u043E\u0437\u0434\u0456\u043B\u0456 \xAB\u041D\u0435 \u043F\u0440\u0438\u0437\u043D\u0430\u0447\u0435\u043D\u043E\xBB.',
+  "tags.currentOnly": "\u041B\u0438\u0448\u0435 \u043F\u043E\u0442\u043E\u0447\u043D\u0438\u0439 {tag}",
+  "tags.currentTitle": "\u041F\u043E\u043A\u0430\u0437\u0430\u0442\u0438 \u043B\u0438\u0448\u0435 \u043E\u0433\u043B\u044F\u0434\u0438 \u0437 \u0442\u0435\u0433\u043E\u043C \u0437\u0430 \u0437\u0430\u043C\u043E\u0432\u0447\u0443\u0432\u0430\u043D\u043D\u044F\u043C \u043F\u043E\u0442\u043E\u0447\u043D\u043E\u0457 \u0442\u0435\u043A\u0438",
+  "tags.currentBadge": "\u25CF \u041F\u043E\u0442\u043E\u0447\u043D\u0438\u0439",
+  "tags.unassigned": "\u041D\u0435 \u043F\u0440\u0438\u0437\u043D\u0430\u0447\u0435\u043D\u043E {kind} ({count})",
+  "tags.unassignedNote": "\u041E\u0433\u043B\u044F\u0434\u0438 \u0431\u0435\u0437 \u0442\u0435\u0433\u0430 {kind}",
+  "tags.unassignedAll": "\u041D\u0435 \u043F\u0440\u0438\u0437\u043D\u0430\u0447\u0435\u043D\u043E ({count})",
+  "tags.unassignedAllNote": "\u0422\u0435\u0433\u0456\u0432 \u0449\u0435 \u043D\u0435\u043C\u0430\u0454. \u0414\u043E\u0434\u0430\u0439\u0442\u0435 \u0442\u0435\u0433\u0438 \u043A\u043D\u043E\u043F\u043A\u043E\u044E \uFF0B \u043D\u0430 \u043A\u0430\u0440\u0442\u0446\u0456, \u0456 \u043E\u0433\u043B\u044F\u0434\u0438 \u0430\u0432\u0442\u043E\u043C\u0430\u0442\u0438\u0447\u043D\u043E \u0433\u0440\u0443\u043F\u0443\u0432\u0430\u0442\u0438\u043C\u0443\u0442\u044C\u0441\u044F \u0437\u0430 \u0442\u0435\u0433\u0430\u043C\u0438.",
+  "tags.groupStats": "{count} \u043E\u0433\u043B\u044F\u0434\u0456\u0432 \xB7 \u0443 {projects} \u043F\u0440\u043E\u0454\u043A\u0442\u0430\u0445",
+  "tags.groupStatsCount": "{count} \u043E\u0433\u043B\u044F\u0434\u0456\u0432",
+  "tags.filtering": "\u0424\u0456\u043B\u044C\u0442\u0440\u0443\u0432\u0430\u043D\u043D\u044F:",
+  "tags.clearFilter": "\u041E\u0447\u0438\u0441\u0442\u0438\u0442\u0438 \u0444\u0456\u043B\u044C\u0442\u0440",
+  "tags.clearAll": "\u041E\u0447\u0438\u0441\u0442\u0438\u0442\u0438 \u0444\u0456\u043B\u044C\u0442\u0440\u0438 \u0439 \u043F\u043E\u0448\u0443\u043A",
+  "tags.emptyTitle": "\u041D\u0435\u043C\u0430\u0454 \u0432\u0456\u0434\u043F\u043E\u0432\u0456\u0434\u043D\u0438\u0445 \u043E\u0433\u043B\u044F\u0434\u0456\u0432",
+  "tags.emptySub": "\u0416\u043E\u0434\u0435\u043D \u043E\u0433\u043B\u044F\u0434 \u043D\u0435 \u0432\u0456\u0434\u043F\u043E\u0432\u0456\u0434\u0430\u0454 \u043F\u043E\u0442\u043E\u0447\u043D\u043E\u043C\u0443 \u0444\u0456\u043B\u044C\u0442\u0440\u0443 \u0442\u0435\u0433\u0456\u0432, \u043F\u043E\u0448\u0443\u043A\u043E\u0432\u043E\u043C\u0443 \u0437\u0430\u043F\u0438\u0442\u0443 \u0447\u0438 \u0444\u0456\u043B\u044C\u0442\u0440\u0443 \xAB\u043B\u0438\u0448\u0435 \u043F\u043E\u0442\u043E\u0447\u043D\u0438\u0439\xBB. \u0421\u043F\u0440\u043E\u0431\u0443\u0439\u0442\u0435 \u0457\u0445 \u043E\u0447\u0438\u0441\u0442\u0438\u0442\u0438.",
+  "tags.emptyNoTags": "\u0429\u0435 \u043D\u0435\u043C\u0430\u0454 \u043E\u0433\u043B\u044F\u0434\u0456\u0432 \u0456\u0437 \u0442\u0435\u0433\u0430\u043C\u0438",
+  "tags.emptyNoTagsHint": "\u0421\u0442\u0432\u043E\u0440\u0456\u0442\u044C \u043E\u0433\u043B\u044F\u0434 \u0456\u0437 \u0442\u0435\u0433\u0430\u043C\u0438 \u0430\u0431\u043E \u043F\u0456\u0441\u043B\u044F \u0441\u0442\u0432\u043E\u0440\u0435\u043D\u043D\u044F \u0434\u043E\u0434\u0430\u0439\u0442\u0435 \u0442\u0435\u0433\u0438 \u0432 \u043F\u043E\u0434\u0430\u043D\u043D\u0456 \xAB\u0417\u0430 \u0442\u0435\u0433\u0430\u043C\u0438\xBB.",
+  "tags.loadFailed": "\u041D\u0435 \u0432\u0434\u0430\u043B\u043E\u0441\u044F \u0437\u0430\u0432\u0430\u043D\u0442\u0430\u0436\u0438\u0442\u0438 \u043E\u0433\u043B\u044F\u0434\u0438: {error}",
+  "tags.searchPlaceholder": "\u041F\u043E\u0448\u0443\u043A \u0437\u0430\u0433\u043E\u043B\u043E\u0432\u043A\u0456\u0432\u2026",
+  "tags.addPlaceholder": "kind:value, \u043D\u0430\u0442\u0438\u0441\u043D\u0456\u0442\u044C Enter, \u0449\u043E\u0431 \u0434\u043E\u0434\u0430\u0442\u0438",
+  "tags.addButton": "\u0414\u043E\u0434\u0430\u0442\u0438",
+  "tags.addHint": "\u0422\u0438\u043F \u043C\u0430\u043B\u0438\u043C\u0438 \u043B\u0456\u0442\u0435\u0440\u0430\u043C\u0438 + \u0434\u0432\u043E\u043A\u0440\u0430\u043F\u043A\u0430 + \u0437\u043D\u0430\u0447\u0435\u043D\u043D\u044F, \u043D\u0430\u043F\u0440. pr:12, repo:demo",
+  "tags.invalidFormat": "\u041D\u0435\u0434\u0456\u0439\u0441\u043D\u0438\u0439 \u0444\u043E\u0440\u043C\u0430\u0442: \u043E\u0447\u0456\u043A\u0443\u0454\u0442\u044C\u0441\u044F kind:value.",
+  "tags.duplicate": "\u0422\u0435\u0433 \u0443\u0436\u0435 \u0456\u0441\u043D\u0443\u0454.",
+  "tags.limit": "\u041E\u0433\u043B\u044F\u0434 \u043C\u043E\u0436\u0435 \u043C\u0430\u0442\u0438 \u0449\u043E\u043D\u0430\u0439\u0431\u0456\u043B\u044C\u0448\u0435 {max} \u0442\u0435\u0433\u0456\u0432.",
+  "tags.saved": "\u0417\u0431\u0435\u0440\u0435\u0436\u0435\u043D\u043E",
+  "tags.saveFailed": "\u041D\u0435 \u0432\u0434\u0430\u043B\u043E\u0441\u044F \u0437\u0431\u0435\u0440\u0435\u0433\u0442\u0438 \u0442\u0435\u0433\u0438: {error}",
+  "tags.removeTitle": "\u0412\u0438\u043B\u0443\u0447\u0438\u0442\u0438 \u0442\u0435\u0433 {tag}",
+  "tags.noTagsOnReview": "\u041D\u0435\u043C\u0430\u0454 \u0442\u0435\u0433\u0456\u0432",
+  "tags.reviewsPane": "\u041E\u0433\u043B\u044F\u0434\u0438",
+  "tags.collapseList": "\u0417\u0433\u043E\u0440\u043D\u0443\u0442\u0438 \u0441\u043F\u0438\u0441\u043E\u043A",
+  "tags.expandList": "\u0420\u043E\u0437\u0433\u043E\u0440\u043D\u0443\u0442\u0438 \u0441\u043F\u0438\u0441\u043E\u043A",
+  "tags.collapseGroup": "\u0417\u0433\u043E\u0440\u043D\u0443\u0442\u0438 \u0433\u0440\u0443\u043F\u0443",
+  "tags.expandGroup": "\u0420\u043E\u0437\u0433\u043E\u0440\u043D\u0443\u0442\u0438 \u0433\u0440\u0443\u043F\u0443",
+  "tags.loading": "\u0417\u0430\u0432\u0430\u043D\u0442\u0430\u0436\u0435\u043D\u043D\u044F \u043E\u0433\u043B\u044F\u0434\u0456\u0432\u2026",
+  "tags.projectPill": "\u041F\u0440\u043E\u0454\u043A\u0442:",
   "explain.placeholder": "\u042F\u043A\u0438\u0439 \u043F\u043E\u0442\u0456\u043A \u0434\u0430\u043D\u0438\u0445 \u043C\u0430\u0454 \u0437\u043E\u0431\u0440\u0430\u0437\u0438\u0442\u0438 \u0430\u0433\u0435\u043D\u0442? \u041D\u0430\u043F\u0440\u0438\u043A\u043B\u0430\u0434: \xAB\u041F\u0435\u0440\u0435\u0434\u0430\u0432\u0430\u043D\u043D\u044F \u0434\u0430\u043D\u0438\u0445 \u0446\u0435\u043D\u0442\u0440\u0443 \u0432\u0438\u0442\u0440\u0430\u0442\xBB.",
   "explain.draftPrompt": "\u041F\u0456\u0434\u0433\u043E\u0442\u0443\u0432\u0430\u0442\u0438 \u0437\u0430\u043F\u0438\u0442",
   "explain.cancel": "\u0421\u043A\u0430\u0441\u0443\u0432\u0430\u0442\u0438",
@@ -2185,7 +2436,8 @@ var UK = {
   "serviceError.PATH_ESCAPES_PROJECT": "\u0428\u043B\u044F\u0445 \u0432\u0438\u0445\u043E\u0434\u0438\u0442\u044C \u0437\u0430 \u043C\u0435\u0436\u0456 \u043A\u0430\u0442\u0430\u043B\u043E\u0433\u0443 \u043F\u0440\u043E\u0454\u043A\u0442\u0443.",
   "serviceError.SYMLINK_ESCAPES_PROJECT": "\u0421\u0438\u043C\u0432\u043E\u043B\u0456\u0447\u043D\u0435 \u043F\u043E\u0441\u0438\u043B\u0430\u043D\u043D\u044F \u0432\u043A\u0430\u0437\u0443\u0454 \u0437\u0430 \u043C\u0435\u0436\u0456 \u043A\u0430\u0442\u0430\u043B\u043E\u0433\u0443 \u043F\u0440\u043E\u0454\u043A\u0442\u0443.",
   "serviceError.FILE_NOT_FOUND": "\u0424\u0430\u0439\u043B \u043D\u0435 \u0437\u043D\u0430\u0439\u0434\u0435\u043D\u043E: {path}",
-  "serviceError.NOT_REGULAR_FILE": "\u0426\u0456\u043B\u044C\u043E\u0432\u0438\u0439 \u043E\u0431\u2019\u0454\u043A\u0442 \u043D\u0435 \u0454 \u0437\u0432\u0438\u0447\u0430\u0439\u043D\u0438\u043C \u0444\u0430\u0439\u043B\u043E\u043C: {path}"
+  "serviceError.NOT_REGULAR_FILE": "\u0426\u0456\u043B\u044C\u043E\u0432\u0438\u0439 \u043E\u0431\u2019\u0454\u043A\u0442 \u043D\u0435 \u0454 \u0437\u0432\u0438\u0447\u0430\u0439\u043D\u0438\u043C \u0444\u0430\u0439\u043B\u043E\u043C: {path}",
+  "serviceError.INVALID_TAGS": "\u041D\u0435\u0434\u0456\u0439\u0441\u043D\u0456 \u0442\u0435\u0433\u0438."
 };
 
 // src/shared/locales/es.ts
@@ -2280,6 +2532,47 @@ var ES = {
   "list.decisions_many": "{count} decisiones",
   "list.explainPlaceholder": "Explicar un flujo de datos\u2026",
   "list.explainButton": "Explicar",
+  "tags.viewByProject": "Por proyecto",
+  "tags.viewByTags": "Por etiquetas",
+  "tags.viewToggleTitle": "Alternar entre la vista por proyecto y la vista por etiquetas",
+  "tags.groupBy": "Agrupar por",
+  "tags.groupAuto": "Autom\xE1tico",
+  "tags.groupHint": 'Autom\xE1tico elige "task" si existe; si no, el tipo con m\xE1s revisiones etiquetadas. Las revisiones sin etiqueta del tipo seleccionado aparecen en Sin asignar.',
+  "tags.currentOnly": "Solo {tag} actual",
+  "tags.currentTitle": "Mostrar solo las revisiones etiquetadas con la etiqueta predeterminada del directorio actual",
+  "tags.currentBadge": "\u25CF Actual",
+  "tags.unassigned": "Sin asignar {kind} ({count})",
+  "tags.unassignedNote": "Revisiones sin etiqueta {kind}",
+  "tags.unassignedAll": "Sin asignar ({count})",
+  "tags.unassignedAllNote": "A\xFAn no hay etiquetas. Agrega etiquetas con \uFF0B en una tarjeta y las revisiones se agrupar\xE1n por etiqueta autom\xE1ticamente.",
+  "tags.groupStats": "{count} revisiones \xB7 en {projects} proyectos",
+  "tags.groupStatsCount": "{count} revisiones",
+  "tags.filtering": "Filtrando:",
+  "tags.clearFilter": "Quitar filtro",
+  "tags.clearAll": "Quitar filtros y b\xFAsqueda",
+  "tags.emptyTitle": "No hay revisiones coincidentes",
+  "tags.emptySub": "Ninguna revisi\xF3n coincide con el filtro de etiqueta actual, la b\xFAsqueda o el filtro de solo actual. Prueba a quitarlos.",
+  "tags.emptyNoTags": "A\xFAn no hay revisiones etiquetadas",
+  "tags.emptyNoTagsHint": "Crea una revisi\xF3n con etiquetas o agrega etiquetas desde la vista Por etiquetas despu\xE9s de crearla.",
+  "tags.loadFailed": "No se pudieron cargar las revisiones: {error}",
+  "tags.searchPlaceholder": "Buscar t\xEDtulos\u2026",
+  "tags.addPlaceholder": "kind:value, pulsa Enter para agregar",
+  "tags.addButton": "Agregar",
+  "tags.addHint": "Tipo en min\xFAsculas + dos puntos + valor, p. ej. pr:12, repo:demo",
+  "tags.invalidFormat": "Formato no v\xE1lido: se esperaba kind:value.",
+  "tags.duplicate": "La etiqueta ya existe.",
+  "tags.limit": "Una revisi\xF3n puede tener como m\xE1ximo {max} etiquetas.",
+  "tags.saved": "Guardado",
+  "tags.saveFailed": "No se pudieron guardar las etiquetas: {error}",
+  "tags.removeTitle": "Quitar etiqueta {tag}",
+  "tags.noTagsOnReview": "Sin etiquetas",
+  "tags.reviewsPane": "Revisiones",
+  "tags.collapseList": "Contraer lista",
+  "tags.expandList": "Expandir lista",
+  "tags.collapseGroup": "Contraer grupo",
+  "tags.expandGroup": "Expandir grupo",
+  "tags.loading": "Cargando revisiones\u2026",
+  "tags.projectPill": "Proyecto:",
   "explain.placeholder": "\xBFQu\xE9 flujo de datos debe dibujar el agente? (p. ej., \xABflujo de traspaso de centros de coste\xBB)",
   "explain.draftPrompt": "Redactar solicitud",
   "explain.cancel": "Cancelar",
@@ -2486,7 +2779,8 @@ var ES = {
   "serviceError.PATH_ESCAPES_PROJECT": "La ruta apunta fuera del directorio del proyecto.",
   "serviceError.SYMLINK_ESCAPES_PROJECT": "El destino del enlace simb\xF3lico est\xE1 fuera del directorio del proyecto.",
   "serviceError.FILE_NOT_FOUND": "No se encontr\xF3 el archivo: {path}",
-  "serviceError.NOT_REGULAR_FILE": "El destino no es un archivo normal: {path}"
+  "serviceError.NOT_REGULAR_FILE": "El destino no es un archivo normal: {path}",
+  "serviceError.INVALID_TAGS": "Etiquetas no v\xE1lidas."
 };
 
 // src/shared/locales/pt-BR.ts
@@ -2581,6 +2875,47 @@ var PT_BR = {
   "list.decisions_many": "{count} decis\xF5es",
   "list.explainPlaceholder": "Explicar um fluxo de dados\u2026",
   "list.explainButton": "Explicar",
+  "tags.viewByProject": "Por projeto",
+  "tags.viewByTags": "Por tags",
+  "tags.viewToggleTitle": "Alternar entre a visualiza\xE7\xE3o por projeto e a visualiza\xE7\xE3o por tags",
+  "tags.groupBy": "Agrupar por",
+  "tags.groupAuto": "Autom\xE1tico",
+  "tags.groupHint": 'Autom\xE1tico escolhe "task" quando presente; caso contr\xE1rio, o tipo com mais revis\xF5es marcadas com tags. Revis\xF5es sem tag do tipo selecionado aparecem em N\xE3o atribu\xEDdo.',
+  "tags.currentOnly": "Somente {tag} atual",
+  "tags.currentTitle": "Mostrar somente revis\xF5es marcadas com a tag padr\xE3o do diret\xF3rio atual",
+  "tags.currentBadge": "\u25CF Atual",
+  "tags.unassigned": "N\xE3o atribu\xEDdo {kind} ({count})",
+  "tags.unassignedNote": "Revis\xF5es sem tag {kind}",
+  "tags.unassignedAll": "N\xE3o atribu\xEDdo ({count})",
+  "tags.unassignedAllNote": "Ainda n\xE3o h\xE1 tags. Adicione tags com \uFF0B em um cart\xE3o e as revis\xF5es ser\xE3o agrupadas por tag automaticamente.",
+  "tags.groupStats": "{count} revis\xF5es \xB7 em {projects} projetos",
+  "tags.groupStatsCount": "{count} revis\xF5es",
+  "tags.filtering": "Filtrando:",
+  "tags.clearFilter": "Limpar filtro",
+  "tags.clearAll": "Limpar filtros e busca",
+  "tags.emptyTitle": "Nenhuma revis\xE3o correspondente",
+  "tags.emptySub": "Nenhuma revis\xE3o corresponde ao filtro de tag atual, \xE0 busca ou ao filtro somente atual. Tente limp\xE1-los.",
+  "tags.emptyNoTags": "Ainda n\xE3o h\xE1 revis\xF5es com tags",
+  "tags.emptyNoTagsHint": "Crie uma revis\xE3o com tags ou adicione tags pela visualiza\xE7\xE3o Por tags depois de cri\xE1-la.",
+  "tags.loadFailed": "Falha ao carregar revis\xF5es: {error}",
+  "tags.searchPlaceholder": "Buscar t\xEDtulos\u2026",
+  "tags.addPlaceholder": "kind:value, pressione Enter para adicionar",
+  "tags.addButton": "Adicionar",
+  "tags.addHint": "Tipo em min\xFAsculas + dois-pontos + valor, ex.: pr:12, repo:demo",
+  "tags.invalidFormat": "Formato inv\xE1lido: esperado kind:value.",
+  "tags.duplicate": "A tag j\xE1 existe.",
+  "tags.limit": "Uma revis\xE3o pode ter no m\xE1ximo {max} tags.",
+  "tags.saved": "Salvo",
+  "tags.saveFailed": "Falha ao salvar tags: {error}",
+  "tags.removeTitle": "Remover tag {tag}",
+  "tags.noTagsOnReview": "Sem tags",
+  "tags.reviewsPane": "Revis\xF5es",
+  "tags.collapseList": "Recolher lista",
+  "tags.expandList": "Expandir lista",
+  "tags.collapseGroup": "Recolher grupo",
+  "tags.expandGroup": "Expandir grupo",
+  "tags.loading": "Carregando revis\xF5es\u2026",
+  "tags.projectPill": "Projeto:",
   "explain.placeholder": 'Qual fluxo de dados o agente deve desenhar? (Ex.: "transfer\xEAncia entre centros de custo")',
   "explain.draftPrompt": "Preparar prompt",
   "explain.cancel": "Cancelar",
@@ -2787,7 +3122,8 @@ var PT_BR = {
   "serviceError.PATH_ESCAPES_PROJECT": "O caminho aponta para fora do diret\xF3rio do projeto.",
   "serviceError.SYMLINK_ESCAPES_PROJECT": "O destino do link simb\xF3lico fica fora do diret\xF3rio do projeto.",
   "serviceError.FILE_NOT_FOUND": "Arquivo n\xE3o encontrado: {path}",
-  "serviceError.NOT_REGULAR_FILE": "O destino n\xE3o \xE9 um arquivo regular: {path}"
+  "serviceError.NOT_REGULAR_FILE": "O destino n\xE3o \xE9 um arquivo regular: {path}",
+  "serviceError.INVALID_TAGS": "Tags inv\xE1lidas."
 };
 
 // src/shared/locales/ko.ts
@@ -2882,6 +3218,47 @@ var KO = {
   "list.decisions_many": "\uACB0\uC815 {count}\uAC74",
   "list.explainPlaceholder": "\uB370\uC774\uD130 \uD750\uB984 \uC124\uBA85\u2026",
   "list.explainButton": "\uC124\uBA85",
+  "tags.viewByProject": "\uD504\uB85C\uC81D\uD2B8\uBCC4",
+  "tags.viewByTags": "\uD0DC\uADF8\uBCC4",
+  "tags.viewToggleTitle": "\uD504\uB85C\uC81D\uD2B8 \uBCF4\uAE30\uC640 \uD0DC\uADF8 \uBCF4\uAE30 \uAC04 \uC804\uD658",
+  "tags.groupBy": "\uADF8\uB8F9 \uAE30\uC900",
+  "tags.groupAuto": "\uC790\uB3D9",
+  "tags.groupHint": '\uC790\uB3D9\uC740 "task"\uAC00 \uC788\uC73C\uBA74 task\uB85C \uADF8\uB8F9\uD654\uD558\uACE0, \uC5C6\uC73C\uBA74 \uD0DC\uADF8\uB41C \uB9AC\uBDF0\uAC00 \uAC00\uC7A5 \uB9CE\uC740 \uC885\uB958\uB97C \uC120\uD0DD\uD569\uB2C8\uB2E4. \uC120\uD0DD\uD55C \uC885\uB958\uC758 \uD0DC\uADF8\uAC00 \uC5C6\uB294 \uB9AC\uBDF0\uB294 \uBBF8\uD560\uB2F9\uC5D0 \uD45C\uC2DC\uB429\uB2C8\uB2E4.',
+  "tags.currentOnly": "\uD604\uC7AC {tag}\uB9CC",
+  "tags.currentTitle": "\uD604\uC7AC \uB514\uB809\uD130\uB9AC \uAE30\uBCF8 \uD0DC\uADF8\uAC00 \uBD99\uC740 \uB9AC\uBDF0\uB9CC \uD45C\uC2DC",
+  "tags.currentBadge": "\u25CF \uD604\uC7AC",
+  "tags.unassigned": "\uBBF8\uD560\uB2F9 {kind} ({count})",
+  "tags.unassignedNote": "{kind} \uD0DC\uADF8\uAC00 \uC5C6\uB294 \uB9AC\uBDF0",
+  "tags.unassignedAll": "\uBBF8\uD560\uB2F9 ({count})",
+  "tags.unassignedAllNote": "\uC544\uC9C1 \uD0DC\uADF8\uAC00 \uC5C6\uC2B5\uB2C8\uB2E4. \uCE74\uB4DC\uC5D0\uC11C \uFF0B\uB85C \uD0DC\uADF8\uB97C \uCD94\uAC00\uD558\uBA74 \uB9AC\uBDF0\uAC00 \uD0DC\uADF8\uBCC4\uB85C \uC790\uB3D9 \uADF8\uB8F9\uD654\uB429\uB2C8\uB2E4.",
+  "tags.groupStats": "\uB9AC\uBDF0 {count}\uAC1C \xB7 \uD504\uB85C\uC81D\uD2B8 {projects}\uAC1C",
+  "tags.groupStatsCount": "\uB9AC\uBDF0 {count}\uAC1C",
+  "tags.filtering": "\uD544\uD130\uB9C1:",
+  "tags.clearFilter": "\uD544\uD130 \uC9C0\uC6B0\uAE30",
+  "tags.clearAll": "\uD544\uD130 \uBC0F \uAC80\uC0C9 \uC9C0\uC6B0\uAE30",
+  "tags.emptyTitle": "\uC77C\uCE58\uD558\uB294 \uB9AC\uBDF0 \uC5C6\uC74C",
+  "tags.emptySub": "\uD604\uC7AC \uD0DC\uADF8 \uD544\uD130, \uAC80\uC0C9\uC5B4 \uB610\uB294 \uD604\uC7AC\uB9CC \uD544\uD130\uC640 \uC77C\uCE58\uD558\uB294 \uB9AC\uBDF0\uAC00 \uC5C6\uC2B5\uB2C8\uB2E4. \uC9C0\uC6CC \uBCF4\uC138\uC694.",
+  "tags.emptyNoTags": "\uC544\uC9C1 \uD0DC\uADF8\uB41C \uB9AC\uBDF0\uAC00 \uC5C6\uC2B5\uB2C8\uB2E4",
+  "tags.emptyNoTagsHint": "\uD0DC\uADF8\uAC00 \uC788\uB294 \uB9AC\uBDF0\uB97C \uB9CC\uB4E4\uAC70\uB098, \uB9CC\uB4E0 \uD6C4 \uD0DC\uADF8\uBCC4 \uBCF4\uAE30\uC5D0\uC11C \uD0DC\uADF8\uB97C \uCD94\uAC00\uD558\uC138\uC694.",
+  "tags.loadFailed": "\uB9AC\uBDF0\uB97C \uBD88\uB7EC\uC624\uC9C0 \uBABB\uD588\uC2B5\uB2C8\uB2E4: {error}",
+  "tags.searchPlaceholder": "\uC81C\uBAA9 \uAC80\uC0C9\u2026",
+  "tags.addPlaceholder": "kind:value, Enter\uB97C \uB20C\uB7EC \uCD94\uAC00",
+  "tags.addButton": "\uCD94\uAC00",
+  "tags.addHint": "\uC18C\uBB38\uC790 \uC885\uB958 + \uCF5C\uB860 + \uAC12, \uC608: pr:12, repo:demo",
+  "tags.invalidFormat": "\uD615\uC2DD\uC774 \uC798\uBABB\uB418\uC5C8\uC2B5\uB2C8\uB2E4. kind:value\uC5EC\uC57C \uD569\uB2C8\uB2E4.",
+  "tags.duplicate": "\uD0DC\uADF8\uAC00 \uC774\uBBF8 \uC788\uC2B5\uB2C8\uB2E4.",
+  "tags.limit": "\uB9AC\uBDF0\uB2F9 \uD0DC\uADF8\uB294 \uCD5C\uB300 {max}\uAC1C\uAE4C\uC9C0 \uAC00\uB2A5\uD569\uB2C8\uB2E4.",
+  "tags.saved": "\uC800\uC7A5\uB428",
+  "tags.saveFailed": "\uD0DC\uADF8\uB97C \uC800\uC7A5\uD558\uC9C0 \uBABB\uD588\uC2B5\uB2C8\uB2E4: {error}",
+  "tags.removeTitle": "\uD0DC\uADF8 {tag} \uC81C\uAC70",
+  "tags.noTagsOnReview": "\uD0DC\uADF8 \uC5C6\uC74C",
+  "tags.reviewsPane": "\uB9AC\uBDF0",
+  "tags.collapseList": "\uBAA9\uB85D \uC811\uAE30",
+  "tags.expandList": "\uBAA9\uB85D \uD3BC\uCE58\uAE30",
+  "tags.collapseGroup": "\uADF8\uB8F9 \uC811\uAE30",
+  "tags.expandGroup": "\uADF8\uB8F9 \uD3BC\uCE58\uAE30",
+  "tags.loading": "\uB9AC\uBDF0 \uBD88\uB7EC\uC624\uB294 \uC911\u2026",
+  "tags.projectPill": "\uD504\uB85C\uC81D\uD2B8:",
   "explain.placeholder": '\uC5D0\uC774\uC804\uD2B8\uAC00 \uC5B4\uB5A4 \uB370\uC774\uD130 \uD750\uB984\uC744 \uADF8\uB9B4\uAE4C\uC694? (\uC608: "\uC6D0\uAC00 \uC13C\uD130 \uC778\uACC4 \uD750\uB984")',
   "explain.draftPrompt": "\uD504\uB86C\uD504\uD2B8 \uCD08\uC548 \uC791\uC131",
   "explain.cancel": "\uCDE8\uC18C",
@@ -3088,7 +3465,8 @@ var KO = {
   "serviceError.PATH_ESCAPES_PROJECT": "\uACBD\uB85C\uAC00 \uD504\uB85C\uC81D\uD2B8 \uB514\uB809\uD130\uB9AC\uB97C \uBC97\uC5B4\uB0A9\uB2C8\uB2E4.",
   "serviceError.SYMLINK_ESCAPES_PROJECT": "\uC2EC\uBCFC\uB9AD \uB9C1\uD06C\uC758 \uB300\uC0C1\uC774 \uD504\uB85C\uC81D\uD2B8 \uB514\uB809\uD130\uB9AC\uB97C \uBC97\uC5B4\uB0A9\uB2C8\uB2E4.",
   "serviceError.FILE_NOT_FOUND": "\uD30C\uC77C\uC744 \uCC3E\uC744 \uC218 \uC5C6\uC2B5\uB2C8\uB2E4: {path}",
-  "serviceError.NOT_REGULAR_FILE": "\uB300\uC0C1\uC774 \uC77C\uBC18 \uD30C\uC77C\uC774 \uC544\uB2D9\uB2C8\uB2E4: {path}"
+  "serviceError.NOT_REGULAR_FILE": "\uB300\uC0C1\uC774 \uC77C\uBC18 \uD30C\uC77C\uC774 \uC544\uB2D9\uB2C8\uB2E4: {path}",
+  "serviceError.INVALID_TAGS": "\uC798\uBABB\uB41C \uD0DC\uADF8\uC785\uB2C8\uB2E4."
 };
 
 // src/shared/locales/pl.ts
@@ -3183,6 +3561,47 @@ var PL = {
   "list.decisions_many": "Decyzje: {count}",
   "list.explainPlaceholder": "Obja\u015Bnij przep\u0142yw danych\u2026",
   "list.explainButton": "Obja\u015Bnij",
+  "tags.viewByProject": "Wed\u0142ug projektu",
+  "tags.viewByTags": "Wed\u0142ug tag\xF3w",
+  "tags.viewToggleTitle": "Prze\u0142\u0105cz mi\u0119dzy widokiem wed\u0142ug projektu a widokiem wed\u0142ug tag\xF3w",
+  "tags.groupBy": "Grupuj wed\u0142ug",
+  "tags.groupAuto": "Automatycznie",
+  "tags.groupHint": 'Automatycznie wybiera "task", je\u015Bli istnieje, w przeciwnym razie typ z najwi\u0119ksz\u0105 liczb\u0105 otagowanych przegl\u0105d\xF3w. Przegl\u0105dy bez tagu wybranego typu pojawiaj\u0105 si\u0119 w Nieprzypisane.',
+  "tags.currentOnly": "Tylko bie\u017C\u0105cy {tag}",
+  "tags.currentTitle": "Poka\u017C tylko przegl\u0105dy z domy\u015Blnym tagiem bie\u017C\u0105cego katalogu",
+  "tags.currentBadge": "\u25CF Bie\u017C\u0105cy",
+  "tags.unassigned": "Nieprzypisane {kind} ({count})",
+  "tags.unassignedNote": "Przegl\u0105dy bez tagu {kind}",
+  "tags.unassignedAll": "Nieprzypisane ({count})",
+  "tags.unassignedAllNote": "Brak tag\xF3w. Dodaj tagi za pomoc\u0105 \uFF0B na karcie, a przegl\u0105dy zostan\u0105 automatycznie pogrupowane wed\u0142ug tag\xF3w.",
+  "tags.groupStats": "{count} przegl\u0105d\xF3w \xB7 w {projects} projektach",
+  "tags.groupStatsCount": "{count} przegl\u0105d\xF3w",
+  "tags.filtering": "Filtrowanie:",
+  "tags.clearFilter": "Wyczy\u015B\u0107 filtr",
+  "tags.clearAll": "Wyczy\u015B\u0107 filtry i wyszukiwanie",
+  "tags.emptyTitle": "Brak pasuj\u0105cych przegl\u0105d\xF3w",
+  "tags.emptySub": "\u017Baden przegl\u0105d nie pasuje do bie\u017C\u0105cego filtra tag\xF3w, zapytania wyszukiwania ani filtra tylko bie\u017C\u0105cy. Spr\xF3buj je wyczy\u015Bci\u0107.",
+  "tags.emptyNoTags": "Brak otagowanych przegl\u0105d\xF3w",
+  "tags.emptyNoTagsHint": "Utw\xF3rz przegl\u0105d z tagami lub po utworzeniu dodaj tagi w widoku Wed\u0142ug tag\xF3w.",
+  "tags.loadFailed": "Nie uda\u0142o si\u0119 wczyta\u0107 przegl\u0105d\xF3w: {error}",
+  "tags.searchPlaceholder": "Szukaj tytu\u0142\xF3w\u2026",
+  "tags.addPlaceholder": "kind:value, naci\u015Bnij Enter, aby doda\u0107",
+  "tags.addButton": "Dodaj",
+  "tags.addHint": "Typ ma\u0142ymi literami + dwukropek + warto\u015B\u0107, np. pr:12, repo:demo",
+  "tags.invalidFormat": "Nieprawid\u0142owy format: oczekiwano kind:value.",
+  "tags.duplicate": "Tag ju\u017C istnieje.",
+  "tags.limit": "Przegl\u0105d mo\u017Ce mie\u0107 najwy\u017Cej {max} tag\xF3w.",
+  "tags.saved": "Zapisano",
+  "tags.saveFailed": "Nie uda\u0142o si\u0119 zapisa\u0107 tag\xF3w: {error}",
+  "tags.removeTitle": "Usu\u0144 tag {tag}",
+  "tags.noTagsOnReview": "Brak tag\xF3w",
+  "tags.reviewsPane": "Przegl\u0105dy",
+  "tags.collapseList": "Zwi\u0144 list\u0119",
+  "tags.expandList": "Rozwi\u0144 list\u0119",
+  "tags.collapseGroup": "Zwi\u0144 grup\u0119",
+  "tags.expandGroup": "Rozwi\u0144 grup\u0119",
+  "tags.loading": "Wczytywanie przegl\u0105d\xF3w\u2026",
+  "tags.projectPill": "Projekt:",
   "explain.placeholder": "Jaki przep\u0142yw danych ma narysowa\u0107 agent? (np. \u201Eprzekazanie centrum koszt\xF3w\u201D)",
   "explain.draftPrompt": "Przygotuj polecenie",
   "explain.cancel": "Anuluj",
@@ -3389,7 +3808,8 @@ var PL = {
   "serviceError.PATH_ESCAPES_PROJECT": "\u015Acie\u017Cka prowadzi poza katalog projektu.",
   "serviceError.SYMLINK_ESCAPES_PROJECT": "Cel dowi\u0105zania symbolicznego znajduje si\u0119 poza katalogiem projektu.",
   "serviceError.FILE_NOT_FOUND": "Nie znaleziono pliku: {path}",
-  "serviceError.NOT_REGULAR_FILE": "Cel nie jest zwyk\u0142ym plikiem: {path}"
+  "serviceError.NOT_REGULAR_FILE": "Cel nie jest zwyk\u0142ym plikiem: {path}",
+  "serviceError.INVALID_TAGS": "Nieprawid\u0142owe tagi."
 };
 
 // src/shared/locales/ja.ts
@@ -3484,6 +3904,47 @@ var JA = {
   "list.decisions_many": "\u6C7A\u5B9A{count}\u4EF6",
   "list.explainPlaceholder": "\u8AAC\u660E\u3059\u308B\u30C7\u30FC\u30BF\u30D5\u30ED\u30FC\u3092\u5165\u529B\u2026",
   "list.explainButton": "\u8AAC\u660E",
+  "tags.viewByProject": "\u30D7\u30ED\u30B8\u30A7\u30AF\u30C8\u5225",
+  "tags.viewByTags": "\u30BF\u30B0\u5225",
+  "tags.viewToggleTitle": "\u30D7\u30ED\u30B8\u30A7\u30AF\u30C8\u8868\u793A\u3068\u30BF\u30B0\u8868\u793A\u3092\u5207\u308A\u66FF\u3048",
+  "tags.groupBy": "\u30B0\u30EB\u30FC\u30D7\u5316",
+  "tags.groupAuto": "\u81EA\u52D5",
+  "tags.groupHint": '\u81EA\u52D5\u3067\u306F "task" \u304C\u3042\u308C\u3070 task \u3067\u30B0\u30EB\u30FC\u30D7\u5316\u3057\u3001\u306A\u3051\u308C\u3070\u30BF\u30B0\u4ED8\u304D\u30EC\u30D3\u30E5\u30FC\u304C\u6700\u3082\u591A\u3044\u7A2E\u985E\u3092\u9078\u3073\u307E\u3059\u3002\u9078\u629E\u3057\u305F\u7A2E\u985E\u306E\u30BF\u30B0\u304C\u306A\u3044\u30EC\u30D3\u30E5\u30FC\u306F\u300C\u672A\u5272\u308A\u5F53\u3066\u300D\u306B\u8868\u793A\u3055\u308C\u307E\u3059\u3002',
+  "tags.currentOnly": "\u73FE\u5728\u306E {tag} \u306E\u307F",
+  "tags.currentTitle": "\u73FE\u5728\u306E\u30C7\u30A3\u30EC\u30AF\u30C8\u30EA\u306E\u65E2\u5B9A\u30BF\u30B0\u304C\u4ED8\u3044\u305F\u30EC\u30D3\u30E5\u30FC\u306E\u307F\u8868\u793A",
+  "tags.currentBadge": "\u25CF \u73FE\u5728",
+  "tags.unassigned": "\u672A\u5272\u308A\u5F53\u3066 {kind}\uFF08{count}\uFF09",
+  "tags.unassignedNote": "{kind} \u30BF\u30B0\u306E\u306A\u3044\u30EC\u30D3\u30E5\u30FC",
+  "tags.unassignedAll": "\u672A\u5272\u308A\u5F53\u3066\uFF08{count}\uFF09",
+  "tags.unassignedAllNote": "\u30BF\u30B0\u306F\u307E\u3060\u3042\u308A\u307E\u305B\u3093\u3002\u30AB\u30FC\u30C9\u306E \uFF0B \u3067\u30BF\u30B0\u3092\u8FFD\u52A0\u3059\u308B\u3068\u3001\u30EC\u30D3\u30E5\u30FC\u304C\u81EA\u52D5\u7684\u306B\u30BF\u30B0\u5225\u306B\u30B0\u30EB\u30FC\u30D7\u5316\u3055\u308C\u307E\u3059\u3002",
+  "tags.groupStats": "\u30EC\u30D3\u30E5\u30FC {count} \u4EF6 \xB7 {projects} \u30D7\u30ED\u30B8\u30A7\u30AF\u30C8\u306B\u307E\u305F\u304C\u308B",
+  "tags.groupStatsCount": "\u30EC\u30D3\u30E5\u30FC {count} \u4EF6",
+  "tags.filtering": "\u7D5E\u308A\u8FBC\u307F:",
+  "tags.clearFilter": "\u7D5E\u308A\u8FBC\u307F\u3092\u89E3\u9664",
+  "tags.clearAll": "\u7D5E\u308A\u8FBC\u307F\u3068\u691C\u7D22\u3092\u30AF\u30EA\u30A2",
+  "tags.emptyTitle": "\u4E00\u81F4\u3059\u308B\u30EC\u30D3\u30E5\u30FC\u304C\u3042\u308A\u307E\u305B\u3093",
+  "tags.emptySub": "\u73FE\u5728\u306E\u30BF\u30B0\u7D5E\u308A\u8FBC\u307F\u3001\u691C\u7D22\u8A9E\u3001\u307E\u305F\u306F\u300C\u73FE\u5728\u306E\u307F\u300D\u7D5E\u308A\u8FBC\u307F\u306B\u4E00\u81F4\u3059\u308B\u30EC\u30D3\u30E5\u30FC\u306F\u3042\u308A\u307E\u305B\u3093\u3002\u30AF\u30EA\u30A2\u3057\u3066\u307F\u3066\u304F\u3060\u3055\u3044\u3002",
+  "tags.emptyNoTags": "\u30BF\u30B0\u4ED8\u304D\u30EC\u30D3\u30E5\u30FC\u306F\u307E\u3060\u3042\u308A\u307E\u305B\u3093",
+  "tags.emptyNoTagsHint": "\u30BF\u30B0\u4ED8\u304D\u306E\u30EC\u30D3\u30E5\u30FC\u3092\u4F5C\u6210\u3059\u308B\u304B\u3001\u4F5C\u6210\u5F8C\u306B\u30BF\u30B0\u5225\u8868\u793A\u304B\u3089\u30BF\u30B0\u3092\u8FFD\u52A0\u3057\u3066\u304F\u3060\u3055\u3044\u3002",
+  "tags.loadFailed": "\u30EC\u30D3\u30E5\u30FC\u306E\u8AAD\u307F\u8FBC\u307F\u306B\u5931\u6557\u3057\u307E\u3057\u305F\uFF1A{error}",
+  "tags.searchPlaceholder": "\u30BF\u30A4\u30C8\u30EB\u3092\u691C\u7D22\u2026",
+  "tags.addPlaceholder": "kind:value\u3001Enter \u3067\u8FFD\u52A0",
+  "tags.addButton": "\u8FFD\u52A0",
+  "tags.addHint": "\u5C0F\u6587\u5B57\u306E\u7A2E\u985E + \u30B3\u30ED\u30F3 + \u5024\u3001\u4F8B\uFF1Apr:12, repo:demo",
+  "tags.invalidFormat": "\u5F62\u5F0F\u304C\u7121\u52B9\u3067\u3059\uFF1Akind:value \u306E\u5F62\u5F0F\u3067\u5165\u529B\u3057\u3066\u304F\u3060\u3055\u3044\u3002",
+  "tags.duplicate": "\u3053\u306E\u30BF\u30B0\u306F\u65E2\u306B\u5B58\u5728\u3057\u307E\u3059\u3002",
+  "tags.limit": "1 \u3064\u306E\u30EC\u30D3\u30E5\u30FC\u306B\u4ED8\u3051\u3089\u308C\u308B\u30BF\u30B0\u306F\u6700\u5927 {max} \u500B\u3067\u3059\u3002",
+  "tags.saved": "\u4FDD\u5B58\u6E08\u307F",
+  "tags.saveFailed": "\u30BF\u30B0\u306E\u4FDD\u5B58\u306B\u5931\u6557\u3057\u307E\u3057\u305F\uFF1A{error}",
+  "tags.removeTitle": "\u30BF\u30B0 {tag} \u3092\u524A\u9664",
+  "tags.noTagsOnReview": "\u30BF\u30B0\u306A\u3057",
+  "tags.reviewsPane": "\u30EC\u30D3\u30E5\u30FC\u4E00\u89A7",
+  "tags.collapseList": "\u30EA\u30B9\u30C8\u3092\u6298\u308A\u305F\u305F\u3080",
+  "tags.expandList": "\u30EA\u30B9\u30C8\u3092\u5C55\u958B",
+  "tags.collapseGroup": "\u30B0\u30EB\u30FC\u30D7\u3092\u6298\u308A\u305F\u305F\u3080",
+  "tags.expandGroup": "\u30B0\u30EB\u30FC\u30D7\u3092\u5C55\u958B",
+  "tags.loading": "\u30EC\u30D3\u30E5\u30FC\u3092\u8AAD\u307F\u8FBC\u307F\u4E2D\u2026",
+  "tags.projectPill": "\u30D7\u30ED\u30B8\u30A7\u30AF\u30C8:",
   "explain.placeholder": "\u3069\u306E\u30C7\u30FC\u30BF\u30D5\u30ED\u30FC\u3092\u56F3\u306B\u3057\u307E\u3059\u304B\uFF1F\uFF08\u4F8B\uFF1A\u300C\u30B3\u30B9\u30C8\u30BB\u30F3\u30BF\u30FC\u306E\u5F15\u304D\u7D99\u304E\u30D5\u30ED\u30FC\u300D\uFF09",
   "explain.draftPrompt": "\u30D7\u30ED\u30F3\u30D7\u30C8\u3092\u4F5C\u6210",
   "explain.cancel": "\u30AD\u30E3\u30F3\u30BB\u30EB",
@@ -3690,7 +4151,8 @@ var JA = {
   "serviceError.PATH_ESCAPES_PROJECT": "\u30D1\u30B9\u304C\u30D7\u30ED\u30B8\u30A7\u30AF\u30C8\u30C7\u30A3\u30EC\u30AF\u30C8\u30EA\u306E\u5916\u3092\u6307\u3057\u3066\u3044\u307E\u3059\u3002",
   "serviceError.SYMLINK_ESCAPES_PROJECT": "\u30B7\u30F3\u30DC\u30EA\u30C3\u30AF\u30EA\u30F3\u30AF\u306E\u53C2\u7167\u5148\u304C\u30D7\u30ED\u30B8\u30A7\u30AF\u30C8\u30C7\u30A3\u30EC\u30AF\u30C8\u30EA\u306E\u5916\u306B\u3042\u308A\u307E\u3059\u3002",
   "serviceError.FILE_NOT_FOUND": "\u30D5\u30A1\u30A4\u30EB\u304C\u898B\u3064\u304B\u308A\u307E\u305B\u3093\uFF1A{path}",
-  "serviceError.NOT_REGULAR_FILE": "\u5BFE\u8C61\u306F\u901A\u5E38\u306E\u30D5\u30A1\u30A4\u30EB\u3067\u306F\u3042\u308A\u307E\u305B\u3093\uFF1A{path}"
+  "serviceError.NOT_REGULAR_FILE": "\u5BFE\u8C61\u306F\u901A\u5E38\u306E\u30D5\u30A1\u30A4\u30EB\u3067\u306F\u3042\u308A\u307E\u305B\u3093\uFF1A{path}",
+  "serviceError.INVALID_TAGS": "\u7121\u52B9\u306A\u30BF\u30B0\u3067\u3059\u3002"
 };
 
 // src/shared/locales/tr.ts
@@ -3785,6 +4247,47 @@ var TR = {
   "list.decisions_many": "{count} karar",
   "list.explainPlaceholder": "Bir veri ak\u0131\u015F\u0131n\u0131 a\xE7\u0131kla\u2026",
   "list.explainButton": "A\xE7\u0131kla",
+  "tags.viewByProject": "Projeye g\xF6re",
+  "tags.viewByTags": "Etikete g\xF6re",
+  "tags.viewToggleTitle": "Proje g\xF6r\xFCn\xFCm\xFC ile etiket g\xF6r\xFCn\xFCm\xFC aras\u0131nda ge\xE7i\u015F yap",
+  "tags.groupBy": "Gruplama \xF6l\xE7\xFCt\xFC",
+  "tags.groupAuto": "Otomatik",
+  "tags.groupHint": 'Otomatik, varsa "task" \xF6l\xE7\xFCt\xFCn\xFC, yoksa en \xE7ok etiketli incelemesi olan t\xFCr\xFC se\xE7er. Se\xE7ilen t\xFCrde etiketi olmayan incelemeler Atanmam\u0131\u015F alt\u0131nda g\xF6r\xFCn\xFCr.',
+  "tags.currentOnly": "Yaln\u0131zca ge\xE7erli {tag}",
+  "tags.currentTitle": "Yaln\u0131zca ge\xE7erli dizinin varsay\u0131lan etiketiyle etiketlenmi\u015F incelemeleri g\xF6ster",
+  "tags.currentBadge": "\u25CF Ge\xE7erli",
+  "tags.unassigned": "Atanmam\u0131\u015F {kind} ({count})",
+  "tags.unassignedNote": "{kind} etiketi olmayan incelemeler",
+  "tags.unassignedAll": "Atanmam\u0131\u015F ({count})",
+  "tags.unassignedAllNote": "Hen\xFCz etiket yok. Bir kartta \uFF0B ile etiket ekleyin; incelemeler otomatik olarak etikete g\xF6re gruplan\u0131r.",
+  "tags.groupStats": "{count} inceleme \xB7 {projects} proje genelinde",
+  "tags.groupStatsCount": "{count} inceleme",
+  "tags.filtering": "Filtreleme:",
+  "tags.clearFilter": "Filtreyi temizle",
+  "tags.clearAll": "Filtreleri ve aramay\u0131 temizle",
+  "tags.emptyTitle": "E\u015Fle\u015Fen inceleme yok",
+  "tags.emptySub": "Ge\xE7erli etiket filtresi, arama sorgusu veya yaln\u0131zca ge\xE7erli filtresiyle e\u015Fle\u015Fen inceleme yok. Temizlemeyi deneyin.",
+  "tags.emptyNoTags": "Hen\xFCz etiketli inceleme yok",
+  "tags.emptyNoTagsHint": "Etiketli bir inceleme olu\u015Fturun veya olu\u015Fturduktan sonra Etikete g\xF6re g\xF6r\xFCn\xFCm\xFCnden etiket ekleyin.",
+  "tags.loadFailed": "\u0130ncelemeler y\xFCklenemedi: {error}",
+  "tags.searchPlaceholder": "Ba\u015Fl\u0131klarda ara\u2026",
+  "tags.addPlaceholder": "kind:value, eklemek i\xE7in Enter\u2019a bas\u0131n",
+  "tags.addButton": "Ekle",
+  "tags.addHint": "K\xFC\xE7\xFCk harfli t\xFCr + iki nokta + de\u011Fer, \xF6r. pr:12, repo:demo",
+  "tags.invalidFormat": "Ge\xE7ersiz bi\xE7im: kind:value bekleniyordu.",
+  "tags.duplicate": "Etiket zaten var.",
+  "tags.limit": "Bir incelemede en fazla {max} etiket olabilir.",
+  "tags.saved": "Kaydedildi",
+  "tags.saveFailed": "Etiketler kaydedilemedi: {error}",
+  "tags.removeTitle": "{tag} etiketini kald\u0131r",
+  "tags.noTagsOnReview": "Etiket yok",
+  "tags.reviewsPane": "\u0130ncelemeler",
+  "tags.collapseList": "Listeyi daralt",
+  "tags.expandList": "Listeyi geni\u015Flet",
+  "tags.collapseGroup": "Grubu daralt",
+  "tags.expandGroup": "Grubu geni\u015Flet",
+  "tags.loading": "\u0130ncelemeler y\xFCkleniyor\u2026",
+  "tags.projectPill": "Proje:",
   "explain.placeholder": 'Ajan hangi veri ak\u0131\u015F\u0131n\u0131 \xE7izsin? (\xF6r. "maliyet merkezi devir s\xFCreci")',
   "explain.draftPrompt": "\u0130stem tasla\u011F\u0131 haz\u0131rla",
   "explain.cancel": "\u0130ptal",
@@ -3991,7 +4494,8 @@ var TR = {
   "serviceError.PATH_ESCAPES_PROJECT": "Yol, proje dizininin d\u0131\u015F\u0131na \xE7\u0131k\u0131yor.",
   "serviceError.SYMLINK_ESCAPES_PROJECT": "Sembolik ba\u011Flant\u0131n\u0131n hedefi proje dizininin d\u0131\u015F\u0131nda.",
   "serviceError.FILE_NOT_FOUND": "Dosya bulunamad\u0131: {path}",
-  "serviceError.NOT_REGULAR_FILE": "Hedef normal bir dosya de\u011Fil: {path}"
+  "serviceError.NOT_REGULAR_FILE": "Hedef normal bir dosya de\u011Fil: {path}",
+  "serviceError.INVALID_TAGS": "Ge\xE7ersiz etiketler."
 };
 
 // src/shared/locales/ar.ts
@@ -4086,6 +4590,47 @@ var AR = {
   "list.decisions_many": "\u0627\u0644\u0642\u0631\u0627\u0631\u0627\u062A: {count}",
   "list.explainPlaceholder": "\u0627\u0634\u0631\u062D \u062A\u062F\u0641\u0642 \u0628\u064A\u0627\u0646\u0627\u062A\u2026",
   "list.explainButton": "\u0634\u0631\u062D",
+  "tags.viewByProject": "\u062D\u0633\u0628 \u0627\u0644\u0645\u0634\u0631\u0648\u0639",
+  "tags.viewByTags": "\u062D\u0633\u0628 \u0627\u0644\u0648\u0633\u0648\u0645",
+  "tags.viewToggleTitle": "\u0627\u0644\u062A\u0628\u062F\u064A\u0644 \u0628\u064A\u0646 \u0639\u0631\u0636 \u0627\u0644\u0645\u0634\u0631\u0648\u0639 \u0648\u0639\u0631\u0636 \u0627\u0644\u0648\u0633\u0648\u0645",
+  "tags.groupBy": "\u062A\u062C\u0645\u064A\u0639 \u062D\u0633\u0628",
+  "tags.groupAuto": "\u062A\u0644\u0642\u0627\u0626\u064A",
+  "tags.groupHint": '\u064A\u062E\u062A\u0627\u0631 \xAB\u062A\u0644\u0642\u0627\u0626\u064A\xBB "task" \u0639\u0646\u062F \u062A\u0648\u0641\u0631\u0647\u060C \u0648\u0625\u0644\u0627 \u0627\u0644\u0646\u0648\u0639 \u0627\u0644\u0630\u064A \u0644\u062F\u064A\u0647 \u0623\u0643\u062B\u0631 \u0627\u0644\u0645\u0631\u0627\u062C\u0639\u0627\u062A \u0627\u0644\u0645\u0648\u0633\u0648\u0645\u0629. \u062A\u0638\u0647\u0631 \u0627\u0644\u0645\u0631\u0627\u062C\u0639\u0627\u062A \u0627\u0644\u062A\u064A \u0628\u062F\u0648\u0646 \u0648\u0633\u0645 \u0645\u0646 \u0627\u0644\u0646\u0648\u0639 \u0627\u0644\u0645\u062D\u062F\u062F \u0636\u0645\u0646 \xAB\u063A\u064A\u0631 \u0645\u0639\u064A\u0651\u0646\xBB.',
+  "tags.currentOnly": "\u0641\u0642\u0637 {tag} \u0627\u0644\u062D\u0627\u0644\u064A",
+  "tags.currentTitle": "\u0625\u0638\u0647\u0627\u0631 \u0627\u0644\u0645\u0631\u0627\u062C\u0639\u0627\u062A \u0627\u0644\u0645\u0648\u0633\u0648\u0645\u0629 \u0641\u0642\u0637 \u0628\u0627\u0644\u0648\u0633\u0645 \u0627\u0644\u0627\u0641\u062A\u0631\u0627\u0636\u064A \u0644\u0644\u0645\u062C\u0644\u062F \u0627\u0644\u062D\u0627\u0644\u064A",
+  "tags.currentBadge": "\u25CF \u0627\u0644\u062D\u0627\u0644\u064A",
+  "tags.unassigned": "\u063A\u064A\u0631 \u0645\u0639\u064A\u0651\u0646 {kind} ({count})",
+  "tags.unassignedNote": "\u0645\u0631\u0627\u062C\u0639\u0627\u062A \u0628\u062F\u0648\u0646 \u0648\u0633\u0645 {kind}",
+  "tags.unassignedAll": "\u063A\u064A\u0631 \u0645\u0639\u064A\u0651\u0646 ({count})",
+  "tags.unassignedAllNote": "\u0644\u0627 \u062A\u0648\u062C\u062F \u0648\u0633\u0648\u0645 \u0628\u0639\u062F. \u0623\u0636\u0641 \u0648\u0633\u0648\u0645\u064B\u0627 \u0628\u0627\u0644\u0636\u063A\u0637 \u0639\u0644\u0649 \uFF0B \u0639\u0644\u0649 \u0627\u0644\u0628\u0637\u0627\u0642\u0629 \u0648\u0633\u062A\u064F\u062C\u0645\u064E\u0651\u0639 \u0627\u0644\u0645\u0631\u0627\u062C\u0639\u0627\u062A \u062D\u0633\u0628 \u0627\u0644\u0648\u0633\u0645 \u062A\u0644\u0642\u0627\u0626\u064A\u064B\u0627.",
+  "tags.groupStats": "{count} \u0645\u0631\u0627\u062C\u0639\u0627\u062A \xB7 \u0639\u0628\u0631 {projects} \u0645\u0634\u0627\u0631\u064A\u0639",
+  "tags.groupStatsCount": "{count} \u0645\u0631\u0627\u062C\u0639\u0627\u062A",
+  "tags.filtering": "\u0627\u0644\u062A\u0635\u0641\u064A\u0629:",
+  "tags.clearFilter": "\u0645\u0633\u062D \u0639\u0627\u0645\u0644 \u0627\u0644\u062A\u0635\u0641\u064A\u0629",
+  "tags.clearAll": "\u0645\u0633\u062D \u0639\u0648\u0627\u0645\u0644 \u0627\u0644\u062A\u0635\u0641\u064A\u0629 \u0648\u0627\u0644\u0628\u062D\u062B",
+  "tags.emptyTitle": "\u0644\u0627 \u062A\u0648\u062C\u062F \u0645\u0631\u0627\u062C\u0639\u0627\u062A \u0645\u0637\u0627\u0628\u0642\u0629",
+  "tags.emptySub": "\u0644\u0627 \u062A\u0648\u062C\u062F \u0645\u0631\u0627\u062C\u0639\u0627\u062A \u062A\u0637\u0627\u0628\u0642 \u0639\u0627\u0645\u0644 \u062A\u0635\u0641\u064A\u0629 \u0627\u0644\u0648\u0633\u0645 \u0627\u0644\u062D\u0627\u0644\u064A \u0623\u0648 \u0639\u0628\u0627\u0631\u0629 \u0627\u0644\u0628\u062D\u062B \u0623\u0648 \u0639\u0627\u0645\u0644 \u062A\u0635\u0641\u064A\u0629 \xAB\u0627\u0644\u062D\u0627\u0644\u064A \u0641\u0642\u0637\xBB. \u062C\u0631\u0651\u0628 \u0645\u0633\u062D\u0647\u0627.",
+  "tags.emptyNoTags": "\u0644\u0627 \u062A\u0648\u062C\u062F \u0645\u0631\u0627\u062C\u0639\u0627\u062A \u0645\u0648\u0633\u0648\u0645\u0629 \u0628\u0639\u062F",
+  "tags.emptyNoTagsHint": "\u0623\u0646\u0634\u0626 \u0645\u0631\u0627\u062C\u0639\u0629 \u0628\u0648\u0633\u0648\u0645\u060C \u0623\u0648 \u0623\u0636\u0641 \u0648\u0633\u0648\u0645\u064B\u0627 \u0645\u0646 \u0639\u0631\u0636 \xAB\u062D\u0633\u0628 \u0627\u0644\u0648\u0633\u0648\u0645\xBB \u0628\u0639\u062F \u0625\u0646\u0634\u0627\u0626\u0647\u0627.",
+  "tags.loadFailed": "\u0641\u0634\u0644 \u062A\u062D\u0645\u064A\u0644 \u0627\u0644\u0645\u0631\u0627\u062C\u0639\u0627\u062A: {error}",
+  "tags.searchPlaceholder": "\u0627\u0644\u0628\u062D\u062B \u0641\u064A \u0627\u0644\u0639\u0646\u0627\u0648\u064A\u0646\u2026",
+  "tags.addPlaceholder": "kind:value\u060C \u0627\u0636\u063A\u0637 Enter \u0644\u0644\u0625\u0636\u0627\u0641\u0629",
+  "tags.addButton": "\u0625\u0636\u0627\u0641\u0629",
+  "tags.addHint": "\u0646\u0648\u0639 \u0628\u062D\u0631\u0648\u0641 \u0635\u063A\u064A\u0631\u0629 + \u0646\u0642\u0637\u062A\u0627\u0646 + \u0642\u064A\u0645\u0629\u060C \u0645\u062B\u0644 pr:12, repo:demo",
+  "tags.invalidFormat": "\u062A\u0646\u0633\u064A\u0642 \u063A\u064A\u0631 \u0635\u0627\u0644\u062D: \u0627\u0644\u0645\u062A\u0648\u0642\u0639 kind:value.",
+  "tags.duplicate": "\u0627\u0644\u0648\u0633\u0645 \u0645\u0648\u062C\u0648\u062F \u0628\u0627\u0644\u0641\u0639\u0644.",
+  "tags.limit": "\u064A\u0645\u0643\u0646 \u0644\u0644\u0645\u0631\u0627\u062C\u0639\u0629 \u0623\u0646 \u062A\u062D\u0645\u0644 {max} \u0648\u0633\u0648\u0645 \u0643\u062D\u062F \u0623\u0642\u0635\u0649.",
+  "tags.saved": "\u062A\u0645 \u0627\u0644\u062D\u0641\u0638",
+  "tags.saveFailed": "\u0641\u0634\u0644 \u062D\u0641\u0638 \u0627\u0644\u0648\u0633\u0648\u0645: {error}",
+  "tags.removeTitle": "\u0625\u0632\u0627\u0644\u0629 \u0627\u0644\u0648\u0633\u0645 {tag}",
+  "tags.noTagsOnReview": "\u0644\u0627 \u062A\u0648\u062C\u062F \u0648\u0633\u0648\u0645",
+  "tags.reviewsPane": "\u0627\u0644\u0645\u0631\u0627\u062C\u0639\u0627\u062A",
+  "tags.collapseList": "\u0637\u064A \u0627\u0644\u0642\u0627\u0626\u0645\u0629",
+  "tags.expandList": "\u062A\u0648\u0633\u064A\u0639 \u0627\u0644\u0642\u0627\u0626\u0645\u0629",
+  "tags.collapseGroup": "\u0637\u064A \u0627\u0644\u0645\u062C\u0645\u0648\u0639\u0629",
+  "tags.expandGroup": "\u062A\u0648\u0633\u064A\u0639 \u0627\u0644\u0645\u062C\u0645\u0648\u0639\u0629",
+  "tags.loading": "\u062C\u0627\u0631\u064D \u062A\u062D\u0645\u064A\u0644 \u0627\u0644\u0645\u0631\u0627\u062C\u0639\u0627\u062A\u2026",
+  "tags.projectPill": "\u0627\u0644\u0645\u0634\u0631\u0648\u0639:",
   "explain.placeholder": "\u0623\u064A \u062A\u062F\u0641\u0642 \u0628\u064A\u0627\u0646\u0627\u062A \u062A\u0631\u064A\u062F \u0645\u0646 \u0627\u0644\u0648\u0643\u064A\u0644 \u0631\u0633\u0645\u0647\u061F (\u0645\u062B\u0627\u0644: \xAB\u062A\u062F\u0641\u0642 \u062A\u0633\u0644\u064A\u0645 \u0645\u0631\u0643\u0632 \u0627\u0644\u062A\u0643\u0644\u0641\u0629\xBB)",
   "explain.draftPrompt": "\u0635\u064A\u0627\u063A\u0629 \u0645\u0637\u0627\u0644\u0628\u0629",
   "explain.cancel": "\u0625\u0644\u063A\u0627\u0621",
@@ -4292,7 +4837,8 @@ var AR = {
   "serviceError.PATH_ESCAPES_PROJECT": "\u064A\u0634\u064A\u0631 \u0627\u0644\u0645\u0633\u0627\u0631 \u0625\u0644\u0649 \u0645\u0648\u0642\u0639 \u062E\u0627\u0631\u062C \u0645\u062C\u0644\u062F \u0627\u0644\u0645\u0634\u0631\u0648\u0639.",
   "serviceError.SYMLINK_ESCAPES_PROJECT": "\u064A\u0634\u064A\u0631 \u0627\u0644\u0631\u0627\u0628\u0637 \u0627\u0644\u0631\u0645\u0632\u064A \u0625\u0644\u0649 \u0645\u0648\u0642\u0639 \u062E\u0627\u0631\u062C \u0645\u062C\u0644\u062F \u0627\u0644\u0645\u0634\u0631\u0648\u0639.",
   "serviceError.FILE_NOT_FOUND": "\u0644\u0645 \u064A\u064F\u0639\u062B\u0631 \u0639\u0644\u0649 \u0627\u0644\u0645\u0644\u0641: {path}",
-  "serviceError.NOT_REGULAR_FILE": "\u0627\u0644\u0647\u062F\u0641 \u0644\u064A\u0633 \u0645\u0644\u0641\u0627\u064B \u0639\u0627\u062F\u064A\u0627\u064B: {path}"
+  "serviceError.NOT_REGULAR_FILE": "\u0627\u0644\u0647\u062F\u0641 \u0644\u064A\u0633 \u0645\u0644\u0641\u0627\u064B \u0639\u0627\u062F\u064A\u0627\u064B: {path}",
+  "serviceError.INVALID_TAGS": "\u0648\u0633\u0648\u0645 \u063A\u064A\u0631 \u0635\u0627\u0644\u062D\u0629."
 };
 
 // src/shared/locales/he.ts
@@ -4387,6 +4933,47 @@ var HE = {
   "list.decisions_many": "{count} \u05D4\u05D7\u05DC\u05D8\u05D5\u05EA",
   "list.explainPlaceholder": "\u05D4\u05E1\u05D1\u05E8 \u05E2\u05DC \u05D6\u05E8\u05D9\u05DE\u05EA \u05E0\u05EA\u05D5\u05E0\u05D9\u05DD\u2026",
   "list.explainButton": "\u05D4\u05E1\u05D1\u05E8",
+  "tags.viewByProject": "\u05DC\u05E4\u05D9 \u05E4\u05E8\u05D5\u05D9\u05E7\u05D8",
+  "tags.viewByTags": "\u05DC\u05E4\u05D9 \u05EA\u05D2\u05D9\u05D5\u05EA",
+  "tags.viewToggleTitle": "\u05DE\u05E2\u05D1\u05E8 \u05D1\u05D9\u05DF \u05EA\u05E6\u05D5\u05D2\u05EA \u05E4\u05E8\u05D5\u05D9\u05E7\u05D8 \u05DC\u05EA\u05E6\u05D5\u05D2\u05EA \u05EA\u05D2\u05D9\u05D5\u05EA",
+  "tags.groupBy": "\u05E7\u05D9\u05D1\u05D5\u05E5 \u05DC\u05E4\u05D9",
+  "tags.groupAuto": "\u05D0\u05D5\u05D8\u05D5\u05DE\u05D8\u05D9",
+  "tags.groupHint": '\u05D0\u05D5\u05D8\u05D5\u05DE\u05D8\u05D9 \u05D1\u05D5\u05D7\u05E8 "task" \u05D0\u05DD \u05E7\u05D9\u05D9\u05DD, \u05D0\u05D7\u05E8\u05EA \u05D0\u05EA \u05D4\u05E1\u05D5\u05D2 \u05E2\u05DD \u05D4\u05DB\u05D9 \u05D4\u05E8\u05D1\u05D4 \u05E1\u05E7\u05D9\u05E8\u05D5\u05EA \u05DE\u05EA\u05D5\u05D9\u05D2\u05D5\u05EA. \u05E1\u05E7\u05D9\u05E8\u05D5\u05EA \u05D1\u05DC\u05D9 \u05EA\u05D2\u05D9\u05EA \u05DE\u05D4\u05E1\u05D5\u05D2 \u05E9\u05E0\u05D1\u05D7\u05E8 \u05DE\u05D5\u05E4\u05D9\u05E2\u05D5\u05EA \u05EA\u05D7\u05EA \u05DC\u05D0 \u05DE\u05E9\u05D5\u05D9\u05DA.',
+  "tags.currentOnly": "\u05E8\u05E7 {tag} \u05D4\u05E0\u05D5\u05DB\u05D7\u05D9",
+  "tags.currentTitle": "\u05D4\u05E6\u05D2 \u05E8\u05E7 \u05E1\u05E7\u05D9\u05E8\u05D5\u05EA \u05E9\u05EA\u05D5\u05D9\u05D2\u05D5 \u05E2\u05DD \u05EA\u05D2\u05D9\u05EA \u05D1\u05E8\u05D9\u05E8\u05EA \u05D4\u05DE\u05D7\u05D3\u05DC \u05E9\u05DC \u05D4\u05EA\u05D9\u05E7\u05D9\u05D9\u05D4 \u05D4\u05E0\u05D5\u05DB\u05D7\u05D9\u05EA",
+  "tags.currentBadge": "\u25CF \u05E0\u05D5\u05DB\u05D7\u05D9",
+  "tags.unassigned": "\u05DC\u05D0 \u05DE\u05E9\u05D5\u05D9\u05DA {kind} ({count})",
+  "tags.unassignedNote": "\u05E1\u05E7\u05D9\u05E8\u05D5\u05EA \u05D1\u05DC\u05D9 \u05EA\u05D2\u05D9\u05EA {kind}",
+  "tags.unassignedAll": "\u05DC\u05D0 \u05DE\u05E9\u05D5\u05D9\u05DA ({count})",
+  "tags.unassignedAllNote": "\u05E2\u05D3\u05D9\u05D9\u05DF \u05D0\u05D9\u05DF \u05EA\u05D2\u05D9\u05D5\u05EA. \u05D4\u05D5\u05E1\u05D9\u05E4\u05D5 \u05EA\u05D2\u05D9\u05D5\u05EA \u05E2\u05DD \uFF0B \u05D1\u05DB\u05E8\u05D8\u05D9\u05E1 \u05D5\u05D4\u05E1\u05E7\u05D9\u05E8\u05D5\u05EA \u05D9\u05E7\u05D5\u05D1\u05E6\u05D5 \u05DC\u05E4\u05D9 \u05EA\u05D2\u05D9\u05EA \u05D0\u05D5\u05D8\u05D5\u05DE\u05D8\u05D9\u05EA.",
+  "tags.groupStats": "{count} \u05E1\u05E7\u05D9\u05E8\u05D5\u05EA \xB7 \u05D1-{projects} \u05E4\u05E8\u05D5\u05D9\u05E7\u05D8\u05D9\u05DD",
+  "tags.groupStatsCount": "{count} \u05E1\u05E7\u05D9\u05E8\u05D5\u05EA",
+  "tags.filtering": "\u05E1\u05D9\u05E0\u05D5\u05DF:",
+  "tags.clearFilter": "\u05E0\u05D9\u05E7\u05D5\u05D9 \u05D4\u05DE\u05E1\u05E0\u05DF",
+  "tags.clearAll": "\u05E0\u05D9\u05E7\u05D5\u05D9 \u05DE\u05E1\u05E0\u05E0\u05D9\u05DD \u05D5\u05D7\u05D9\u05E4\u05D5\u05E9",
+  "tags.emptyTitle": "\u05D0\u05D9\u05DF \u05E1\u05E7\u05D9\u05E8\u05D5\u05EA \u05EA\u05D5\u05D0\u05DE\u05D5\u05EA",
+  "tags.emptySub": "\u05D0\u05D9\u05DF \u05E1\u05E7\u05D9\u05E8\u05D5\u05EA \u05E9\u05EA\u05D5\u05D0\u05DE\u05D5\u05EA \u05DC\u05DE\u05E1\u05E0\u05DF \u05D4\u05EA\u05D2\u05D9\u05D5\u05EA \u05D4\u05E0\u05D5\u05DB\u05D7\u05D9, \u05DC\u05E9\u05D0\u05D9\u05DC\u05EA\u05EA \u05D4\u05D7\u05D9\u05E4\u05D5\u05E9 \u05D0\u05D5 \u05DC\u05DE\u05E1\u05E0\u05DF \u05D4\u05E0\u05D5\u05DB\u05D7\u05D9 \u05D1\u05DC\u05D1\u05D3. \u05E0\u05E1\u05D5 \u05DC\u05E0\u05E7\u05D5\u05EA \u05D0\u05D5\u05EA\u05DD.",
+  "tags.emptyNoTags": "\u05E2\u05D3\u05D9\u05D9\u05DF \u05D0\u05D9\u05DF \u05E1\u05E7\u05D9\u05E8\u05D5\u05EA \u05DE\u05EA\u05D5\u05D9\u05D2\u05D5\u05EA",
+  "tags.emptyNoTagsHint": "\u05E6\u05E8\u05D5 \u05E1\u05E7\u05D9\u05E8\u05D4 \u05E2\u05DD \u05EA\u05D2\u05D9\u05D5\u05EA, \u05D0\u05D5 \u05D4\u05D5\u05E1\u05D9\u05E4\u05D5 \u05EA\u05D2\u05D9\u05D5\u05EA \u05DE\u05EA\u05E6\u05D5\u05D2\u05EA \u05DC\u05E4\u05D9 \u05EA\u05D2\u05D9\u05D5\u05EA \u05DC\u05D0\u05D7\u05E8 \u05D9\u05E6\u05D9\u05E8\u05EA\u05D4.",
+  "tags.loadFailed": "\u05D8\u05E2\u05D9\u05E0\u05EA \u05D4\u05E1\u05E7\u05D9\u05E8\u05D5\u05EA \u05E0\u05DB\u05E9\u05DC\u05D4: {error}",
+  "tags.searchPlaceholder": "\u05D7\u05D9\u05E4\u05D5\u05E9 \u05DB\u05D5\u05EA\u05E8\u05D5\u05EA\u2026",
+  "tags.addPlaceholder": "kind:value, \u05D4\u05E7\u05D9\u05E9\u05D5 Enter \u05DC\u05D4\u05D5\u05E1\u05E4\u05D4",
+  "tags.addButton": "\u05D4\u05D5\u05E1\u05E4\u05D4",
+  "tags.addHint": "\u05E1\u05D5\u05D2 \u05D1\u05D0\u05D5\u05EA\u05D9\u05D5\u05EA \u05E7\u05D8\u05E0\u05D5\u05EA + \u05E0\u05E7\u05D5\u05D3\u05EA\u05D9\u05D9\u05DD + \u05E2\u05E8\u05DA, \u05DC\u05DE\u05E9\u05DC pr:12, repo:demo",
+  "tags.invalidFormat": "\u05E4\u05D5\u05E8\u05DE\u05D8 \u05DC\u05D0 \u05EA\u05E7\u05D9\u05DF: \u05E0\u05D3\u05E8\u05E9 kind:value.",
+  "tags.duplicate": "\u05D4\u05EA\u05D2\u05D9\u05EA \u05DB\u05D1\u05E8 \u05E7\u05D9\u05D9\u05DE\u05EA.",
+  "tags.limit": "\u05DC\u05E1\u05E7\u05D9\u05E8\u05D4 \u05D9\u05DB\u05D5\u05DC\u05D5\u05EA \u05DC\u05D4\u05D9\u05D5\u05EA \u05E2\u05D3 {max} \u05EA\u05D2\u05D9\u05D5\u05EA.",
+  "tags.saved": "\u05E0\u05E9\u05DE\u05E8",
+  "tags.saveFailed": "\u05E9\u05DE\u05D9\u05E8\u05EA \u05D4\u05EA\u05D2\u05D9\u05D5\u05EA \u05E0\u05DB\u05E9\u05DC\u05D4: {error}",
+  "tags.removeTitle": "\u05D4\u05E1\u05E8\u05EA \u05D4\u05EA\u05D2\u05D9\u05EA {tag}",
+  "tags.noTagsOnReview": "\u05D0\u05D9\u05DF \u05EA\u05D2\u05D9\u05D5\u05EA",
+  "tags.reviewsPane": "\u05E1\u05E7\u05D9\u05E8\u05D5\u05EA",
+  "tags.collapseList": "\u05DB\u05D9\u05D5\u05D5\u05E5 \u05D4\u05E8\u05E9\u05D9\u05DE\u05D4",
+  "tags.expandList": "\u05D4\u05E8\u05D7\u05D1\u05EA \u05D4\u05E8\u05E9\u05D9\u05DE\u05D4",
+  "tags.collapseGroup": "\u05DB\u05D9\u05D5\u05D5\u05E5 \u05D4\u05E7\u05D1\u05D5\u05E6\u05D4",
+  "tags.expandGroup": "\u05D4\u05E8\u05D7\u05D1\u05EA \u05D4\u05E7\u05D1\u05D5\u05E6\u05D4",
+  "tags.loading": "\u05D8\u05D5\u05E2\u05DF \u05E1\u05E7\u05D9\u05E8\u05D5\u05EA\u2026",
+  "tags.projectPill": "\u05E4\u05E8\u05D5\u05D9\u05E7\u05D8:",
   "explain.placeholder": '\u05D0\u05D9\u05D6\u05D5 \u05D6\u05E8\u05D9\u05DE\u05EA \u05E0\u05EA\u05D5\u05E0\u05D9\u05DD \u05DC\u05D4\u05E6\u05D9\u05D2 \u05D1\u05EA\u05E8\u05E9\u05D9\u05DD? (\u05DC\u05DE\u05E9\u05DC: "\u05D4\u05E2\u05D1\u05E8\u05EA \u05D0\u05D7\u05E8\u05D9\u05D5\u05EA \u05E2\u05DC \u05DE\u05E8\u05DB\u05D6 \u05E2\u05DC\u05D5\u05EA")',
   "explain.draftPrompt": "\u05E0\u05D9\u05E1\u05D5\u05D7 \u05D4\u05E0\u05D7\u05D9\u05D4",
   "explain.cancel": "\u05D1\u05D9\u05D8\u05D5\u05DC",
@@ -4593,7 +5180,8 @@ var HE = {
   "serviceError.PATH_ESCAPES_PROJECT": "\u05D4\u05E0\u05EA\u05D9\u05D1 \u05D7\u05D5\u05E8\u05D2 \u05DE\u05EA\u05D9\u05E7\u05D9\u05D9\u05EA \u05D4\u05E4\u05E8\u05D5\u05D9\u05E7\u05D8.",
   "serviceError.SYMLINK_ESCAPES_PROJECT": "\u05D9\u05E2\u05D3 \u05D4\u05E7\u05D9\u05E9\u05D5\u05E8 \u05D4\u05E1\u05DE\u05DC\u05D9 \u05E0\u05DE\u05E6\u05D0 \u05DE\u05D7\u05D5\u05E5 \u05DC\u05EA\u05D9\u05E7\u05D9\u05D9\u05EA \u05D4\u05E4\u05E8\u05D5\u05D9\u05E7\u05D8.",
   "serviceError.FILE_NOT_FOUND": "\u05D4\u05E7\u05D5\u05D1\u05E5 \u05DC\u05D0 \u05E0\u05DE\u05E6\u05D0: {path}",
-  "serviceError.NOT_REGULAR_FILE": "\u05D4\u05D9\u05E2\u05D3 \u05D0\u05D9\u05E0\u05D5 \u05E7\u05D5\u05D1\u05E5 \u05E8\u05D2\u05D9\u05DC: {path}"
+  "serviceError.NOT_REGULAR_FILE": "\u05D4\u05D9\u05E2\u05D3 \u05D0\u05D9\u05E0\u05D5 \u05E7\u05D5\u05D1\u05E5 \u05E8\u05D2\u05D9\u05DC: {path}",
+  "serviceError.INVALID_TAGS": "\u05EA\u05D2\u05D9\u05D5\u05EA \u05DC\u05D0 \u05EA\u05E7\u05D9\u05E0\u05D5\u05EA."
 };
 
 // src/shared/locales/it.ts
@@ -4688,6 +5276,47 @@ var IT = {
   "list.decisions_many": "{count} decisioni",
   "list.explainPlaceholder": "Spiega un flusso di dati\u2026",
   "list.explainButton": "Spiega",
+  "tags.viewByProject": "Per progetto",
+  "tags.viewByTags": "Per tag",
+  "tags.viewToggleTitle": "Alterna tra la vista per progetto e la vista per tag",
+  "tags.groupBy": "Raggruppa per",
+  "tags.groupAuto": "Automatico",
+  "tags.groupHint": 'Automatico sceglie "task" se presente, altrimenti il tipo con il maggior numero di revisioni con tag. Le revisioni senza tag del tipo selezionato compaiono in Non assegnato.',
+  "tags.currentOnly": "Solo {tag} corrente",
+  "tags.currentTitle": "Mostra solo le revisioni con il tag predefinito della directory corrente",
+  "tags.currentBadge": "\u25CF Corrente",
+  "tags.unassigned": "Non assegnato {kind} ({count})",
+  "tags.unassignedNote": "Revisioni senza tag {kind}",
+  "tags.unassignedAll": "Non assegnato ({count})",
+  "tags.unassignedAllNote": "Ancora nessun tag. Aggiungi tag con \uFF0B su una scheda e le revisioni verranno raggruppate automaticamente per tag.",
+  "tags.groupStats": "{count} revisioni \xB7 su {projects} progetti",
+  "tags.groupStatsCount": "{count} revisioni",
+  "tags.filtering": "Filtro:",
+  "tags.clearFilter": "Rimuovi filtro",
+  "tags.clearAll": "Rimuovi filtri e ricerca",
+  "tags.emptyTitle": "Nessuna revisione corrispondente",
+  "tags.emptySub": "Nessuna revisione corrisponde al filtro tag attuale, alla ricerca o al filtro solo corrente. Prova a rimuoverli.",
+  "tags.emptyNoTags": "Ancora nessuna revisione con tag",
+  "tags.emptyNoTagsHint": "Crea una revisione con tag oppure, dopo averla creata, aggiungi tag dalla vista Per tag.",
+  "tags.loadFailed": "Caricamento delle revisioni non riuscito: {error}",
+  "tags.searchPlaceholder": "Cerca titoli\u2026",
+  "tags.addPlaceholder": "kind:value, premi Invio per aggiungere",
+  "tags.addButton": "Aggiungi",
+  "tags.addHint": "Tipo in minuscolo + due punti + valore, es. pr:12, repo:demo",
+  "tags.invalidFormat": "Formato non valido: previsto kind:value.",
+  "tags.duplicate": "Il tag esiste gi\xE0.",
+  "tags.limit": "Una revisione pu\xF2 avere al massimo {max} tag.",
+  "tags.saved": "Salvato",
+  "tags.saveFailed": "Salvataggio dei tag non riuscito: {error}",
+  "tags.removeTitle": "Rimuovi tag {tag}",
+  "tags.noTagsOnReview": "Nessun tag",
+  "tags.reviewsPane": "Revisioni",
+  "tags.collapseList": "Comprimi elenco",
+  "tags.expandList": "Espandi elenco",
+  "tags.collapseGroup": "Comprimi gruppo",
+  "tags.expandGroup": "Espandi gruppo",
+  "tags.loading": "Caricamento revisioni\u2026",
+  "tags.projectPill": "Progetto:",
   "explain.placeholder": "Quale flusso di dati deve disegnare l'agente? (es. \xABpassaggio di consegne tra centri di costo\xBB)",
   "explain.draftPrompt": "Prepara prompt",
   "explain.cancel": "Annulla",
@@ -4894,7 +5523,8 @@ var IT = {
   "serviceError.PATH_ESCAPES_PROJECT": "Il percorso \xE8 esterno alla directory del progetto.",
   "serviceError.SYMLINK_ESCAPES_PROJECT": "La destinazione del collegamento simbolico \xE8 esterna alla directory del progetto.",
   "serviceError.FILE_NOT_FOUND": "File non trovato: {path}",
-  "serviceError.NOT_REGULAR_FILE": "La destinazione non \xE8 un file regolare: {path}"
+  "serviceError.NOT_REGULAR_FILE": "La destinazione non \xE8 un file regolare: {path}",
+  "serviceError.INVALID_TAGS": "Tag non validi."
 };
 
 // src/shared/locales/gl.ts
@@ -4989,6 +5619,47 @@ var GL = {
   "list.decisions_many": "{count} decisi\xF3ns",
   "list.explainPlaceholder": "Explicar un fluxo de datos\u2026",
   "list.explainButton": "Explicar",
+  "tags.viewByProject": "Por proxecto",
+  "tags.viewByTags": "Por etiquetas",
+  "tags.viewToggleTitle": "Alternar entre a vista por proxecto e a vista por etiquetas",
+  "tags.groupBy": "Agrupar por",
+  "tags.groupAuto": "Autom\xE1tico",
+  "tags.groupHint": 'Autom\xE1tico elixe "task" cando existe, se non o tipo con m\xE1is revisi\xF3ns etiquetadas. As revisi\xF3ns sen etiqueta do tipo seleccionado aparecen en Sen asignar.',
+  "tags.currentOnly": "S\xF3 {tag} actual",
+  "tags.currentTitle": "Mostrar s\xF3 as revisi\xF3ns etiquetadas coa etiqueta predeterminada do directorio actual",
+  "tags.currentBadge": "\u25CF Actual",
+  "tags.unassigned": "Sen asignar {kind} ({count})",
+  "tags.unassignedNote": "Revisi\xF3ns sen etiqueta {kind}",
+  "tags.unassignedAll": "Sen asignar ({count})",
+  "tags.unassignedAllNote": "A\xEDnda non hai etiquetas. Engade etiquetas con \uFF0B nunha tarxeta e as revisi\xF3ns agruparanse por etiqueta automaticamente.",
+  "tags.groupStats": "{count} revisi\xF3ns \xB7 en {projects} proxectos",
+  "tags.groupStatsCount": "{count} revisi\xF3ns",
+  "tags.filtering": "Filtrando:",
+  "tags.clearFilter": "Quitar filtro",
+  "tags.clearAll": "Quitar filtros e busca",
+  "tags.emptyTitle": "Non hai revisi\xF3ns coincidentes",
+  "tags.emptySub": "Ningunha revisi\xF3n coincide co filtro de etiquetas actual, a busca ou o filtro de s\xF3 actual. Proba a quitalos.",
+  "tags.emptyNoTags": "A\xEDnda non hai revisi\xF3ns etiquetadas",
+  "tags.emptyNoTagsHint": "Crea unha revisi\xF3n con etiquetas ou engade etiquetas desde a vista Por etiquetas despois de creala.",
+  "tags.loadFailed": "Non se puideron cargar as revisi\xF3ns: {error}",
+  "tags.searchPlaceholder": "Buscar t\xEDtulos\u2026",
+  "tags.addPlaceholder": "kind:value, preme Enter para engadir",
+  "tags.addButton": "Engadir",
+  "tags.addHint": "Tipo en min\xFAsculas + dous puntos + valor, p. ex. pr:12, repo:demo",
+  "tags.invalidFormat": "Formato non v\xE1lido: agard\xE1base kind:value.",
+  "tags.duplicate": "A etiqueta xa existe.",
+  "tags.limit": "Unha revisi\xF3n pode ter como m\xE1ximo {max} etiquetas.",
+  "tags.saved": "Gardado",
+  "tags.saveFailed": "Non se puideron gardar as etiquetas: {error}",
+  "tags.removeTitle": "Quitar etiqueta {tag}",
+  "tags.noTagsOnReview": "Sen etiquetas",
+  "tags.reviewsPane": "Revisi\xF3ns",
+  "tags.collapseList": "Contraer lista",
+  "tags.expandList": "Expandir lista",
+  "tags.collapseGroup": "Contraer grupo",
+  "tags.expandGroup": "Expandir grupo",
+  "tags.loading": "Cargando revisi\xF3ns\u2026",
+  "tags.projectPill": "Proxecto:",
   "explain.placeholder": "Que fluxo de datos debe debuxar o axente? (p. ex., \xABfluxo de traspaso dun centro de custos\xBB)",
   "explain.draftPrompt": "Preparar solicitude",
   "explain.cancel": "Cancelar",
@@ -5195,7 +5866,8 @@ var GL = {
   "serviceError.PATH_ESCAPES_PROJECT": "A ruta sae do directorio do proxecto.",
   "serviceError.SYMLINK_ESCAPES_PROJECT": "O destino da ligaz\xF3n simb\xF3lica est\xE1 f\xF3ra do directorio do proxecto.",
   "serviceError.FILE_NOT_FOUND": "Non se atopou o ficheiro: {path}",
-  "serviceError.NOT_REGULAR_FILE": "O destino non \xE9 un ficheiro normal: {path}"
+  "serviceError.NOT_REGULAR_FILE": "O destino non \xE9 un ficheiro normal: {path}",
+  "serviceError.INVALID_TAGS": "Etiquetas non v\xE1lidas."
 };
 
 // src/shared/i18n.ts
@@ -5316,6 +5988,47 @@ var EN = {
   "list.decisions_many": "{count} decisions",
   "list.explainPlaceholder": "Explain a data flow\u2026",
   "list.explainButton": "Explain",
+  "tags.viewByProject": "By Project",
+  "tags.viewByTags": "By Tags",
+  "tags.viewToggleTitle": "Switch between project view and tag view",
+  "tags.groupBy": "Group by",
+  "tags.groupAuto": "Auto",
+  "tags.groupHint": 'Auto picks "task" when present, otherwise the kind with the most tagged reviews. Reviews without a tag of the selected kind appear under Unassigned.',
+  "tags.currentOnly": "Only current {tag}",
+  "tags.currentTitle": "Show only reviews tagged with the current directory default tag",
+  "tags.currentBadge": "\u25CF Current",
+  "tags.unassigned": "Unassigned {kind} ({count})",
+  "tags.unassignedNote": "Reviews without a {kind} tag",
+  "tags.unassignedAll": "Unassigned ({count})",
+  "tags.unassignedAllNote": "No tags yet. Add tags with \uFF0B on a card and reviews will be grouped by tag automatically.",
+  "tags.groupStats": "{count} reviews \xB7 across {projects} projects",
+  "tags.groupStatsCount": "{count} reviews",
+  "tags.filtering": "Filtering:",
+  "tags.clearFilter": "Clear filter",
+  "tags.clearAll": "Clear filters & search",
+  "tags.emptyTitle": "No matching reviews",
+  "tags.emptySub": "No reviews match the current tag filter, search query, or current-only filter. Try clearing them.",
+  "tags.emptyNoTags": "No tagged reviews yet",
+  "tags.emptyNoTagsHint": "Create a review with tags, or add tags from the By Tags view after creating one.",
+  "tags.loadFailed": "Failed to load reviews: {error}",
+  "tags.searchPlaceholder": "Search titles\u2026",
+  "tags.addPlaceholder": "kind:value, press Enter to add",
+  "tags.addButton": "Add",
+  "tags.addHint": "Lowercase kind + colon + value, e.g. pr:12, repo:demo",
+  "tags.invalidFormat": "Invalid format: expected kind:value.",
+  "tags.duplicate": "Tag already exists.",
+  "tags.limit": "A review can have at most {max} tags.",
+  "tags.saved": "Saved",
+  "tags.saveFailed": "Failed to save tags: {error}",
+  "tags.removeTitle": "Remove tag {tag}",
+  "tags.noTagsOnReview": "No tags",
+  "tags.reviewsPane": "Reviews",
+  "tags.collapseList": "Collapse list",
+  "tags.expandList": "Expand list",
+  "tags.collapseGroup": "Collapse group",
+  "tags.expandGroup": "Expand group",
+  "tags.loading": "Loading reviews\u2026",
+  "tags.projectPill": "Project:",
   "explain.placeholder": 'What data flow should the agent draw? (e.g. "cost-centre handover flow")',
   "explain.draftPrompt": "Draft Prompt",
   "explain.cancel": "Cancel",
@@ -5522,7 +6235,8 @@ var EN = {
   "serviceError.PATH_ESCAPES_PROJECT": "Path escapes project directory.",
   "serviceError.SYMLINK_ESCAPES_PROJECT": "Symlink target escapes project directory.",
   "serviceError.FILE_NOT_FOUND": "File not found: {path}",
-  "serviceError.NOT_REGULAR_FILE": "Target is not a regular file: {path}"
+  "serviceError.NOT_REGULAR_FILE": "Target is not a regular file: {path}",
+  "serviceError.INVALID_TAGS": "Invalid tags."
 };
 var TABLES = {
   en: EN,
@@ -6845,22 +7559,522 @@ var LIVE_LOOP_DECISION_INSTRUCTION = [
 
 // src/shared/storage.ts
 import crypto from "node:crypto";
-import fs2 from "node:fs";
+import fs3 from "node:fs";
 import os from "node:os";
+import path2 from "node:path";
+
+// src/service/git.ts
+import { execFile } from "node:child_process";
+import fs2 from "node:fs";
 import path from "node:path";
+import { promisify } from "node:util";
+var execFileAsync = promisify(execFile);
+var GIT_REF_PATTERN = /^[a-zA-Z0-9._/\-~^]+$/;
+var MAX_SNIPPET_LINES = 400;
+var DEFAULT_SNIPPET_WINDOW = 40;
+var BadRequestError = class extends Error {
+  status = 400;
+  code;
+  params;
+  constructor(message, code, params) {
+    super(message);
+    this.name = "BadRequestError";
+    this.code = code;
+    if (params) this.params = params;
+  }
+};
+var PathTraversalError = class extends Error {
+  status = 403;
+  code;
+  params;
+  constructor(message, code, params) {
+    super(message);
+    this.name = "PathTraversalError";
+    this.code = code;
+    if (params) this.params = params;
+  }
+};
+var NotFoundError = class extends Error {
+  status = 404;
+  code;
+  params;
+  constructor(message, code, params) {
+    super(message);
+    this.name = "NotFoundError";
+    this.code = code;
+    if (params) this.params = params;
+  }
+};
+function isValidGitRef(ref) {
+  if (!ref || ref.length > 200) return false;
+  if (ref.startsWith("-")) return false;
+  if (ref.includes("..")) return false;
+  if (ref.endsWith("/") || ref.endsWith(".lock")) return false;
+  return GIT_REF_PATTERN.test(ref);
+}
+function resolveSafeProjectPath(projectDir, relPath) {
+  if (!relPath || relPath.includes("\0") || path.isAbsolute(relPath)) {
+    throw new PathTraversalError("Invalid relative file path.", "INVALID_FILE_PATH");
+  }
+  const root = path.resolve(projectDir);
+  const resolved = path.resolve(root, relPath);
+  const rootPrefix = root.endsWith(path.sep) ? root : `${root}${path.sep}`;
+  if (!resolved.startsWith(rootPrefix)) {
+    throw new PathTraversalError("Path escapes project directory.", "PATH_ESCAPES_PROJECT");
+  }
+  try {
+    const realRoot = fs2.realpathSync(root);
+    const realTarget = fs2.realpathSync(resolved);
+    const realPrefix = realRoot.endsWith(path.sep) ? realRoot : `${realRoot}${path.sep}`;
+    if (!realTarget.startsWith(realPrefix)) {
+      throw new PathTraversalError("Symlink target escapes project directory.", "SYMLINK_ESCAPES_PROJECT");
+    }
+  } catch (err2) {
+    if (err2?.code !== "ENOENT") {
+      throw err2;
+    }
+  }
+  return resolved;
+}
+async function execGit(projectDir, args2) {
+  const { stdout } = await execFileAsync("git", args2, {
+    cwd: path.resolve(projectDir),
+    maxBuffer: 16 * 1024 * 1024,
+    env: {
+      ...process.env,
+      GIT_OPTIONAL_LOCKS: "0"
+    }
+  });
+  return stdout;
+}
+function mapGitStatus(code) {
+  if (code.startsWith("A")) return "added";
+  if (code.startsWith("D")) return "deleted";
+  if (code.startsWith("R")) return "renamed";
+  return "modified";
+}
+function parseNameStatusZ(output) {
+  const statuses = /* @__PURE__ */ new Map();
+  const tokens = output.split("\0");
+  let i2 = 0;
+  while (i2 < tokens.length) {
+    const code = tokens[i2++];
+    if (!code) continue;
+    if (code.startsWith("R") || code.startsWith("C")) {
+      const _oldPath = tokens[i2++];
+      const newPath = tokens[i2++];
+      if (newPath) statuses.set(newPath, mapGitStatus(code));
+    } else {
+      const filePath = tokens[i2++];
+      if (filePath) statuses.set(filePath, mapGitStatus(code));
+    }
+  }
+  return statuses;
+}
+function parseNumstatZ(output) {
+  const results = [];
+  const tokens = output.split("\0");
+  let i2 = 0;
+  while (i2 < tokens.length) {
+    const record = tokens[i2++];
+    if (!record) continue;
+    const [addRaw, delRaw, pathRest] = record.split("	");
+    const additions = addRaw === "-" ? 0 : Number.parseInt(addRaw ?? "0", 10) || 0;
+    const deletions = delRaw === "-" ? 0 : Number.parseInt(delRaw ?? "0", 10) || 0;
+    if (pathRest === "") {
+      const _oldPath = tokens[i2++];
+      const newPath = tokens[i2++];
+      if (newPath) {
+        results.push({ filePath: newPath, additions, deletions });
+      }
+    } else if (pathRest !== void 0) {
+      results.push({ filePath: pathRest, additions, deletions });
+    }
+  }
+  return results;
+}
+function splitRawDiffByFile(rawOutput) {
+  const diffs = /* @__PURE__ */ new Map();
+  if (!rawOutput.trim()) return diffs;
+  const chunks = rawOutput.split(/^diff --git /m);
+  for (const chunk of chunks) {
+    if (!chunk.trim()) continue;
+    const fullChunk = `diff --git ${chunk}`;
+    const lines = fullChunk.split("\n");
+    let targetPath = null;
+    for (const line of lines.slice(0, 12)) {
+      if (line.startsWith("+++ b/")) {
+        targetPath = line.slice(6).trim();
+        break;
+      }
+      if (line.startsWith("rename to ")) {
+        targetPath = line.slice(10).trim();
+      }
+    }
+    if (!targetPath) {
+      for (const line of lines.slice(0, 12)) {
+        if (line.startsWith("--- a/")) {
+          targetPath = line.slice(6).trim();
+          break;
+        }
+      }
+    }
+    if (!targetPath) {
+      const headerMatch = lines[0]?.match(/^diff --git a\/.+ b\/(.+)$/);
+      if (headerMatch?.[1]) {
+        targetPath = headerMatch[1].trim();
+      }
+    }
+    if (targetPath) {
+      diffs.set(targetPath, fullChunk.trimEnd());
+    }
+  }
+  return diffs;
+}
+async function getReviewDiff(projectDir, baseRef, headRef, fileFilter) {
+  if (!isValidGitRef(baseRef)) {
+    throw new BadRequestError(`Invalid baseRef "${baseRef}".`, "INVALID_BASE_REF", { ref: baseRef });
+  }
+  if (!isValidGitRef(headRef)) {
+    throw new BadRequestError(`Invalid headRef "${headRef}".`, "INVALID_HEAD_REF", { ref: headRef });
+  }
+  let normalizedFilter;
+  if (fileFilter && fileFilter.trim()) {
+    resolveSafeProjectPath(projectDir, fileFilter.trim());
+    normalizedFilter = fileFilter.trim().replace(/\\/g, "/");
+  }
+  const range = `${baseRef}...${headRef}`;
+  const pathArgs = normalizedFilter ? ["--", normalizedFilter] : [];
+  const [nameStatusOut, numstatOut, rawDiffOut] = await Promise.all([
+    execGit(projectDir, ["diff", "--name-status", "-z", range, ...pathArgs]),
+    execGit(projectDir, ["diff", "--numstat", "-z", range, ...pathArgs]),
+    execGit(projectDir, ["diff", "--no-color", range, ...pathArgs])
+  ]);
+  const statuses = parseNameStatusZ(nameStatusOut);
+  const stats = parseNumstatZ(numstatOut);
+  const rawDiffs = splitRawDiffByFile(rawDiffOut);
+  const files = [];
+  const seen = /* @__PURE__ */ new Set();
+  for (const stat of stats) {
+    seen.add(stat.filePath);
+    files.push({
+      filePath: stat.filePath,
+      status: statuses.get(stat.filePath) ?? "modified",
+      additions: stat.additions,
+      deletions: stat.deletions,
+      rawDiff: rawDiffs.get(stat.filePath) ?? ""
+    });
+  }
+  for (const [filePath, status] of statuses) {
+    if (seen.has(filePath)) continue;
+    files.push({
+      filePath,
+      status,
+      additions: 0,
+      deletions: 0,
+      rawDiff: rawDiffs.get(filePath) ?? ""
+    });
+  }
+  return files;
+}
+async function tryResolveCommitSha(projectDir, ref) {
+  if (!isValidGitRef(ref)) return void 0;
+  try {
+    const sha = (await execGit(projectDir, ["rev-parse", "--verify", `${ref}^{commit}`])).trim();
+    return /^[0-9a-f]{7,40}$/i.test(sha) ? sha : void 0;
+  } catch {
+    return void 0;
+  }
+}
+async function resolveDefaultDiffRefs(projectDir, requestedBase, requestedHead) {
+  const trimmedHead = requestedHead?.trim();
+  if (trimmedHead && !isValidGitRef(trimmedHead)) {
+    throw new BadRequestError(`Invalid headRef "${trimmedHead}".`, "INVALID_HEAD_REF", { ref: trimmedHead });
+  }
+  const headRef = trimmedHead || "HEAD";
+  const trimmedBase = requestedBase?.trim();
+  if (trimmedBase && !isValidGitRef(trimmedBase)) {
+    throw new BadRequestError(`Invalid baseRef "${trimmedBase}".`, "INVALID_BASE_REF", { ref: trimmedBase });
+  }
+  const headSha = await tryResolveCommitSha(projectDir, headRef);
+  if (trimmedBase) {
+    return { baseRef: trimmedBase, headRef, ...headSha ? { headSha } : {} };
+  }
+  const candidates = [];
+  try {
+    const originSym = (await execGit(projectDir, ["symbolic-ref", "--short", "refs/remotes/origin/HEAD"])).trim();
+    if (originSym && isValidGitRef(originSym)) {
+      if (originSym.startsWith("origin/")) {
+        candidates.push(originSym.slice("origin/".length));
+      }
+      candidates.push(originSym);
+    }
+  } catch {
+  }
+  candidates.push("main", "master", "develop");
+  let baseRef;
+  let baseSha;
+  for (const candidate of candidates) {
+    const resolved = await tryResolveCommitSha(projectDir, candidate);
+    if (resolved) {
+      baseRef = candidate;
+      baseSha = resolved;
+      break;
+    }
+  }
+  if (!baseRef || headSha && baseSha === headSha && headRef === "HEAD") {
+    const parentSha = await tryResolveCommitSha(projectDir, "HEAD~1");
+    if (parentSha) {
+      baseRef = "HEAD~1";
+    }
+  }
+  return {
+    baseRef: baseRef ?? "main",
+    headRef,
+    ...headSha ? { headSha } : {}
+  };
+}
+async function getDiffStatSummary(projectDir, requestedBase, requestedHead) {
+  const { baseRef, headRef, headSha } = await resolveDefaultDiffRefs(
+    projectDir,
+    requestedBase,
+    requestedHead
+  );
+  const baseSha = await tryResolveCommitSha(projectDir, baseRef);
+  if (!headSha || !baseSha || baseSha === headSha) {
+    return { baseRef, headRef, ...headSha ? { headSha } : {}, entries: [] };
+  }
+  const range = `${baseRef}...${headRef}`;
+  const [nameStatusOut, numstatOut] = await Promise.all([
+    execGit(projectDir, ["diff", "--name-status", "-z", range]),
+    execGit(projectDir, ["diff", "--numstat", "-z", range])
+  ]);
+  const statuses = parseNameStatusZ(nameStatusOut);
+  const stats = parseNumstatZ(numstatOut);
+  const entries = [];
+  const seen = /* @__PURE__ */ new Set();
+  for (const stat of stats) {
+    seen.add(stat.filePath);
+    entries.push(stat);
+  }
+  for (const filePath of statuses.keys()) {
+    if (seen.has(filePath)) continue;
+    entries.push({ filePath, additions: 0, deletions: 0 });
+  }
+  return { baseRef, headRef, headSha, entries };
+}
+async function getReviewFreshness(projectDir, headRef, recordedHeadSha) {
+  if (!recordedHeadSha || !/^[0-9a-f]{7,40}$/i.test(recordedHeadSha) || !isValidGitRef(headRef)) {
+    return void 0;
+  }
+  let currentHeadSha;
+  try {
+    currentHeadSha = (await execGit(projectDir, ["rev-parse", "--verify", `${headRef}^{commit}`])).trim();
+  } catch {
+    return void 0;
+  }
+  if (!/^[0-9a-f]{7,40}$/i.test(currentHeadSha)) {
+    return void 0;
+  }
+  if (currentHeadSha.toLowerCase() === recordedHeadSha.toLowerCase()) {
+    return {
+      recordedHeadSha,
+      currentHeadSha,
+      isStale: false,
+      commitsBehind: 0
+    };
+  }
+  let commitsBehind = 1;
+  try {
+    const countRaw = (await execGit(projectDir, ["rev-list", "--count", `${recordedHeadSha}..${currentHeadSha}`])).trim();
+    const parsed = Number.parseInt(countRaw, 10);
+    if (Number.isFinite(parsed) && parsed >= 0) {
+      commitsBehind = parsed;
+    }
+  } catch {
+    commitsBehind = 1;
+  }
+  return {
+    recordedHeadSha,
+    currentHeadSha,
+    isStale: true,
+    commitsBehind
+  };
+}
+function readSafeProjectFile(projectDir, relPath) {
+  const safePath = resolveSafeProjectPath(projectDir, relPath);
+  let fd;
+  try {
+    fd = fs2.openSync(safePath, "r");
+  } catch (err2) {
+    const code = err2?.code;
+    if (code === "ENOENT") {
+      throw new NotFoundError(`File not found: ${relPath}`, "FILE_NOT_FOUND", { path: relPath });
+    }
+    if (code === "EISDIR") {
+      throw new BadRequestError(`Target is not a regular file: ${relPath}`, "NOT_REGULAR_FILE", { path: relPath });
+    }
+    throw err2;
+  }
+  try {
+    const stat = fs2.fstatSync(fd);
+    if (!stat.isFile()) {
+      throw new BadRequestError(`Target is not a regular file: ${relPath}`, "NOT_REGULAR_FILE", { path: relPath });
+    }
+    return fs2.readFileSync(fd, "utf8");
+  } finally {
+    fs2.closeSync(fd);
+  }
+}
+function readFileSnippet(projectDir, relPath, requestedStart, requestedEnd) {
+  const content = readSafeProjectFile(projectDir, relPath);
+  const allLines = content.split(/\r?\n/);
+  const totalLines = allLines.length;
+  const startLine = Math.max(1, Math.min(totalLines, Number.isFinite(requestedStart) ? Math.floor(requestedStart) : 1));
+  const rawEnd = requestedEnd !== void 0 && Number.isFinite(requestedEnd) ? Math.floor(requestedEnd) : startLine + DEFAULT_SNIPPET_WINDOW - 1;
+  const clampedEnd = Math.min(totalLines, Math.max(startLine, Math.min(rawEnd, startLine + MAX_SNIPPET_LINES - 1)));
+  const lines = [];
+  for (let ln = startLine; ln <= clampedEnd; ln++) {
+    lines.push({
+      lineNumber: ln,
+      text: allLines[ln - 1] ?? ""
+    });
+  }
+  return {
+    filePath: relPath.replace(/\\/g, "/"),
+    startLine,
+    endLine: clampedEnd,
+    totalLines,
+    lines
+  };
+}
+
+// src/shared/tags.ts
+var MAX_TAGS_PER_REVIEW = 32;
+var MAX_CONFIG_DEFAULT_TAGS = 16;
+var MAX_TAG_VALUE_LEN = 120;
+var MAX_TAG_LENGTH = 140;
+var MAX_AUTO_TAGS = 3;
+var TAG_KIND_RE = /^[a-z][a-z0-9-]{0,15}$/;
+var TAG_VALUE_RE = /^[^\x00-\x1f\x7f:\\]{1,120}$/;
+var DATE_VALUE_RE = /^\d{4}-\d{2}-\d{2}$/;
+var DEFAULT_TAGS_FILE = ".openchamber/whiteboard.json";
+function sanitizeTagValue(raw) {
+  return raw.replace(/[\x00-\x1f\x7f\\:\s]+/g, "-").replace(/^-+|-+$/g, "").slice(0, MAX_TAG_VALUE_LEN);
+}
+function normalizeTag(raw) {
+  if (typeof raw !== "string") return null;
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  const idx = trimmed.indexOf(":");
+  if (idx <= 0) return null;
+  const kind = trimmed.slice(0, idx).trim().toLowerCase();
+  const value = trimmed.slice(idx + 1).trim();
+  if (!TAG_KIND_RE.test(kind)) return null;
+  if (!TAG_VALUE_RE.test(value)) return null;
+  if (kind === "date" && !DATE_VALUE_RE.test(value)) return null;
+  const normalized = `${kind}:${value}`;
+  return normalized.length <= MAX_TAG_LENGTH ? normalized : null;
+}
+function normalizeTags(raw, max = MAX_TAGS_PER_REVIEW) {
+  if (!Array.isArray(raw)) return [];
+  const out2 = [];
+  const seen = /* @__PURE__ */ new Set();
+  for (const item of raw) {
+    if (out2.length >= max) break;
+    const normalized = normalizeTag(item);
+    if (!normalized || seen.has(normalized)) continue;
+    seen.add(normalized);
+    out2.push(normalized);
+  }
+  return out2;
+}
+function parseExplicitTags(input) {
+  if (input === void 0 || input === null) return { ok: true, tags: [] };
+  if (!Array.isArray(input)) return { ok: false, reason: "invalid" };
+  const out2 = [];
+  const seen = /* @__PURE__ */ new Set();
+  for (const item of input) {
+    if (typeof item !== "string") return { ok: false, reason: "invalid" };
+    const normalized = normalizeTag(item);
+    if (!normalized) return { ok: false, reason: "invalid" };
+    if (seen.has(normalized)) continue;
+    seen.add(normalized);
+    out2.push(normalized);
+  }
+  if (out2.length > MAX_TAGS_PER_REVIEW) return { ok: false, reason: "limit" };
+  return { ok: true, tags: out2 };
+}
+function buildAutoTags(projectDir, options) {
+  const tags = [];
+  const parts2 = projectDir.replace(/\\/g, "/").split("/").filter(Boolean);
+  const base = parts2.length > 0 ? parts2[parts2.length - 1] : projectDir;
+  const projectValue = sanitizeTagValue(base);
+  if (projectValue) {
+    const projectTag = normalizeTag(`project:${projectValue}`);
+    if (projectTag) tags.push(projectTag);
+  }
+  const now = options?.now ?? /* @__PURE__ */ new Date();
+  const year = String(now.getFullYear()).padStart(4, "0");
+  const month = String(now.getMonth() + 1).padStart(2, "0");
+  const day = String(now.getDate()).padStart(2, "0");
+  const dateTag = normalizeTag(`date:${year}-${month}-${day}`);
+  if (dateTag) tags.push(dateTag);
+  const sessionRaw = typeof options?.sessionId === "string" ? options.sessionId.trim() : "";
+  if (sessionRaw) {
+    const sessionTag = normalizeTag(`session:${sessionRaw}`);
+    if (sessionTag) tags.push(sessionTag);
+  }
+  return tags;
+}
+function dedupePreserveOrder(tags) {
+  const out2 = [];
+  const seen = /* @__PURE__ */ new Set();
+  for (const tag of tags) {
+    if (seen.has(tag)) continue;
+    seen.add(tag);
+    out2.push(tag);
+  }
+  return out2;
+}
+function mergeReviewTags(explicit, configDefaults, auto) {
+  const autoKept = normalizeTags(auto, MAX_AUTO_TAGS);
+  const autoSet = new Set(autoKept);
+  const prefix = dedupePreserveOrder([
+    ...normalizeTags(explicit, MAX_TAGS_PER_REVIEW),
+    ...normalizeTags(configDefaults, MAX_CONFIG_DEFAULT_TAGS)
+  ]).filter((tag) => !autoSet.has(tag));
+  const maxPrefix = Math.max(0, MAX_TAGS_PER_REVIEW - autoKept.length);
+  return [...prefix.slice(0, maxPrefix), ...autoKept];
+}
+function applyTagEdits(current, edits) {
+  const removeSet = new Set(normalizeTags(edits.remove, Number.MAX_SAFE_INTEGER));
+  const next = normalizeTags(current, Number.MAX_SAFE_INTEGER).filter((tag) => !removeSet.has(tag));
+  const seen = new Set(next);
+  for (const tag of normalizeTags(edits.add, Number.MAX_SAFE_INTEGER)) {
+    if (seen.has(tag)) continue;
+    seen.add(tag);
+    next.push(tag);
+  }
+  if (next.length > MAX_TAGS_PER_REVIEW) return { ok: false, reason: "limit" };
+  return { ok: true, tags: next };
+}
+
+// src/shared/storage.ts
+var DEFAULT_TAGS_MAX_BYTES = 64 * 1024;
 var REVIEW_ID_PATTERN = /^[a-zA-Z0-9_-]{1,80}$/;
 function getStoreRoot() {
   const override = process.env.OPENCHAMBER_WHITEBOARD_DIR?.trim();
   if (override) {
-    return path.resolve(override);
+    return path2.resolve(override);
   }
-  return path.join(os.homedir(), ".config", "openchamber", "whiteboard");
+  return path2.join(os.homedir(), ".config", "openchamber", "whiteboard");
 }
 function projectHash(projectDir) {
-  return crypto.createHash("sha256").update(path.resolve(projectDir)).digest("hex").slice(0, 16);
+  return crypto.createHash("sha256").update(path2.resolve(projectDir)).digest("hex").slice(0, 16);
 }
 function getProjectStoreDir(projectDir) {
-  return path.join(getStoreRoot(), projectHash(projectDir));
+  return path2.join(getStoreRoot(), projectHash(projectDir));
 }
 function isValidReviewId(id) {
   return REVIEW_ID_PATTERN.test(id);
@@ -6869,35 +8083,35 @@ function getReviewFilePath(projectDir, reviewId) {
   if (!isValidReviewId(reviewId)) {
     throw new Error(`Invalid reviewId "${reviewId}". Expected 1-80 chars of [a-zA-Z0-9_-].`);
   }
-  return path.join(getProjectStoreDir(projectDir), `${reviewId}.json`);
+  return path2.join(getProjectStoreDir(projectDir), `${reviewId}.json`);
 }
 function getExportFilePath(projectDir, reviewId, ext) {
   if (!isValidReviewId(reviewId)) {
     throw new Error(`Invalid reviewId "${reviewId}". Expected 1-80 chars of [a-zA-Z0-9_-].`);
   }
-  return path.join(getProjectStoreDir(projectDir), "exports", `${reviewId}.${ext}`);
+  return path2.join(getProjectStoreDir(projectDir), "exports", `${reviewId}.${ext}`);
 }
 function writeReview(review) {
   const targetPath = getReviewFilePath(review.projectDir, review.id);
-  const dir = path.dirname(targetPath);
-  fs2.mkdirSync(dir, { recursive: true });
+  const dir = path2.dirname(targetPath);
+  fs3.mkdirSync(dir, { recursive: true });
   const tempPath = `${targetPath}.${process.pid}.${crypto.randomBytes(4).toString("hex")}.tmp`;
-  fs2.writeFileSync(tempPath, `${JSON.stringify(review, null, 2)}
+  fs3.writeFileSync(tempPath, `${JSON.stringify(review, null, 2)}
 `, "utf8");
-  fs2.renameSync(tempPath, targetPath);
+  fs3.renameSync(tempPath, targetPath);
 }
 function writeExportArtifact(projectDir, reviewId, ext, content) {
   const targetPath = getExportFilePath(projectDir, reviewId, ext);
-  fs2.mkdirSync(path.dirname(targetPath), { recursive: true });
+  fs3.mkdirSync(path2.dirname(targetPath), { recursive: true });
   const tempPath = `${targetPath}.${process.pid}.${crypto.randomBytes(4).toString("hex")}.tmp`;
-  fs2.writeFileSync(tempPath, content, "utf8");
-  fs2.renameSync(tempPath, targetPath);
+  fs3.writeFileSync(tempPath, content, "utf8");
+  fs3.renameSync(tempPath, targetPath);
   return targetPath;
 }
 function readReview(projectDir, reviewId) {
   const targetPath = getReviewFilePath(projectDir, reviewId);
   try {
-    const raw = fs2.readFileSync(targetPath, "utf8");
+    const raw = fs3.readFileSync(targetPath, "utf8");
     return JSON.parse(raw);
   } catch (error) {
     const code = error?.code;
@@ -6908,6 +8122,7 @@ function readReview(projectDir, reviewId) {
   }
 }
 function toReviewSummary(review) {
+  const tags = Array.isArray(review.tags) ? normalizeTags(review.tags) : [];
   return {
     id: review.id,
     projectDir: review.projectDir,
@@ -6920,14 +8135,15 @@ function toReviewSummary(review) {
     createdAt: review.createdAt,
     updatedAt: review.updatedAt,
     ...review.parentReviewId ? { parentReviewId: review.parentReviewId } : {},
-    ...typeof review.stackOrder === "number" ? { stackOrder: review.stackOrder } : {}
+    ...typeof review.stackOrder === "number" ? { stackOrder: review.stackOrder } : {},
+    ...tags.length > 0 ? { tags } : {}
   };
 }
-function listReviews(projectDir) {
+function listReviews(projectDir, options) {
   const dir = getProjectStoreDir(projectDir);
   let entries;
   try {
-    entries = fs2.readdirSync(dir);
+    entries = fs3.readdirSync(dir);
   } catch (error) {
     const code = error?.code;
     if (code === "ENOENT") {
@@ -6935,19 +8151,63 @@ function listReviews(projectDir) {
     }
     throw error;
   }
+  const tagFilter = options?.tag;
   const summaries = [];
   for (const name2 of entries) {
     if (!name2.endsWith(".json")) continue;
     const reviewId = name2.slice(0, -5);
     if (!isValidReviewId(reviewId)) continue;
-    const fullPath = path.join(dir, name2);
+    const fullPath = path2.join(dir, name2);
     try {
-      const raw = fs2.readFileSync(fullPath, "utf8");
+      const raw = fs3.readFileSync(fullPath, "utf8");
       const parsed = JSON.parse(raw);
       if (parsed && typeof parsed.id === "string") {
-        summaries.push(toReviewSummary(parsed));
+        const summary = toReviewSummary(parsed);
+        if (tagFilter && !summary.tags?.includes(tagFilter)) continue;
+        summaries.push(summary);
       }
     } catch {
+    }
+  }
+  summaries.sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt));
+  return summaries;
+}
+function listAllReviews(options) {
+  const storeRoot = getStoreRoot();
+  let subdirs;
+  try {
+    subdirs = fs3.readdirSync(storeRoot, { withFileTypes: true });
+  } catch (error) {
+    const code = error?.code;
+    if (code === "ENOENT") return [];
+    throw error;
+  }
+  const tagFilter = options?.tag;
+  const summaries = [];
+  for (const dirent of subdirs) {
+    if (!dirent.isDirectory()) continue;
+    const projectStoreDir = path2.join(storeRoot, dirent.name);
+    let files;
+    try {
+      files = fs3.readdirSync(projectStoreDir);
+    } catch {
+      continue;
+    }
+    for (const fileName of files) {
+      if (!fileName.endsWith(".json")) continue;
+      const reviewId = fileName.slice(0, -5);
+      if (!isValidReviewId(reviewId)) continue;
+      try {
+        const raw = fs3.readFileSync(path2.join(projectStoreDir, fileName), "utf8");
+        const parsed = JSON.parse(raw);
+        if (!parsed || typeof parsed.id !== "string" || typeof parsed.projectDir !== "string") {
+          continue;
+        }
+        const summary = toReviewSummary(parsed);
+        if (tagFilter && !summary.tags?.includes(tagFilter)) continue;
+        summaries.push(summary);
+      } catch {
+      }
     }
   }
   summaries.sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt));
@@ -6957,7 +8217,7 @@ function listProjects() {
   const storeRoot = getStoreRoot();
   let subdirs;
   try {
-    subdirs = fs2.readdirSync(storeRoot, { withFileTypes: true });
+    subdirs = fs3.readdirSync(storeRoot, { withFileTypes: true });
   } catch (error) {
     const code = error?.code;
     if (code === "ENOENT") return [];
@@ -6966,10 +8226,10 @@ function listProjects() {
   const byProject = /* @__PURE__ */ new Map();
   for (const dirent of subdirs) {
     if (!dirent.isDirectory()) continue;
-    const projectStoreDir = path.join(storeRoot, dirent.name);
+    const projectStoreDir = path2.join(storeRoot, dirent.name);
     let files;
     try {
-      files = fs2.readdirSync(projectStoreDir);
+      files = fs3.readdirSync(projectStoreDir);
     } catch {
       continue;
     }
@@ -6978,12 +8238,12 @@ function listProjects() {
       const reviewId = fileName.slice(0, -5);
       if (!isValidReviewId(reviewId)) continue;
       try {
-        const raw = fs2.readFileSync(path.join(projectStoreDir, fileName), "utf8");
+        const raw = fs3.readFileSync(path2.join(projectStoreDir, fileName), "utf8");
         const parsed = JSON.parse(raw);
         if (!parsed || typeof parsed.id !== "string" || typeof parsed.projectDir !== "string") {
           continue;
         }
-        const projectDir = path.resolve(parsed.projectDir);
+        const projectDir = path2.resolve(parsed.projectDir);
         const updatedAt = typeof parsed.updatedAt === "string" ? parsed.updatedAt : parsed.createdAt ?? "";
         const existing = byProject.get(projectDir);
         if (!existing) {
@@ -7000,13 +8260,13 @@ function listProjects() {
   }
   const baseCounts = /* @__PURE__ */ new Map();
   for (const projectDir of byProject.keys()) {
-    const base = path.basename(projectDir) || projectDir;
+    const base = path2.basename(projectDir) || projectDir;
     baseCounts.set(base, (baseCounts.get(base) ?? 0) + 1);
   }
   const projects = [];
   for (const [projectDir, info2] of byProject.entries()) {
-    const base = path.basename(projectDir) || projectDir;
-    const parent = path.basename(path.dirname(projectDir));
+    const base = path2.basename(projectDir) || projectDir;
+    const parent = path2.basename(path2.dirname(projectDir));
     const disambiguated = (baseCounts.get(base) ?? 0) > 1 && parent ? `${parent}/${base}` : base;
     projects.push({
       projectDir,
@@ -7017,6 +8277,38 @@ function listProjects() {
   }
   projects.sort((a, b) => Date.parse(b.latestUpdatedAt) - Date.parse(a.latestUpdatedAt));
   return projects;
+}
+function readDefaultTags(projectDir) {
+  try {
+    const safePath = resolveSafeProjectPath(projectDir, DEFAULT_TAGS_FILE);
+    const stat = fs3.statSync(safePath);
+    if (!stat.isFile() || stat.size > DEFAULT_TAGS_MAX_BYTES) return [];
+    const raw = readSafeProjectFile(projectDir, DEFAULT_TAGS_FILE);
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return [];
+    const rawDefaults = parsed.defaultTags;
+    if (!Array.isArray(rawDefaults)) return [];
+    return normalizeTags(rawDefaults, MAX_CONFIG_DEFAULT_TAGS);
+  } catch {
+    return [];
+  }
+}
+function resolveNewReviewTags(projectDir, explicitTags, options) {
+  return mergeReviewTags(explicitTags, readDefaultTags(projectDir), buildAutoTags(projectDir, options));
+}
+function updateReviewTags(projectDir, reviewId, edits) {
+  const review = readReview(projectDir, reviewId);
+  if (!review) return null;
+  const result = applyTagEdits(normalizeTags(review.tags ?? []), edits);
+  if (!result.ok) return { ok: false, reason: result.reason };
+  if (result.tags.length === 0) {
+    delete review.tags;
+  } else {
+    review.tags = result.tags;
+  }
+  review.updatedAt = (/* @__PURE__ */ new Date()).toISOString();
+  writeReview(review);
+  return { ok: true, review };
 }
 
 // src/service/ast.ts
@@ -10971,392 +12263,6 @@ var Parser = class {
   }
 };
 
-// src/service/git.ts
-import { execFile } from "node:child_process";
-import fs3 from "node:fs";
-import path2 from "node:path";
-import { promisify } from "node:util";
-var execFileAsync = promisify(execFile);
-var GIT_REF_PATTERN = /^[a-zA-Z0-9._/\-~^]+$/;
-var MAX_SNIPPET_LINES = 400;
-var DEFAULT_SNIPPET_WINDOW = 40;
-var BadRequestError = class extends Error {
-  status = 400;
-  code;
-  params;
-  constructor(message, code, params) {
-    super(message);
-    this.name = "BadRequestError";
-    this.code = code;
-    if (params) this.params = params;
-  }
-};
-var PathTraversalError = class extends Error {
-  status = 403;
-  code;
-  params;
-  constructor(message, code, params) {
-    super(message);
-    this.name = "PathTraversalError";
-    this.code = code;
-    if (params) this.params = params;
-  }
-};
-var NotFoundError = class extends Error {
-  status = 404;
-  code;
-  params;
-  constructor(message, code, params) {
-    super(message);
-    this.name = "NotFoundError";
-    this.code = code;
-    if (params) this.params = params;
-  }
-};
-function isValidGitRef(ref) {
-  if (!ref || ref.length > 200) return false;
-  if (ref.startsWith("-")) return false;
-  if (ref.includes("..")) return false;
-  if (ref.endsWith("/") || ref.endsWith(".lock")) return false;
-  return GIT_REF_PATTERN.test(ref);
-}
-function resolveSafeProjectPath(projectDir, relPath) {
-  if (!relPath || relPath.includes("\0") || path2.isAbsolute(relPath)) {
-    throw new PathTraversalError("Invalid relative file path.", "INVALID_FILE_PATH");
-  }
-  const root = path2.resolve(projectDir);
-  const resolved = path2.resolve(root, relPath);
-  const rootPrefix = root.endsWith(path2.sep) ? root : `${root}${path2.sep}`;
-  if (!resolved.startsWith(rootPrefix)) {
-    throw new PathTraversalError("Path escapes project directory.", "PATH_ESCAPES_PROJECT");
-  }
-  try {
-    const realRoot = fs3.realpathSync(root);
-    const realTarget = fs3.realpathSync(resolved);
-    const realPrefix = realRoot.endsWith(path2.sep) ? realRoot : `${realRoot}${path2.sep}`;
-    if (!realTarget.startsWith(realPrefix)) {
-      throw new PathTraversalError("Symlink target escapes project directory.", "SYMLINK_ESCAPES_PROJECT");
-    }
-  } catch (err2) {
-    if (err2?.code !== "ENOENT") {
-      throw err2;
-    }
-  }
-  return resolved;
-}
-async function execGit(projectDir, args2) {
-  const { stdout } = await execFileAsync("git", args2, {
-    cwd: path2.resolve(projectDir),
-    maxBuffer: 16 * 1024 * 1024,
-    env: {
-      ...process.env,
-      GIT_OPTIONAL_LOCKS: "0"
-    }
-  });
-  return stdout;
-}
-function mapGitStatus(code) {
-  if (code.startsWith("A")) return "added";
-  if (code.startsWith("D")) return "deleted";
-  if (code.startsWith("R")) return "renamed";
-  return "modified";
-}
-function parseNameStatusZ(output) {
-  const statuses = /* @__PURE__ */ new Map();
-  const tokens = output.split("\0");
-  let i2 = 0;
-  while (i2 < tokens.length) {
-    const code = tokens[i2++];
-    if (!code) continue;
-    if (code.startsWith("R") || code.startsWith("C")) {
-      const _oldPath = tokens[i2++];
-      const newPath = tokens[i2++];
-      if (newPath) statuses.set(newPath, mapGitStatus(code));
-    } else {
-      const filePath = tokens[i2++];
-      if (filePath) statuses.set(filePath, mapGitStatus(code));
-    }
-  }
-  return statuses;
-}
-function parseNumstatZ(output) {
-  const results = [];
-  const tokens = output.split("\0");
-  let i2 = 0;
-  while (i2 < tokens.length) {
-    const record = tokens[i2++];
-    if (!record) continue;
-    const [addRaw, delRaw, pathRest] = record.split("	");
-    const additions = addRaw === "-" ? 0 : Number.parseInt(addRaw ?? "0", 10) || 0;
-    const deletions = delRaw === "-" ? 0 : Number.parseInt(delRaw ?? "0", 10) || 0;
-    if (pathRest === "") {
-      const _oldPath = tokens[i2++];
-      const newPath = tokens[i2++];
-      if (newPath) {
-        results.push({ filePath: newPath, additions, deletions });
-      }
-    } else if (pathRest !== void 0) {
-      results.push({ filePath: pathRest, additions, deletions });
-    }
-  }
-  return results;
-}
-function splitRawDiffByFile(rawOutput) {
-  const diffs = /* @__PURE__ */ new Map();
-  if (!rawOutput.trim()) return diffs;
-  const chunks = rawOutput.split(/^diff --git /m);
-  for (const chunk of chunks) {
-    if (!chunk.trim()) continue;
-    const fullChunk = `diff --git ${chunk}`;
-    const lines = fullChunk.split("\n");
-    let targetPath = null;
-    for (const line of lines.slice(0, 12)) {
-      if (line.startsWith("+++ b/")) {
-        targetPath = line.slice(6).trim();
-        break;
-      }
-      if (line.startsWith("rename to ")) {
-        targetPath = line.slice(10).trim();
-      }
-    }
-    if (!targetPath) {
-      for (const line of lines.slice(0, 12)) {
-        if (line.startsWith("--- a/")) {
-          targetPath = line.slice(6).trim();
-          break;
-        }
-      }
-    }
-    if (!targetPath) {
-      const headerMatch = lines[0]?.match(/^diff --git a\/.+ b\/(.+)$/);
-      if (headerMatch?.[1]) {
-        targetPath = headerMatch[1].trim();
-      }
-    }
-    if (targetPath) {
-      diffs.set(targetPath, fullChunk.trimEnd());
-    }
-  }
-  return diffs;
-}
-async function getReviewDiff(projectDir, baseRef, headRef, fileFilter) {
-  if (!isValidGitRef(baseRef)) {
-    throw new BadRequestError(`Invalid baseRef "${baseRef}".`, "INVALID_BASE_REF", { ref: baseRef });
-  }
-  if (!isValidGitRef(headRef)) {
-    throw new BadRequestError(`Invalid headRef "${headRef}".`, "INVALID_HEAD_REF", { ref: headRef });
-  }
-  let normalizedFilter;
-  if (fileFilter && fileFilter.trim()) {
-    resolveSafeProjectPath(projectDir, fileFilter.trim());
-    normalizedFilter = fileFilter.trim().replace(/\\/g, "/");
-  }
-  const range = `${baseRef}...${headRef}`;
-  const pathArgs = normalizedFilter ? ["--", normalizedFilter] : [];
-  const [nameStatusOut, numstatOut, rawDiffOut] = await Promise.all([
-    execGit(projectDir, ["diff", "--name-status", "-z", range, ...pathArgs]),
-    execGit(projectDir, ["diff", "--numstat", "-z", range, ...pathArgs]),
-    execGit(projectDir, ["diff", "--no-color", range, ...pathArgs])
-  ]);
-  const statuses = parseNameStatusZ(nameStatusOut);
-  const stats = parseNumstatZ(numstatOut);
-  const rawDiffs = splitRawDiffByFile(rawDiffOut);
-  const files = [];
-  const seen = /* @__PURE__ */ new Set();
-  for (const stat of stats) {
-    seen.add(stat.filePath);
-    files.push({
-      filePath: stat.filePath,
-      status: statuses.get(stat.filePath) ?? "modified",
-      additions: stat.additions,
-      deletions: stat.deletions,
-      rawDiff: rawDiffs.get(stat.filePath) ?? ""
-    });
-  }
-  for (const [filePath, status] of statuses) {
-    if (seen.has(filePath)) continue;
-    files.push({
-      filePath,
-      status,
-      additions: 0,
-      deletions: 0,
-      rawDiff: rawDiffs.get(filePath) ?? ""
-    });
-  }
-  return files;
-}
-async function tryResolveCommitSha(projectDir, ref) {
-  if (!isValidGitRef(ref)) return void 0;
-  try {
-    const sha = (await execGit(projectDir, ["rev-parse", "--verify", `${ref}^{commit}`])).trim();
-    return /^[0-9a-f]{7,40}$/i.test(sha) ? sha : void 0;
-  } catch {
-    return void 0;
-  }
-}
-async function resolveDefaultDiffRefs(projectDir, requestedBase, requestedHead) {
-  const trimmedHead = requestedHead?.trim();
-  if (trimmedHead && !isValidGitRef(trimmedHead)) {
-    throw new BadRequestError(`Invalid headRef "${trimmedHead}".`, "INVALID_HEAD_REF", { ref: trimmedHead });
-  }
-  const headRef = trimmedHead || "HEAD";
-  const trimmedBase = requestedBase?.trim();
-  if (trimmedBase && !isValidGitRef(trimmedBase)) {
-    throw new BadRequestError(`Invalid baseRef "${trimmedBase}".`, "INVALID_BASE_REF", { ref: trimmedBase });
-  }
-  const headSha = await tryResolveCommitSha(projectDir, headRef);
-  if (trimmedBase) {
-    return { baseRef: trimmedBase, headRef, ...headSha ? { headSha } : {} };
-  }
-  const candidates = [];
-  try {
-    const originSym = (await execGit(projectDir, ["symbolic-ref", "--short", "refs/remotes/origin/HEAD"])).trim();
-    if (originSym && isValidGitRef(originSym)) {
-      if (originSym.startsWith("origin/")) {
-        candidates.push(originSym.slice("origin/".length));
-      }
-      candidates.push(originSym);
-    }
-  } catch {
-  }
-  candidates.push("main", "master", "develop");
-  let baseRef;
-  let baseSha;
-  for (const candidate of candidates) {
-    const resolved = await tryResolveCommitSha(projectDir, candidate);
-    if (resolved) {
-      baseRef = candidate;
-      baseSha = resolved;
-      break;
-    }
-  }
-  if (!baseRef || headSha && baseSha === headSha && headRef === "HEAD") {
-    const parentSha = await tryResolveCommitSha(projectDir, "HEAD~1");
-    if (parentSha) {
-      baseRef = "HEAD~1";
-    }
-  }
-  return {
-    baseRef: baseRef ?? "main",
-    headRef,
-    ...headSha ? { headSha } : {}
-  };
-}
-async function getDiffStatSummary(projectDir, requestedBase, requestedHead) {
-  const { baseRef, headRef, headSha } = await resolveDefaultDiffRefs(
-    projectDir,
-    requestedBase,
-    requestedHead
-  );
-  const baseSha = await tryResolveCommitSha(projectDir, baseRef);
-  if (!headSha || !baseSha || baseSha === headSha) {
-    return { baseRef, headRef, ...headSha ? { headSha } : {}, entries: [] };
-  }
-  const range = `${baseRef}...${headRef}`;
-  const [nameStatusOut, numstatOut] = await Promise.all([
-    execGit(projectDir, ["diff", "--name-status", "-z", range]),
-    execGit(projectDir, ["diff", "--numstat", "-z", range])
-  ]);
-  const statuses = parseNameStatusZ(nameStatusOut);
-  const stats = parseNumstatZ(numstatOut);
-  const entries = [];
-  const seen = /* @__PURE__ */ new Set();
-  for (const stat of stats) {
-    seen.add(stat.filePath);
-    entries.push(stat);
-  }
-  for (const filePath of statuses.keys()) {
-    if (seen.has(filePath)) continue;
-    entries.push({ filePath, additions: 0, deletions: 0 });
-  }
-  return { baseRef, headRef, headSha, entries };
-}
-async function getReviewFreshness(projectDir, headRef, recordedHeadSha) {
-  if (!recordedHeadSha || !/^[0-9a-f]{7,40}$/i.test(recordedHeadSha) || !isValidGitRef(headRef)) {
-    return void 0;
-  }
-  let currentHeadSha;
-  try {
-    currentHeadSha = (await execGit(projectDir, ["rev-parse", "--verify", `${headRef}^{commit}`])).trim();
-  } catch {
-    return void 0;
-  }
-  if (!/^[0-9a-f]{7,40}$/i.test(currentHeadSha)) {
-    return void 0;
-  }
-  if (currentHeadSha.toLowerCase() === recordedHeadSha.toLowerCase()) {
-    return {
-      recordedHeadSha,
-      currentHeadSha,
-      isStale: false,
-      commitsBehind: 0
-    };
-  }
-  let commitsBehind = 1;
-  try {
-    const countRaw = (await execGit(projectDir, ["rev-list", "--count", `${recordedHeadSha}..${currentHeadSha}`])).trim();
-    const parsed = Number.parseInt(countRaw, 10);
-    if (Number.isFinite(parsed) && parsed >= 0) {
-      commitsBehind = parsed;
-    }
-  } catch {
-    commitsBehind = 1;
-  }
-  return {
-    recordedHeadSha,
-    currentHeadSha,
-    isStale: true,
-    commitsBehind
-  };
-}
-function readSafeProjectFile(projectDir, relPath) {
-  const safePath = resolveSafeProjectPath(projectDir, relPath);
-  let fd;
-  try {
-    fd = fs3.openSync(safePath, "r");
-  } catch (err2) {
-    const code = err2?.code;
-    if (code === "ENOENT") {
-      throw new NotFoundError(`File not found: ${relPath}`, "FILE_NOT_FOUND", { path: relPath });
-    }
-    if (code === "EISDIR") {
-      throw new BadRequestError(`Target is not a regular file: ${relPath}`, "NOT_REGULAR_FILE", { path: relPath });
-    }
-    throw err2;
-  }
-  try {
-    const stat = fs3.fstatSync(fd);
-    if (!stat.isFile()) {
-      throw new BadRequestError(`Target is not a regular file: ${relPath}`, "NOT_REGULAR_FILE", { path: relPath });
-    }
-    return fs3.readFileSync(fd, "utf8");
-  } finally {
-    fs3.closeSync(fd);
-  }
-}
-function readFileSnippet(projectDir, relPath, requestedStart, requestedEnd) {
-  const content = readSafeProjectFile(projectDir, relPath);
-  const allLines = content.split(/\r?\n/);
-  const totalLines = allLines.length;
-  const startLine = Math.max(1, Math.min(totalLines, Number.isFinite(requestedStart) ? Math.floor(requestedStart) : 1));
-  const rawEnd = requestedEnd !== void 0 && Number.isFinite(requestedEnd) ? Math.floor(requestedEnd) : startLine + DEFAULT_SNIPPET_WINDOW - 1;
-  const clampedEnd = Math.min(totalLines, Math.max(startLine, Math.min(rawEnd, startLine + MAX_SNIPPET_LINES - 1)));
-  const lines = [];
-  for (let ln = startLine; ln <= clampedEnd; ln++) {
-    lines.push({
-      lineNumber: ln,
-      text: allLines[ln - 1] ?? ""
-    });
-  }
-  return {
-    filePath: relPath.replace(/\\/g, "/"),
-    startLine,
-    endLine: clampedEnd,
-    totalLines,
-    lines
-  };
-}
-
 // src/service/ast.ts
 var EXT_TO_GRAMMAR = {
   ".ts": "typescript",
@@ -11926,6 +12832,15 @@ function parseOptionalInt(value) {
   }
   return parsed;
 }
+function parseOptionalTagQuery(url) {
+  const raw = url.searchParams.get("tag");
+  if (raw === null || raw.trim() === "") return void 0;
+  const normalized = normalizeTag(raw);
+  if (!normalized) {
+    throw new BadRequestError(`Invalid tag "${raw}".`, "INVALID_TAGS");
+  }
+  return normalized;
+}
 async function computeEnrichedDiff(projectDir, baseRef, headRef, overrides, fileFilter) {
   const parsedFiles = await getReviewDiff(projectDir, baseRef, headRef, fileFilter);
   const gitAttributes = loadGitAttributeOverrides(projectDir);
@@ -12293,6 +13208,17 @@ var server = http.createServer(async (req, res) => {
       sendJson(res, 200, { projects });
       return;
     }
+    if (method === "GET" && pathname === "/default-tags") {
+      const projectDir = requireProjectDir(url);
+      requireExistingDir(projectDir);
+      sendJson(res, 200, { defaultTags: readDefaultTags(projectDir) });
+      return;
+    }
+    if (method === "GET" && pathname === "/all-reviews") {
+      const tag = parseOptionalTagQuery(url);
+      sendJson(res, 200, { reviews: listAllReviews(tag ? { tag } : void 0) });
+      return;
+    }
     if (method === "POST" && pathname === "/instructions") {
       const projectDir = requireProjectDir(url);
       requireExistingDir(projectDir);
@@ -12364,7 +13290,8 @@ var server = http.createServer(async (req, res) => {
     if (method === "GET" && pathname === "/reviews") {
       const projectDir = requireProjectDir(url);
       watchProjectStore(projectDir);
-      const reviews = listReviews(projectDir);
+      const tag = parseOptionalTagQuery(url);
+      const reviews = listReviews(projectDir, tag ? { tag } : void 0);
       sendJson(res, 200, { reviews });
       return;
     }
@@ -12390,6 +13317,12 @@ var server = http.createServer(async (req, res) => {
       const hunkOverrides = Array.isArray(body2.hunkOverrides) ? sanitizeIncomingOverrides(body2.hunkOverrides) : [];
       const decisions = sanitizeIncomingDecisions(body2.decisions);
       const callouts = sanitizeIncomingCallouts(body2.callouts);
+      const parsedTags = parseExplicitTags(body2.tags);
+      if (!parsedTags.ok) {
+        throw new BadRequestError('Invalid "tags" field.', "INVALID_TAGS");
+      }
+      const sessionId = boundedString(body2.sessionId, 160) || void 0;
+      const tags = resolveNewReviewTags(projectDir, parsedTags.tags, sessionId ? { sessionId } : {});
       const now = (/* @__PURE__ */ new Date()).toISOString();
       const review = {
         id: `rev_${Date.now().toString(36)}_${crypto2.randomBytes(4).toString("hex")}`,
@@ -12404,7 +13337,8 @@ var server = http.createServer(async (req, res) => {
         diagrams,
         hunkOverrides,
         decisions,
-        ...callouts && callouts.length > 0 ? { callouts } : {}
+        ...callouts && callouts.length > 0 ? { callouts } : {},
+        ...tags.length > 0 ? { tags } : {}
       };
       writeReview(review);
       watchProjectStore(projectDir);
@@ -12434,6 +13368,52 @@ var server = http.createServer(async (req, res) => {
       writeReview(review);
       emitRefreshBestEffort(projectDir);
       sendJson(res, 200, { review });
+      return;
+    }
+    const tagsMatch = pathname.match(/^\/reviews\/([^/]+)\/tags$/);
+    if (method === "POST" && tagsMatch) {
+      const reviewId = decodeURIComponent(tagsMatch[1] ?? "");
+      if (!isValidReviewId(reviewId)) {
+        throw new BadRequestError(`Invalid reviewId "${reviewId}".`, "INVALID_REVIEW_ID", { reviewId });
+      }
+      const projectDir = requireProjectDir(url);
+      requireExistingDir(projectDir);
+      const existing = readReview(projectDir, reviewId);
+      if (!existing) {
+        throw new NotFoundError(`Review "${reviewId}" not found.`, "REVIEW_NOT_FOUND", { reviewId });
+      }
+      if (typeof existing.projectDir !== "string" || path4.resolve(existing.projectDir) !== path4.resolve(projectDir)) {
+        throw new NotFoundError(`Review "${reviewId}" not found.`, "REVIEW_NOT_FOUND", { reviewId });
+      }
+      const body2 = parseJsonBody(await readBody(req));
+      const parseEditList = (raw, field) => {
+        if (raw === void 0) return [];
+        if (!Array.isArray(raw)) {
+          throw new BadRequestError(`"${field}" must be an array of tags.`, "INVALID_TAGS");
+        }
+        const parsed = parseExplicitTags(raw);
+        if (!parsed.ok) {
+          throw new BadRequestError(`Invalid tag in "${field}".`, "INVALID_TAGS");
+        }
+        return parsed.tags;
+      };
+      const add = parseEditList(body2.add, "add");
+      const remove = parseEditList(body2.remove, "remove");
+      if (add.length === 0 && remove.length === 0) {
+        throw new BadRequestError('"add" or "remove" must contain at least one tag.', "INVALID_TAGS");
+      }
+      const updated = updateReviewTags(projectDir, reviewId, {
+        ...add.length > 0 ? { add } : {},
+        ...remove.length > 0 ? { remove } : {}
+      });
+      if (updated === null) {
+        throw new NotFoundError(`Review "${reviewId}" not found.`, "REVIEW_NOT_FOUND", { reviewId });
+      }
+      if (!updated.ok) {
+        throw new BadRequestError("Too many tags on review.", "INVALID_TAGS");
+      }
+      emitRefreshBestEffort(projectDir);
+      sendJson(res, 200, { review: updated.review });
       return;
     }
     const reviewMatch = pathname.match(/^\/reviews\/([^/]+)$/);
