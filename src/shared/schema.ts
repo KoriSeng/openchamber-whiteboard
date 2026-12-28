@@ -103,6 +103,7 @@ export interface WhiteboardReview {
   callouts?: ReviewCallout[];
   parentReviewId?: string;
   stackOrder?: number;
+  tags?: string[];
 }
 
 export type HunkCategory = 'logic' | 'test' | 'docs' | 'config' | 'generated';
@@ -142,6 +143,7 @@ export interface WhiteboardReviewSummary {
   updatedAt: string;
   parentReviewId?: string;
   stackOrder?: number;
+  tags?: string[];
 }
 
 export interface WhiteboardProjectSummary {

@@ -27,12 +27,17 @@ import type {
 import {
   getProjectStoreDir,
   isValidReviewId,
+  listAllReviews,
   listProjects,
   listReviews,
+  readDefaultTags,
   readReview,
+  resolveNewReviewTags,
+  updateReviewTags,
   writeExportArtifact,
   writeReview,
 } from '../shared/storage.ts';
+import { normalizeTag, parseExplicitTags } from '../shared/tags.ts';
 import { mapDiffHunksToSymbols } from './ast.ts';
 import { buildClassifiedDiffs, getWorkspaceChangeStatus, loadGitAttributeOverrides } from './classifier.ts';
 import {
@@ -181,6 +186,16 @@ function parseOptionalInt(value: string | null): number | undefined {
     throw new BadRequestError(`Invalid integer parameter "${value}".`, 'INVALID_INTEGER_PARAM', { value });
   }
   return parsed;
+}
+
+function parseOptionalTagQuery(url: URL): string | undefined {
+  const raw = url.searchParams.get('tag');
+  if (raw === null || raw.trim() === '') return undefined;
+  const normalized = normalizeTag(raw);
+  if (!normalized) {
+    throw new BadRequestError(`Invalid tag "${raw}".`, 'INVALID_TAGS');
+  }
+  return normalized;
 }
 
 async function computeEnrichedDiff(
@@ -621,6 +636,21 @@ const server = http.createServer(async (req, res) => {
       return;
     }
 
+    if (method === 'GET' && pathname === '/default-tags') {
+      const projectDir = requireProjectDir(url);
+      requireExistingDir(projectDir);
+      sendJson(res, 200, { defaultTags: readDefaultTags(projectDir) });
+      return;
+    }
+
+    // Cross-project listing for the full-page (Pages → Whiteboard Review) tag view only.
+    // The sidebar panel is scoped to the active project and uses GET /reviews?dir= instead.
+    if (method === 'GET' && pathname === '/all-reviews') {
+      const tag = parseOptionalTagQuery(url);
+      sendJson(res, 200, { reviews: listAllReviews(tag ? { tag } : undefined) });
+      return;
+    }
+
     if (method === 'POST' && pathname === '/instructions') {
       const projectDir = requireProjectDir(url);
       requireExistingDir(projectDir);
@@ -697,7 +727,8 @@ const server = http.createServer(async (req, res) => {
     if (method === 'GET' && pathname === '/reviews') {
       const projectDir = requireProjectDir(url);
       watchProjectStore(projectDir);
-      const reviews = listReviews(projectDir);
+      const tag = parseOptionalTagQuery(url);
+      const reviews = listReviews(projectDir, tag ? { tag } : undefined);
       sendJson(res, 200, { reviews });
       return;
     }
@@ -731,6 +762,13 @@ const server = http.createServer(async (req, res) => {
       const decisions = sanitizeIncomingDecisions(body.decisions);
       const callouts = sanitizeIncomingCallouts(body.callouts);
 
+      const parsedTags = parseExplicitTags(body.tags);
+      if (!parsedTags.ok) {
+        throw new BadRequestError('Invalid "tags" field.', 'INVALID_TAGS');
+      }
+      const sessionId = boundedString(body.sessionId, 160) || undefined;
+      const tags = resolveNewReviewTags(projectDir, parsedTags.tags, sessionId ? { sessionId } : {});
+
       const now = new Date().toISOString();
       const review: WhiteboardReview = {
         id: `rev_${Date.now().toString(36)}_${crypto.randomBytes(4).toString('hex')}`,
@@ -746,6 +784,7 @@ const server = http.createServer(async (req, res) => {
         hunkOverrides,
         decisions,
         ...(callouts && callouts.length > 0 ? { callouts } : {}),
+        ...(tags.length > 0 ? { tags } : {}),
       };
 
       writeReview(review);
@@ -777,6 +816,57 @@ const server = http.createServer(async (req, res) => {
       writeReview(review);
       emitRefreshBestEffort(projectDir);
       sendJson(res, 200, { review });
+      return;
+    }
+
+    const tagsMatch = pathname.match(/^\/reviews\/([^/]+)\/tags$/);
+    if (method === 'POST' && tagsMatch) {
+      const reviewId = decodeURIComponent(tagsMatch[1] ?? '');
+      if (!isValidReviewId(reviewId)) {
+        throw new BadRequestError(`Invalid reviewId "${reviewId}".`, 'INVALID_REVIEW_ID', { reviewId });
+      }
+      const projectDir = requireProjectDir(url);
+      requireExistingDir(projectDir);
+      const existing = readReview(projectDir, reviewId);
+      if (!existing) {
+        throw new NotFoundError(`Review "${reviewId}" not found.`, 'REVIEW_NOT_FOUND', { reviewId });
+      }
+      // Old or hand-edited JSON may live under a different hash; never write across project dirs.
+      if (
+        typeof existing.projectDir !== 'string' ||
+        path.resolve(existing.projectDir) !== path.resolve(projectDir)
+      ) {
+        throw new NotFoundError(`Review "${reviewId}" not found.`, 'REVIEW_NOT_FOUND', { reviewId });
+      }
+      const body = parseJsonBody(await readBody(req));
+      const parseEditList = (raw: unknown, field: 'add' | 'remove'): string[] => {
+        if (raw === undefined) return [];
+        if (!Array.isArray(raw)) {
+          throw new BadRequestError(`"${field}" must be an array of tags.`, 'INVALID_TAGS');
+        }
+        const parsed = parseExplicitTags(raw);
+        if (!parsed.ok) {
+          throw new BadRequestError(`Invalid tag in "${field}".`, 'INVALID_TAGS');
+        }
+        return parsed.tags;
+      };
+      const add = parseEditList(body.add, 'add');
+      const remove = parseEditList(body.remove, 'remove');
+      if (add.length === 0 && remove.length === 0) {
+        throw new BadRequestError('"add" or "remove" must contain at least one tag.', 'INVALID_TAGS');
+      }
+      const updated = updateReviewTags(projectDir, reviewId, {
+        ...(add.length > 0 ? { add } : {}),
+        ...(remove.length > 0 ? { remove } : {}),
+      });
+      if (updated === null) {
+        throw new NotFoundError(`Review "${reviewId}" not found.`, 'REVIEW_NOT_FOUND', { reviewId });
+      }
+      if (!updated.ok) {
+        throw new BadRequestError('Too many tags on review.', 'INVALID_TAGS');
+      }
+      emitRefreshBestEffort(projectDir);
+      sendJson(res, 200, { review: updated.review });
       return;
     }
 

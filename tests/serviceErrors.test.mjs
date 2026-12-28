@@ -43,6 +43,7 @@ const EXPECTED_PARAMS = {
   SYMLINK_ESCAPES_PROJECT: [],
   FILE_NOT_FOUND: ['path'],
   NOT_REGULAR_FILE: ['path'],
+  INVALID_TAGS: [],
 };
 
 function placeholders(text) {
@@ -96,7 +97,7 @@ async function waitForExit(child) {
 
 describe('service error codes and page-side mapping', () => {
   it('covers every service error code with en/zh messages and matching params', () => {
-    assert.equal(SERVICE_ERROR_CODES.length, 24);
+    assert.equal(SERVICE_ERROR_CODES.length, 25);
     assert.deepEqual(Object.keys(EXPECTED_PARAMS).sort(), [...SERVICE_ERROR_CODES].sort());
     assert.deepEqual([...SERVICE_WARNING_CODES], ['HOST_REJECTED_INSTRUCTIONS']);
 
